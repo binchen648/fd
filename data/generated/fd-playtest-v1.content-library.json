@@ -2009,113 +2009,6 @@
       }
     },
     {
-      "id": "servant.arjuna",
-      "name": "阿周那",
-      "classTag": "Archer",
-      "overviewCardId": "servant.arjuna.overview",
-      "startingDeck": {
-        "size": 12,
-        "entries": [
-          {
-            "entryType": "basic",
-            "attribute": "strength",
-            "printedValue": 1,
-            "copies": 1
-          },
-          {
-            "entryType": "basic",
-            "attribute": "strength",
-            "printedValue": 2,
-            "copies": 1
-          },
-          {
-            "entryType": "basic",
-            "attribute": "strength",
-            "printedValue": 4,
-            "copies": 1
-          },
-          {
-            "entryType": "basic",
-            "attribute": "agility",
-            "printedValue": 1,
-            "copies": 1
-          },
-          {
-            "entryType": "basic",
-            "attribute": "agility",
-            "printedValue": 2,
-            "copies": 1
-          },
-          {
-            "entryType": "basic",
-            "attribute": "agility",
-            "printedValue": 3,
-            "copies": 1
-          },
-          {
-            "entryType": "basic",
-            "attribute": "agility",
-            "printedValue": 4,
-            "copies": 1
-          },
-          {
-            "entryType": "basic",
-            "attribute": "magecraft",
-            "printedValue": 1,
-            "copies": 1
-          },
-          {
-            "entryType": "basic",
-            "attribute": "magecraft",
-            "printedValue": 2,
-            "copies": 1
-          },
-          {
-            "entryType": "named",
-            "attribute": "special",
-            "cardId": "basic.luck",
-            "copies": 1
-          },
-          {
-            "entryType": "named",
-            "attribute": "special",
-            "cardId": "basic.surveil",
-            "copies": 1
-          },
-          {
-            "entryType": "named",
-            "attribute": "special",
-            "cardId": "basic.preparation",
-            "copies": 1
-          }
-        ],
-        "attributeCounts": {
-          "strength": 3,
-          "agility": 4,
-          "magecraft": 2,
-          "special": 3
-        }
-      },
-      "skillCardIds": [
-        "servant.arjuna.skill.sc-arjuna-1",
-        "servant.arjuna.skill.sc-arjuna-2",
-        "servant.arjuna.skill.sc-arjuna-3"
-      ],
-      "linkedCards": {
-        "generated": []
-      },
-      "capability": {
-        "status": "HOST_ADJUDICATED",
-        "hostRulingReason": "Authoring servant converted for seven-player product playtest."
-      },
-      "source": {
-        "htmPath": "chm-extract/阿周那.htm",
-        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_154746_932.png",
-        "imageIndex": 0,
-        "reviewedAgainstImage": true
-      }
-    },
-    {
       "id": "servant.arthur",
       "name": "亚瑟·潘德拉贡[Prototype]",
       "classTag": "Saber",
@@ -2376,6 +2269,101 @@
       "source": {
         "htmPath": "chm-extract/阿尔托莉雅·卡斯特.htm",
         "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_194003_539.png",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.ashwatthama",
+      "name": "马嘶",
+      "classTag": "Archer",
+      "overviewCardId": "servant.ashwatthama.overview",
+      "startingDeck": {
+        "size": 12,
+        "entries": [
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 1,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 3,
+            "copies": 2
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 1,
+            "copies": 2
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 3,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 4,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
+            "printedValue": 2,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
+            "printedValue": 3,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
+            "printedValue": 4,
+            "copies": 1
+          },
+          {
+            "entryType": "named",
+            "attribute": "special",
+            "cardId": "basic.luck",
+            "copies": 1
+          },
+          {
+            "entryType": "named",
+            "attribute": "special",
+            "cardId": "basic.surveil",
+            "copies": 1
+          }
+        ],
+        "attributeCounts": {
+          "strength": 3,
+          "agility": 4,
+          "magecraft": 3,
+          "special": 2
+        }
+      },
+      "skillCardIds": [
+        "servant.ashwatthama.skill.sc-ashwatthama-1",
+        "servant.ashwatthama.skill.sc-ashwatthama-2",
+        "servant.ashwatthama.skill.sc-ashwatthama-3"
+      ],
+      "linkedCards": {
+        "generated": []
+      },
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Authoring servant converted for seven-player product playtest."
+      },
+      "source": {
+        "htmPath": "chm-extract/马嘶.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155800_994.png",
         "imageIndex": 0,
         "reviewedAgainstImage": true
       }
@@ -3424,6 +3412,95 @@
       }
     },
     {
+      "id": "servant.caenis",
+      "name": "凯妮丝",
+      "classTag": "Lancer",
+      "overviewCardId": "servant.caenis.overview",
+      "startingDeck": {
+        "size": 12,
+        "entries": [
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 1,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 2,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 3,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 4,
+            "copies": 2
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 1,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 2,
+            "copies": 2
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 3,
+            "copies": 1
+          },
+          {
+            "entryType": "named",
+            "attribute": "special",
+            "cardId": "basic.luck",
+            "copies": 2
+          },
+          {
+            "entryType": "named",
+            "attribute": "special",
+            "cardId": "basic.surveil",
+            "copies": 1
+          }
+        ],
+        "attributeCounts": {
+          "strength": 5,
+          "agility": 4,
+          "magecraft": 0,
+          "special": 3
+        }
+      },
+      "skillCardIds": [
+        "servant.caenis.skill.sc-caenis-1",
+        "servant.caenis.skill.sc-caenis-2",
+        "servant.caenis.skill.sc-caenis-3"
+      ],
+      "linkedCards": {
+        "generated": []
+      },
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Authoring servant converted for seven-player product playtest."
+      },
+      "source": {
+        "htmPath": "chm-extract/凯妮丝.htm",
+        "imagePath": "references/fate-domination/images/servants/凯妮丝.png",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
       "id": "servant.carmilla",
       "name": "卡米拉",
       "classTag": "Assassin",
@@ -4260,6 +4337,95 @@
       }
     },
     {
+      "id": "servant.elizabeth",
+      "name": "伊丽莎白·巴托里",
+      "classTag": "Lancer",
+      "overviewCardId": "servant.elizabeth.overview",
+      "startingDeck": {
+        "size": 12,
+        "entries": [
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 1,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 2,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 3,
+            "copies": 2
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 1,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 2,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 3,
+            "copies": 2
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
+            "printedValue": 1,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
+            "printedValue": 2,
+            "copies": 1
+          },
+          {
+            "entryType": "named",
+            "attribute": "special",
+            "cardId": "basic.luck",
+            "copies": 2
+          }
+        ],
+        "attributeCounts": {
+          "strength": 4,
+          "agility": 4,
+          "magecraft": 2,
+          "special": 2
+        }
+      },
+      "skillCardIds": [
+        "servant.elizabeth.skill.sc-elizabeth-1",
+        "servant.elizabeth.skill.sc-elizabeth-2",
+        "servant.elizabeth.skill.sc-elizabeth-3"
+      ],
+      "linkedCards": {
+        "generated": []
+      },
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Authoring servant converted for seven-player product playtest."
+      },
+      "source": {
+        "htmPath": "chm-extract/伊丽莎白·巴托里.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.elizabeth.png",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
       "id": "servant.emiya",
       "name": "卫宫",
       "classTag": "Archer",
@@ -4797,6 +4963,83 @@
       "source": {
         "htmPath": "chm-extract/弗兰肯斯坦.htm",
         "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_111143_038.png",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.gareth",
+      "name": "加雷斯",
+      "classTag": "Lancer",
+      "overviewCardId": "servant.gareth.overview",
+      "startingDeck": {
+        "size": 12,
+        "entries": [
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 1,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 2,
+            "copies": 2
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 2,
+            "copies": 2
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 3,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 4,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
+            "printedValue": 1,
+            "copies": 3
+          },
+          {
+            "entryType": "named",
+            "attribute": "special",
+            "cardId": "basic.luck",
+            "copies": 2
+          }
+        ],
+        "attributeCounts": {
+          "strength": 3,
+          "agility": 4,
+          "magecraft": 3,
+          "special": 2
+        }
+      },
+      "skillCardIds": [
+        "servant.gareth.skill.sc-gareth-1",
+        "servant.gareth.skill.sc-gareth-2",
+        "servant.gareth.skill.sc-gareth-3"
+      ],
+      "linkedCards": {
+        "generated": []
+      },
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Authoring servant converted for seven-player product playtest."
+      },
+      "source": {
+        "htmPath": "chm-extract/加雷斯.htm",
+        "imagePath": "references/fate-domination/images/servants/加雷斯.png",
         "imageIndex": 0,
         "reviewedAgainstImage": true
       }
@@ -6405,6 +6648,107 @@
       "source": {
         "htmPath": "chm-extract/伽摩.htm",
         "imagePath": "chm-extract/ScreenShot_2025-11-01_213824_302.png",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.karna",
+      "name": "迦尔纳",
+      "classTag": "Lancer",
+      "overviewCardId": "servant.karna.overview",
+      "startingDeck": {
+        "size": 12,
+        "entries": [
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 1,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 3,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 4,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 1,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 2,
+            "copies": 2
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 3,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 4,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
+            "printedValue": 3,
+            "copies": 1
+          },
+          {
+            "entryType": "named",
+            "attribute": "special",
+            "cardId": "basic.luck",
+            "copies": 1
+          },
+          {
+            "entryType": "named",
+            "attribute": "special",
+            "cardId": "basic.surveil",
+            "copies": 1
+          },
+          {
+            "entryType": "named",
+            "attribute": "special",
+            "cardId": "basic.preparation",
+            "copies": 1
+          }
+        ],
+        "attributeCounts": {
+          "strength": 3,
+          "agility": 5,
+          "magecraft": 1,
+          "special": 3
+        }
+      },
+      "skillCardIds": [
+        "servant.karna.skill.sc-karna-1",
+        "servant.karna.skill.sc-karna-2",
+        "servant.karna.skill.sc-karna-3"
+      ],
+      "linkedCards": {
+        "generated": []
+      },
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Authoring servant converted for seven-player product playtest."
+      },
+      "source": {
+        "htmPath": "chm-extract/迦尔纳.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.karna.png",
         "imageIndex": 0,
         "reviewedAgainstImage": true
       }
@@ -8687,6 +9031,95 @@
       "source": {
         "htmPath": "chm-extract/奥兹曼迪亚斯.htm",
         "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_164843_061.png",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.parvati",
+      "name": "帕尔瓦蒂",
+      "classTag": "Lancer",
+      "overviewCardId": "servant.parvati.overview",
+      "startingDeck": {
+        "size": 12,
+        "entries": [
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 1,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 2,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 3,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 1,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 2,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 4,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
+            "printedValue": 3,
+            "copies": 3
+          },
+          {
+            "entryType": "named",
+            "attribute": "special",
+            "cardId": "basic.luck",
+            "copies": 2
+          },
+          {
+            "entryType": "named",
+            "attribute": "special",
+            "cardId": "basic.surveil",
+            "copies": 1
+          }
+        ],
+        "attributeCounts": {
+          "strength": 3,
+          "agility": 3,
+          "magecraft": 3,
+          "special": 3
+        }
+      },
+      "skillCardIds": [
+        "servant.parvati.skill.sc-parvati-1",
+        "servant.parvati.skill.sc-parvati-2",
+        "servant.parvati.skill.sc-parvati-3"
+      ],
+      "linkedCards": {
+        "generated": []
+      },
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Authoring servant converted for seven-player product playtest."
+      },
+      "source": {
+        "htmPath": "chm-extract/帕尔瓦蒂.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.parvati.png",
         "imageIndex": 0,
         "reviewedAgainstImage": true
       }
@@ -19756,87 +20189,6 @@
       }
     },
     {
-      "id": "servant.arjuna.overview",
-      "name": "阿周那",
-      "cardType": "servant_overview",
-      "capability": {
-        "status": "FULL"
-      },
-      "source": {
-        "htmPath": "chm-extract/阿周那.htm",
-        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_154746_932.png",
-        "imageIndex": 0,
-        "reviewedAgainstImage": true
-      }
-    },
-    {
-      "id": "servant.arjuna.skill.sc-arjuna-1",
-      "name": "天授的英雄",
-      "cardType": "servant_skill",
-      "printedText": "被动/行动阶段：花费1点魔力，选择牌库或弃牌堆中的一张基础牌加入手牌。你可以额外花费2点魔力将其打出（支付魔力消耗）。",
-      "capability": {
-        "status": "HOST_ADJUDICATED",
-        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
-      },
-      "source": {
-        "htmPath": "chm-extract/阿周那.htm",
-        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_154802_332.png",
-        "imageIndex": 1,
-        "reviewedAgainstImage": true
-      }
-    },
-    {
-      "id": "servant.arjuna.skill.sc-arjuna-2",
-      "name": "炎神咆哮",
-      "cardType": "servant_skill",
-      "attribute": "agility",
-      "attributes": [
-        "agility",
-        "special"
-      ],
-      "printedValue": 7,
-      "printedCost": 3,
-      "printedText": "【真名解放】\n预言之射—行动阶段：弃置0~3张手牌。在你使用此效果后，当一名对手打出了印刷威力等于你手牌印刷威力之和的攻击后，你可以弃置所有手牌（至少一张）并令其【败北】。",
-      "timing": [
-        "action"
-      ],
-      "capability": {
-        "status": "HOST_ADJUDICATED",
-        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
-      },
-      "source": {
-        "htmPath": "chm-extract/阿周那.htm",
-        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_154757_268.png",
-        "imageIndex": 2,
-        "reviewedAgainstImage": true
-      }
-    },
-    {
-      "id": "servant.arjuna.skill.sc-arjuna-3",
-      "name": "破坏神之手影",
-      "cardType": "servant_skill",
-      "attribute": "special",
-      "attributes": [
-        "special"
-      ],
-      "printedValue": 15,
-      "printedCost": 9,
-      "printedText": "【真名解放】\n<每局游戏限一次>\n审判—战斗阶段：关闭你战斗中所有的【幸运】，然后令所有未激活宝具的你的交战对手【败北】。",
-      "timing": [
-        "action"
-      ],
-      "capability": {
-        "status": "HOST_ADJUDICATED",
-        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
-      },
-      "source": {
-        "htmPath": "chm-extract/阿周那.htm",
-        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_154751_724.png",
-        "imageIndex": 3,
-        "reviewedAgainstImage": true
-      }
-    },
-    {
       "id": "servant.arthur.overview",
       "name": "亚瑟·潘德拉贡[Prototype]",
       "cardType": "servant_overview",
@@ -20180,6 +20532,96 @@
         "htmPath": "chm-extract/阿尔托莉雅·卡斯特.htm",
         "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_194029_723.png",
         "imageIndex": 6,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.ashwatthama.overview",
+      "name": "马嘶",
+      "cardType": "servant_overview",
+      "capability": {
+        "status": "FULL"
+      },
+      "source": {
+        "htmPath": "chm-extract/马嘶.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155800_994.png",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.ashwatthama.skill.sc-ashwatthama-1",
+      "name": "光赫啊，显现狱死之海吧",
+      "cardType": "servant_skill",
+      "attribute": "strength",
+      "attributes": [
+        "strength"
+      ],
+      "printedValue": 3,
+      "printedCost": 1,
+      "printedText": "奎师那的诅咒—残留：当你赢得一场战斗后，你需花费1点战果，否则关闭此牌。\n愤怒化身—行动阶段：你因局势牌提升的威力翻倍。回合结束时，将所有激活的局势牌移除游戏。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/马嘶.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155810_330.png",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.ashwatthama.skill.sc-ashwatthama-2",
+      "name": "伟大的时间啊，于此回转",
+      "cardType": "servant_skill",
+      "attribute": "special",
+      "attributes": [
+        "special"
+      ],
+      "printedValue": 6,
+      "printedCost": 3,
+      "printedText": "【真名解放】\n空无边处天—行动阶段：下个回合在抽取局势牌后，从局势牌弃牌堆中额外选择一张局势牌激活。回合结束时，将因此效果激活的局势牌移除游戏。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/马嘶.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155805_770.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.ashwatthama.skill.sc-ashwatthama-3",
+      "name": "转轮啊，卷起愤怒之炎吧",
+      "cardType": "servant_skill",
+      "attribute": "strength",
+      "attributes": [
+        "strength",
+        "special"
+      ],
+      "printedValue": 10,
+      "printedCost": 7,
+      "printedText": "【真名解放】\n此牌的魔力消耗-X，X为你拥有的地利数。\n尘归尘—行动阶段：从局势牌弃牌堆中移除至多3张牌（不可移除激活的局势牌），每以此效果移除一张牌便令此牌威力+2至回合结束。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/马嘶.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155815_155.png",
+        "imageIndex": 3,
         "reviewedAgainstImage": true
       }
     },
@@ -21282,6 +21724,96 @@
       }
     },
     {
+      "id": "servant.caenis.overview",
+      "name": "凯妮丝",
+      "cardType": "servant_overview",
+      "capability": {
+        "status": "FULL"
+      },
+      "source": {
+        "htmPath": "chm-extract/凯妮丝.htm",
+        "imagePath": "references/fate-domination/images/servants/凯妮丝.png",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.caenis.skill.sc-caenis-1",
+      "name": "海神的偏爱",
+      "cardType": "servant_skill",
+      "attribute": "special",
+      "attributes": [
+        "special"
+      ],
+      "printedValue": 2,
+      "printedCost": 2,
+      "printedText": "被动：当此牌存在于你的技能区时，你的移动不会受到卡牌效果的限制。\n残留：凯妮斯成为凯尼斯，凯尼斯为男性。\n前哨阶段：关闭此牌，获得3点魔力。本回合中你不可再打出此牌。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/凯妮丝.htm",
+        "imagePath": "references/fate-domination/images/skills/海神的偏爱.png",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.caenis.skill.sc-caenis-2",
+      "name": "飞翔吧，吾之金色大翼",
+      "cardType": "servant_skill",
+      "attribute": "strength",
+      "attributes": [
+        "strength",
+        "special"
+      ],
+      "printedValue": 5,
+      "printedCost": 4,
+      "printedText": "【真名解放】\n行动阶段或战斗阶段：若你是凯妮斯，移动至任意地点，然后【海神，凶猛狂暴大海啸】的威力+9。\n打出时：若你是凯尼斯，合计威力+5，不再拥有地利。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/凯妮丝.htm",
+        "imagePath": "references/fate-domination/images/skills/飞翔吧，吾之金色大翼.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.caenis.skill.sc-caenis-3",
+      "name": "海神，凶猛狂暴大海啸",
+      "cardType": "servant_skill",
+      "attribute": "magecraft",
+      "attributes": [
+        "magecraft"
+      ],
+      "printedValue": 7,
+      "printedCost": 5,
+      "printedText": "行动阶段：若你是凯妮斯，与一名位于侦察的玩家交换位置（视为移动）。\n战斗阶段：若你是凯尼斯，此战场所有非魔术攻击威力减少X，X为3-其拥有者的地利。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/凯妮丝.htm",
+        "imagePath": "references/fate-domination/images/skills/海神，凶猛狂暴大海啸.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
       "id": "servant.carmilla.overview",
       "name": "卡米拉",
       "cardType": "servant_overview",
@@ -22169,6 +22701,95 @@
       }
     },
     {
+      "id": "servant.elizabeth.overview",
+      "name": "伊丽莎白·巴托里",
+      "cardType": "servant_overview",
+      "capability": {
+        "status": "FULL"
+      },
+      "source": {
+        "htmPath": "chm-extract/伊丽莎白·巴托里.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.elizabeth.png",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.elizabeth.skill.sc-elizabeth-1",
+      "name": "恰赫季斯之夜",
+      "cardType": "servant_skill",
+      "attribute": "special",
+      "attributes": [
+        "special"
+      ],
+      "printedValue": 1,
+      "printedCost": 5,
+      "printedText": "【真名解放】\n若你战败，失去3枚【音量】。\n战斗阶段：获得你【音量】标记3倍的合计威力（至多15）。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/伊丽莎白·巴托里.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.elizabeth.skill.sc-elizabeth-1.png",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.elizabeth.skill.sc-elizabeth-2",
+      "name": "龙鸣雷声",
+      "cardType": "servant_skill",
+      "attribute": "magecraft",
+      "attributes": [
+        "magecraft"
+      ],
+      "printedValue": 3,
+      "printedCost": 3,
+      "printedText": "【真名解放】\n被动：战斗阶段结束后，若你未参与争夺战，失去1枚【音量】标记。\n“天籁之音”-战斗阶段：你的战斗中每有一名对手，你便获得1枚【音量】标记。此牌获得你【音量】标记数的威力。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/伊丽莎白·巴托里.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.elizabeth.skill.sc-elizabeth-2.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.elizabeth.skill.sc-elizabeth-3",
+      "name": "拷问技术",
+      "cardType": "servant_skill",
+      "attribute": "strength",
+      "attributes": [
+        "strength"
+      ],
+      "printedValue": 7,
+      "printedCost": 4,
+      "printedText": "嗜虐的魅力-若你与战果低于你的对手位于同一战场，此牌-2魔力消耗。\n铁处女-战斗阶段：若你获胜，你战斗中战果最低的所有败者失去2点战果。若其中包含战果排名倒数第一的，你再获得2点战果。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/伊丽莎白·巴托里.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.elizabeth.skill.sc-elizabeth-3.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
       "id": "servant.emiya-alt.overview",
       "name": "卫宫 (Alter)",
       "cardType": "servant_overview",
@@ -22694,6 +23315,97 @@
       "source": {
         "htmPath": "chm-extract/弗兰肯斯坦.htm",
         "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_111148_469.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.gareth.overview",
+      "name": "加雷斯",
+      "cardType": "servant_overview",
+      "capability": {
+        "status": "FULL"
+      },
+      "source": {
+        "htmPath": "chm-extract/加雷斯.htm",
+        "imagePath": "references/fate-domination/images/servants/加雷斯.png",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.gareth.skill.sc-gareth-1",
+      "name": "变身戒指",
+      "cardType": "servant_skill",
+      "attribute": "special",
+      "attributes": [
+        "special",
+        "special"
+      ],
+      "printedValue": 2,
+      "printedCost": 1,
+      "printedText": "荣光之冠-被动：当你赢得一场战斗时，你【真名解放】。若你以此法【真名解放】，你获得1点战果。\n伪装-打出时：隐藏真名。\n无名骑士-被动/行动阶段：花费2点魔力，若你真名隐藏，移动至一处相邻的地点。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/加雷斯.htm",
+        "imagePath": "references/fate-domination/images/skills/变身戒指.png",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.gareth.skill.sc-gareth-2",
+      "name": "狂暴少女狼",
+      "cardType": "servant_skill",
+      "attribute": "strength",
+      "attributes": [
+        "strength",
+        "special"
+      ],
+      "printedValue": 4,
+      "printedCost": 4,
+      "printedText": "狼不眠-战斗阶段：你所在的战斗中每有一名除第一个的对手，抽一张牌并将其打出。（例：存在两名对手，抽一张牌打出；三名对手，抽一张牌打出，重复一次。）每一张以狼不眠打出的暗置牌减少该战场的1点竞争战果且令你下次使用狼不眠时额外抽一张牌并打出。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/加雷斯.htm",
+        "imagePath": "references/fate-domination/images/skills/狂暴少女狼.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.gareth.skill.sc-gareth-3",
+      "name": "骑士的铳枪",
+      "cardType": "servant_skill",
+      "attribute": "strength",
+      "attributes": [
+        "strength"
+      ],
+      "printedValue": 7,
+      "printedCost": 1,
+      "printedText": "以太充能-此牌需从手牌弃置一张魔术基础牌来打出。\n魔能过载-被动/战斗阶段：花费2点战果，你控制的一张魔术基础攻击获得力量属性和+2威力并于回合结束后将其移除游戏。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/加雷斯.htm",
+        "imagePath": "references/fate-domination/images/skills/骑士的铳枪.png",
         "imageIndex": 3,
         "reviewedAgainstImage": true
       }
@@ -24263,6 +24975,95 @@
         "htmPath": "chm-extract/伽摩.htm",
         "imagePath": "chm-extract/ScreenShot_2025-11-01_213819_078.png",
         "imageIndex": 2,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.karna.overview",
+      "name": "迦尔纳",
+      "cardType": "servant_overview",
+      "capability": {
+        "status": "FULL"
+      },
+      "source": {
+        "htmPath": "chm-extract/迦尔纳.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.karna.png",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.karna.skill.sc-karna-1",
+      "name": "梵天呀，诅咒我身",
+      "cardType": "servant_skill",
+      "attribute": "strength",
+      "attributes": [
+        "strength"
+      ],
+      "printedValue": 3,
+      "printedCost": 5,
+      "printedText": "【真名解放】\n吾之心，吾之炎-行动阶段：你可以花费至多5点战果，每点战果令你获得1点魔力以及令此牌获得+3威力。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/迦尔纳.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.karna.skill.sc-karna-1.png",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.karna.skill.sc-karna-2",
+      "name": "日轮呀，化作甲胄",
+      "cardType": "servant_skill",
+      "attribute": "special",
+      "attributes": [
+        "special"
+      ],
+      "printedValue": 6,
+      "printedCost": 2,
+      "printedText": "被动：你无法使用迦尔纳的其他宝具。\n被动/前哨阶段：将此牌移除游戏。\n吾之辉，吾之铠-战斗阶段：你的战斗中每有一名对手，你便需花费1点魔力使用此效果。将与你位于同一战场的对手控制的基础攻击的威力设为0。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/迦尔纳.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.karna.skill.sc-karna-2.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.karna.skill.sc-karna-3",
+      "name": "日轮啊，顺从死亡",
+      "cardType": "servant_skill",
+      "attribute": "special",
+      "attributes": [
+        "special"
+      ],
+      "printedValue": 15,
+      "printedCost": 10,
+      "printedText": "【真名解放】 <每局游戏限一次>\n战斗阶段：如果你赢得战斗，令所有因此战败的玩家在下一回合开始时【败北】。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/迦尔纳.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.karna.skill.sc-karna-3.png",
+        "imageIndex": 3,
         "reviewedAgainstImage": true
       }
     },
@@ -26454,6 +27255,10 @@
       "id": "servant.ozymandias.skill.sc-ozymandias-1",
       "name": "光辉大复合神殿",
       "cardType": "servant_skill",
+      "attribute": "special",
+      "attributes": [
+        "special"
+      ],
       "printedText": "被动/行动阶段：花费4点魔力，将此牌放置于你所在的地点。此牌被放置后的地点若为战场，你对手的特殊或宝具牌于此处+3魔力消耗（最大为12）。你位于此处时，对手无法以移动进入或离开此地点。",
       "capability": {
         "status": "HOST_ADJUDICATED",
@@ -26515,6 +27320,86 @@
       "source": {
         "htmPath": "chm-extract/奥兹曼迪亚斯.htm",
         "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_164843_061.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.parvati.overview",
+      "name": "帕尔瓦蒂",
+      "cardType": "servant_overview",
+      "capability": {
+        "status": "FULL"
+      },
+      "source": {
+        "htmPath": "chm-extract/帕尔瓦蒂.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.parvati.png",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.parvati.skill.sc-parvati-1",
+      "name": "迦摩之灰",
+      "cardType": "servant_skill",
+      "printedText": "双生-被动：当你【真名解放】时，抽3张牌。若帕尔瓦蒂已【真名解放】，你+1手牌上限。\n被动/行动阶段：你仅可在你下次淘汰结算会被淘汰时使用此效果（如7人游戏时你的战果数不为前四位，以此类推）。帕尔瓦蒂的攻击获得+1威力，若你获胜，获得1点战果。",
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/帕尔瓦蒂.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.parvati.skill.sc-parvati-1.png",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.parvati.skill.sc-parvati-2",
+      "name": "虚数环",
+      "cardType": "servant_skill",
+      "attribute": "special",
+      "attributes": [
+        "special"
+      ],
+      "printedValue": 3,
+      "printedCost": 2,
+      "printedText": "你拥有的魔力少于8点也可使用此牌。\n打出时：抽一张牌，你可以弃置该牌。\n行动阶段：将3张你弃牌堆的基础攻击洗回牌库，若它们的属性均不同，你+4合计威力。若它们的属性均相同，你移动至一处地点。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/帕尔瓦蒂.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.parvati.skill.sc-parvati-2.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.parvati.skill.sc-parvati-3",
+      "name": "知恋不为，无爱也",
+      "cardType": "servant_skill",
+      "attribute": "special",
+      "attributes": [
+        "special"
+      ],
+      "printedValue": 3,
+      "printedCost": 7,
+      "printedText": "【真名解放】\n行动阶段：从手牌打出至多3张基础攻击，若你以此效果打出了3张魔术攻击，于你的战斗阶段令一名你的交战对手【败北】。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/帕尔瓦蒂.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.parvati.skill.sc-parvati-3.png",
         "imageIndex": 3,
         "reviewedAgainstImage": true
       }
@@ -62575,7 +63460,9 @@
         "cardType": "servant_skill",
         "cardFace": {
           "typeLabel": "被动",
-          "attributes": []
+          "attributes": [
+            "宝具"
+          ]
         },
         "playTiming": {
           "mode": "ability_only"
@@ -101741,38 +102628,87 @@
         "destinationZone": "attack_area",
         "initialZone": "skill"
       },
-      "servant.arjuna.skill.sc-arjuna-1": {
-        "id": "servant.arjuna.skill.sc-arjuna-1",
-        "name": "天授的英雄",
+      "servant.karna.skill.sc-karna-1": {
+        "id": "servant.karna.skill.sc-karna-1",
+        "name": "梵天呀，诅咒我身",
         "cardType": "servant_skill",
         "cardFace": {
-          "typeLabel": "被动",
-          "attributes": []
+          "typeLabel": "力量/迅捷",
+          "attributes": [
+            "力量",
+            "迅捷"
+          ],
+          "cost": 5,
+          "basePower": 3
         },
         "playTiming": {
-          "mode": "ability_only"
+          "phase": "action",
+          "window": "controller_play_card_window"
         },
-        "playRequirements": [],
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
         "abilities": [
           {
-            "id": "sc-arjuna-1.blessed-hero",
-            "kind": "phase_action",
-            "printedClause": "被动/行动阶段：花费1点魔力，选择牌库或弃牌堆中的一张基础牌加入手牌。你可以额外花费2点魔力将其打出（支付魔力消耗）。",
+            "id": "sc-karna-1.true-name-release",
+            "kind": "declaration_reveal",
+            "printedClause": "【真名解放】",
             "activation": {
-              "phase": "action",
-              "opens": "controller_action_window"
+              "trigger": "on_use_declared",
+              "requiresSourceState": "active"
             },
             "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "reveal_information",
+                "subject": "controller.servant",
+                "scope": "servant_package"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "sc-karna-1.heart-and-flame",
+            "kind": "phase_action",
+            "printedClause": "吾之心，吾之炎-行动阶段：你可以花费至多5点战果，每点战果令你获得1点魔力以及令此牌获得+3威力。",
+            "activation": {
+              "phase": "action",
+              "opens": "controller_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "controller_vp_at_least",
+                "value": 1
+              }
+            ],
             "targets": [
               {
-                "id": "arjuna_basic_card",
-                "type": "card_instance",
-                "scope": {
-                  "zone": "deck",
-                  "owner": "controller",
-                  "controller": "any"
-                },
-                "selection": "choose",
+                "id": "karna-vp-spend",
+                "type": "choice",
                 "count": {
                   "min": 1,
                   "max": 1
@@ -101781,14 +102717,160 @@
             ],
             "effects": [
               {
-                "type": "arjuna_blessed_hero",
-                "targetRef": "arjuna_basic_card"
+                "type": "karna_spend_vp_for_mana_and_power",
+                "target": "karna-vp-spend"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "this_card"
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.karna",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
+      "servant.karna.skill.sc-karna-2": {
+        "id": "servant.karna.skill.sc-karna-2",
+        "name": "日轮呀，化作甲胄",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "宝具",
+          "attributes": [
+            "宝具"
+          ],
+          "cost": 2,
+          "basePower": 6
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
+        "abilities": [
+          {
+            "id": "sc-karna-2.lock-other-np",
+            "kind": "passive",
+            "printedClause": "被动：你无法使用迦尔纳的其他宝具。",
+            "activation": {
+              "trigger": "while_active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [
+              {
+                "id": "karna_forbid_other_np",
+                "type": "play_restriction",
+                "rule": "karna.forbid_other_noble_phantasm",
+                "operation": "forbid",
+                "value": true,
+                "scope": {
+                  "controller": "controller"
+                }
+              }
+            ],
+            "creates": [],
+            "lifecycle": {
+              "duration": "while_active"
+            },
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-karna-2.shed-armor",
+            "kind": "phase_action",
+            "printedClause": "被动/前哨阶段：将此牌移除游戏。",
+            "activation": {
+              "phase": "advance",
+              "opens": "controller_action_window"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "move_card",
+                "target": "this_card",
+                "to": {
+                  "zone": "removed_from_game"
+                }
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-karna-2.kavacha-kundala",
+            "kind": "phase_action",
+            "printedClause": "吾之辉，吾之铠-战斗阶段：你的战斗中每有一名对手，你便需花费1点魔力使用此效果。将与你位于同一战场的对手控制的基础攻击的威力设为0。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "controller_engaged_in_battle"
+              }
+            ],
+            "targets": [],
+            "effects": [
+              {
+                "type": "karna_zero_opponent_basic_attacks"
               }
             ],
             "cost": [
               {
                 "type": "pay_mana",
-                "amount": 1
+                "amount": {
+                  "formulaRef": "karna.engagedOpponentCount"
+                }
               }
             ],
             "ruleModifiers": [],
@@ -101811,22 +102893,441 @@
           }
         ],
         "mode": "automatic",
-        "ownerId": "servant.arjuna",
-        "playKind": "ability_only",
-        "destinationZone": "field",
+        "ownerId": "servant.karna",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
         "initialZone": "skill"
       },
-      "servant.arjuna.skill.sc-arjuna-2": {
-        "id": "servant.arjuna.skill.sc-arjuna-2",
-        "name": "炎神咆哮",
+      "servant.karna.skill.sc-karna-3": {
+        "id": "servant.karna.skill.sc-karna-3",
+        "name": "日轮啊，顺从死亡",
         "cardType": "servant_skill",
         "cardFace": {
-          "typeLabel": "敏捷/宝具",
+          "typeLabel": "迅捷/宝具",
           "attributes": [
-            "敏捷",
+            "迅捷",
             "宝具"
           ],
+          "cost": 10,
+          "basePower": 15
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
+        "abilities": [
+          {
+            "id": "sc-karna-3.true-name-release",
+            "kind": "declaration_reveal",
+            "printedClause": "【真名解放】 <每局游戏限一次>",
+            "activation": {
+              "trigger": "on_use_declared",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "reveal_information",
+                "subject": "controller.servant",
+                "scope": "servant_package"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_game",
+              "uses": 1,
+              "scope": "this_card"
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "sc-karna-3.vasavi-shakti",
+            "kind": "phase_action",
+            "printedClause": "战斗阶段：如果你赢得战斗，令所有因此战败的玩家在下一回合开始时【败北】。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "this_card"
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-karna-3.vasavi-shakti.settle",
+            "kind": "forced_trigger",
+            "printedClause": "战斗阶段：如果你赢得战斗，令所有因此战败的玩家在下一回合开始时【败北】。",
+            "activation": {
+              "trigger": "after_controller_wins_battle",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "sc-karna-3.vasavi-shakti"
+              },
+              {
+                "type": "controller_won_battle"
+              }
+            ],
+            "targets": [],
+            "effects": [
+              {
+                "type": "karna_arm_losers_next_round_defeat"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.karna",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
+      "servant.elizabeth.skill.sc-elizabeth-1": {
+        "id": "servant.elizabeth.skill.sc-elizabeth-1",
+        "name": "恰赫季斯之夜",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "宝具",
+          "attributes": [
+            "宝具"
+          ],
+          "cost": 5,
+          "basePower": 1
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
+        "abilities": [
+          {
+            "id": "sc-elizabeth-1.true-name-release",
+            "kind": "declaration_reveal",
+            "printedClause": "【真名解放】",
+            "activation": {
+              "trigger": "on_use_declared",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "reveal_information",
+                "subject": "controller.servant",
+                "scope": "servant_package"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "sc-elizabeth-1.loss-volume-penalty",
+            "kind": "forced_trigger",
+            "printedClause": "若你战败，失去3枚【音量】。",
+            "activation": {
+              "trigger": "after_controller_loses_battle",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "elizabeth_adjust_volume",
+                "amount": -3
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-elizabeth-1.stage-power",
+            "kind": "phase_action",
+            "printedClause": "战斗阶段：获得你【音量】标记3倍的合计威力（至多15）。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "elizabeth_stage_total_power"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "this_card"
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.elizabeth",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
+      "servant.elizabeth.skill.sc-elizabeth-2": {
+        "id": "servant.elizabeth.skill.sc-elizabeth-2",
+        "name": "龙鸣雷声",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "魔术",
+          "attributes": [
+            "魔术"
+          ],
           "cost": 3,
+          "basePower": 3
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
+        "abilities": [
+          {
+            "id": "sc-elizabeth-2.true-name-release",
+            "kind": "declaration_reveal",
+            "printedClause": "【真名解放】",
+            "activation": {
+              "trigger": "on_use_declared",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "reveal_information",
+                "subject": "controller.servant",
+                "scope": "servant_package"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "sc-elizabeth-2.volume-decay",
+            "kind": "forced_trigger",
+            "printedClause": "被动：战斗阶段结束后，若你未参与争夺战，失去1枚【音量】标记。",
+            "activation": {
+              "trigger": "after_battle_ended"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
+            "conditions": [
+              {
+                "type": "elizabeth_in_contested_battle",
+                "negated": true
+              },
+              {
+                "type": "elizabeth_has_volume"
+              }
+            ],
+            "targets": [],
+            "effects": [
+              {
+                "type": "elizabeth_adjust_volume",
+                "amount": -1
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-elizabeth-2.heavenly-voice",
+            "kind": "phase_action",
+            "printedClause": "“天籁之音”-战斗阶段：你的战斗中每有一名对手，你便获得1枚【音量】标记。此牌获得你【音量】标记数的威力。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "elizabeth_heavenly_voice"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "this_card"
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.elizabeth",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
+      "servant.elizabeth.skill.sc-elizabeth-3": {
+        "id": "servant.elizabeth.skill.sc-elizabeth-3",
+        "name": "拷问技术",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "力量",
+          "attributes": [
+            "力量"
+          ],
+          "cost": 4,
           "basePower": 7
         },
         "playTiming": {
@@ -101841,7 +103342,1442 @@
         ],
         "abilities": [
           {
-            "id": "sc-arjuna-2.true-name-release",
+            "id": "sc-elizabeth-3.sadistic-charisma",
+            "kind": "passive",
+            "printedClause": "嗜虐的魅力-若你与战果低于你的对手位于同一战场，此牌-2魔力消耗。",
+            "activation": {
+              "trigger": "while_active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [
+              {
+                "id": "elizabeth_torture_cost_discount",
+                "type": "card_cost_modifier",
+                "rule": "elizabeth.torture_cost_discount",
+                "operation": "add",
+                "value": -2,
+                "scope": {
+                  "object": "this_card"
+                }
+              }
+            ],
+            "creates": [],
+            "lifecycle": {
+              "duration": "while_active"
+            },
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-elizabeth-3.iron-maiden",
+            "kind": "phase_action",
+            "printedClause": "铁处女-战斗阶段：若你获胜，你战斗中战果最低的所有败者失去2点战果。若其中包含战果排名倒数第一的，你再获得2点战果。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "this_card"
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-elizabeth-3.iron-maiden.settle",
+            "kind": "forced_trigger",
+            "printedClause": "铁处女-战斗阶段：若你获胜，你战斗中战果最低的所有败者失去2点战果。若其中包含战果排名倒数第一的，你再获得2点战果。",
+            "activation": {
+              "trigger": "after_controller_wins_battle",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "sc-elizabeth-3.iron-maiden"
+              },
+              {
+                "type": "controller_won_battle"
+              }
+            ],
+            "targets": [],
+            "effects": [
+              {
+                "type": "elizabeth_iron_maiden_settle"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.elizabeth",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
+      "servant.caenis.skill.sc-caenis-1": {
+        "id": "servant.caenis.skill.sc-caenis-1",
+        "name": "海神的偏爱",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "宝具",
+          "attributes": [
+            "宝具"
+          ],
+          "cost": 2,
+          "basePower": 2
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
+        "abilities": [
+          {
+            "id": "sc-caenis-1.unrestricted-movement",
+            "kind": "passive",
+            "printedClause": "被动：当此牌存在于你的技能区时，你的移动不会受到卡牌效果的限制。",
+            "activation": {
+              "trigger": "while_active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [
+              {
+                "operation": "ignore",
+                "rule": "caenis.card_movement_restrictions",
+                "scope": {
+                  "subject": "controller"
+                }
+              }
+            ],
+            "creates": [],
+            "lifecycle": {
+              "duration": "while_card_active",
+              "cleanup": "when_card_leaves_active_area"
+            },
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-caenis-1.residual",
+            "kind": "residual",
+            "printedClause": "残留：凯妮斯成为凯尼斯，凯尼斯为男性。",
+            "activation": {
+              "trigger": "on_card_played",
+              "opens": "immediate"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {
+              "duration": "while_card_active",
+              "cleanup": "when_card_leaves_active_area"
+            },
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-caenis-1.advance-close-mana",
+            "kind": "phase_action",
+            "printedClause": "前哨阶段：关闭此牌，获得3点魔力。本回合中你不可再打出此牌。",
+            "activation": {
+              "phase": "advance",
+              "opens": "controller_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "caenis_advance_close_for_mana"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {
+              "duration": "while_card_active",
+              "cleanup": "when_card_leaves_active_area"
+            },
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "this_card"
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.caenis",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
+      "servant.caenis.skill.sc-caenis-2": {
+        "id": "servant.caenis.skill.sc-caenis-2",
+        "name": "飞翔吧，吾之金色大翼",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "力量/宝具",
+          "attributes": [
+            "力量",
+            "宝具"
+          ],
+          "cost": 4,
+          "basePower": 5
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
+        "abilities": [
+          {
+            "id": "sc-caenis-2.true-name-release",
+            "kind": "declaration_reveal",
+            "printedClause": "【真名解放】",
+            "activation": {
+              "trigger": "on_use_declared",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "reveal_information",
+                "subject": "controller.servant",
+                "scope": "servant_package"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "sc-caenis-2.golden-wings-action",
+            "kind": "phase_action",
+            "printedClause": "行动阶段或战斗阶段：若你是凯妮斯，移动至任意地点，然后【海神，凶猛狂暴大海啸】的威力+9。",
+            "activation": {
+              "phase": "action",
+              "opens": "controller_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "caenis_is_female_form"
+              },
+              {
+                "type": "caenis_wings_unused_this_round"
+              }
+            ],
+            "targets": [
+              {
+                "id": "caenis-wings-dest",
+                "type": "location",
+                "constraints": [
+                  {
+                    "type": "any_enabled_location"
+                  }
+                ],
+                "count": {
+                  "min": 1,
+                  "max": 1
+                }
+              }
+            ],
+            "effects": [
+              {
+                "type": "caenis_boost_maelstrom",
+                "target": "caenis-wings-dest"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {
+              "duration": "while_card_active",
+              "cleanup": "when_card_leaves_active_area"
+            },
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "this_card"
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-caenis-2.golden-wings-combat",
+            "kind": "phase_action",
+            "printedClause": "行动阶段或战斗阶段：若你是凯妮斯，移动至任意地点，然后【海神，凶猛狂暴大海啸】的威力+9。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "caenis_is_female_form"
+              },
+              {
+                "type": "caenis_wings_unused_this_round"
+              }
+            ],
+            "targets": [
+              {
+                "id": "caenis-wings-dest",
+                "type": "location",
+                "constraints": [
+                  {
+                    "type": "any_enabled_location"
+                  }
+                ],
+                "count": {
+                  "min": 1,
+                  "max": 1
+                }
+              }
+            ],
+            "effects": [
+              {
+                "type": "caenis_boost_maelstrom",
+                "target": "caenis-wings-dest"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {
+              "duration": "while_card_active",
+              "cleanup": "when_card_leaves_active_area"
+            },
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "this_card"
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-caenis-2.male-on-play",
+            "kind": "forced_trigger",
+            "printedClause": "打出时：若你是凯尼斯，合计威力+5，不再拥有地利。",
+            "activation": {
+              "trigger": "on_card_played",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "caenis_is_male_form"
+              }
+            ],
+            "targets": [],
+            "effects": [
+              {
+                "type": "caenis_male_wings_surge"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {
+              "duration": "while_card_active",
+              "cleanup": "when_card_leaves_active_area"
+            },
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.caenis",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
+      "servant.caenis.skill.sc-caenis-3": {
+        "id": "servant.caenis.skill.sc-caenis-3",
+        "name": "海神，凶猛狂暴大海啸",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "魔术",
+          "attributes": [
+            "魔术"
+          ],
+          "cost": 5,
+          "basePower": 7
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
+        "abilities": [
+          {
+            "id": "sc-caenis-3.swap-recon",
+            "kind": "phase_action",
+            "printedClause": "行动阶段：若你是凯妮斯，与一名位于侦察的玩家交换位置（视为移动）。",
+            "activation": {
+              "phase": "action",
+              "opens": "controller_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "caenis_is_female_form"
+              }
+            ],
+            "targets": [
+              {
+                "id": "caenis-recon-target",
+                "type": "player",
+                "count": {
+                  "min": 1,
+                  "max": 1
+                }
+              }
+            ],
+            "effects": [
+              {
+                "type": "caenis_swap_with_recon",
+                "target": "caenis-recon-target"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {
+              "duration": "while_card_active",
+              "cleanup": "when_card_leaves_active_area"
+            },
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "this_card"
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-caenis-3.maelstrom-debuff",
+            "kind": "phase_action",
+            "printedClause": "战斗阶段：若你是凯尼斯，此战场所有非魔术攻击威力减少X，X为3-其拥有者的地利。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "caenis_is_male_form"
+              },
+              {
+                "type": "controller_at_battlefield"
+              }
+            ],
+            "targets": [],
+            "effects": [
+              {
+                "type": "caenis_maelstrom_debuff"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {
+              "duration": "while_card_active",
+              "cleanup": "when_card_leaves_active_area"
+            },
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "this_card"
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.caenis",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
+      "servant.gareth.skill.sc-gareth-1": {
+        "id": "servant.gareth.skill.sc-gareth-1",
+        "name": "变身戒指",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "特殊/宝具",
+          "attributes": [
+            "特殊",
+            "宝具"
+          ],
+          "cost": 1,
+          "basePower": 2
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
+        "abilities": [
+          {
+            "id": "sc-gareth-1.crown-of-glory",
+            "kind": "forced_trigger",
+            "printedClause": "荣光之冠-被动：当你赢得一场战斗时，你【真名解放】。若你以此法【真名解放】，你获得1点战果。",
+            "activation": {
+              "trigger": "after_controller_wins_battle"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "gareth_crown_of_glory"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-gareth-1.disguise",
+            "kind": "forced_trigger",
+            "printedClause": "伪装-打出时：隐藏真名。",
+            "activation": {
+              "trigger": "on_card_played",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "hide_servant_true_name"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-gareth-1.nameless-knight",
+            "kind": "passive",
+            "printedClause": "无名骑士-被动/行动阶段：花费2点魔力，若你真名隐藏，移动至一处相邻的地点。",
+            "activation": {
+              "phase": "action",
+              "opens": "controller_action_window"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
+            "conditions": [
+              {
+                "type": "controller_true_name_hidden"
+              }
+            ],
+            "targets": [
+              {
+                "id": "gareth-adjacent-dest",
+                "type": "location",
+                "constraints": [
+                  {
+                    "type": "reachable_along_arrows",
+                    "maxSteps": 1
+                  }
+                ],
+                "count": {
+                  "min": 1,
+                  "max": 1
+                }
+              }
+            ],
+            "effects": [
+              {
+                "type": "move_player",
+                "player": "controller",
+                "to": "gareth-adjacent-dest"
+              }
+            ],
+            "cost": [
+              {
+                "type": "pay_mana",
+                "amount": 2
+              }
+            ],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "this_card"
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.gareth",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
+      "servant.gareth.skill.sc-gareth-2": {
+        "id": "servant.gareth.skill.sc-gareth-2",
+        "name": "狂暴少女狼",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "力量/宝具",
+          "attributes": [
+            "力量",
+            "宝具"
+          ],
+          "cost": 4,
+          "basePower": 4
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
+        "abilities": [
+          {
+            "id": "sc-gareth-2.wolf-sleepless",
+            "kind": "phase_action",
+            "printedClause": "狼不眠-战斗阶段：你所在的战斗中每有一名除第一个的对手，抽一张牌并将其打出。每一张以狼不眠打出的暗置牌减少该战场的1点竞争战果且令你下次使用狼不眠时额外抽一张牌并打出。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "gareth_wolf_has_draws"
+              }
+            ],
+            "targets": [],
+            "effects": [
+              {
+                "type": "gareth_wolf_sleepless"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "this_card"
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.gareth",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
+      "servant.gareth.skill.sc-gareth-3": {
+        "id": "servant.gareth.skill.sc-gareth-3",
+        "name": "骑士的铳枪",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "力量",
+          "attributes": [
+            "力量"
+          ],
+          "cost": 1,
+          "basePower": 7
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          },
+          {
+            "type": "gareth_discard_magic_basic_play_cost"
+          }
+        ],
+        "abilities": [
+          {
+            "id": "sc-gareth-3.mana-overload",
+            "kind": "passive",
+            "printedClause": "魔能过载-被动/战斗阶段：花费2点战果，你控制的一张魔术基础攻击获得力量属性和+2威力并于回合结束后将其移除游戏。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
+            "conditions": [
+              {
+                "type": "controller_vp_at_least",
+                "value": 2
+              }
+            ],
+            "targets": [
+              {
+                "id": "gareth-overload-attack",
+                "type": "card_instance",
+                "scope": {
+                  "zone": "attack_area",
+                  "controller": "self"
+                },
+                "count": {
+                  "min": 1,
+                  "max": 1
+                }
+              }
+            ],
+            "effects": [
+              {
+                "type": "gareth_mana_overload",
+                "target": "gareth-overload-attack"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "this_card"
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.gareth",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
+      "servant.parvati.skill.sc-parvati-1": {
+        "id": "servant.parvati.skill.sc-parvati-1",
+        "name": "迦摩之灰",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "被动",
+          "attributes": []
+        },
+        "playTiming": {
+          "mode": "ability_only"
+        },
+        "playRequirements": [],
+        "abilities": [
+          {
+            "id": "sc-parvati-1.twin-draw",
+            "kind": "forced_trigger",
+            "printedClause": "双生-被动：当你【真名解放】时，抽3张牌。",
+            "activation": {
+              "trigger": "on_true_name_revealed"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "draw_cards",
+                "player": "controller",
+                "count": 3
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-parvati-1.elimination-boost",
+            "kind": "phase_action",
+            "printedClause": "被动/行动阶段：你仅可在你下次淘汰结算会被淘汰时使用此效果（如7人游戏时你的战果数不为前四位，以此类推）。帕尔瓦蒂的攻击获得+1威力，若你获胜，获得1点战果。",
+            "activation": {
+              "phase": "action",
+              "opens": "controller_action_window"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
+            "conditions": [
+              {
+                "type": "parvati_at_elimination_risk"
+              }
+            ],
+            "targets": [],
+            "effects": [
+              {
+                "type": "parvati_ashes_of_kama_boost"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "this_card"
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-parvati-1.elimination-boost.settle",
+            "kind": "forced_trigger",
+            "printedClause": "若你获胜，获得1点战果。",
+            "activation": {
+              "trigger": "after_controller_wins_battle"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
+            "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "sc-parvati-1.elimination-boost"
+              },
+              {
+                "type": "controller_won_battle"
+              }
+            ],
+            "targets": [],
+            "effects": [
+              {
+                "type": "adjust_victory_points",
+                "amount": 1
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.parvati",
+        "playKind": "ability_only",
+        "destinationZone": "field",
+        "initialZone": "skill"
+      },
+      "servant.parvati.skill.sc-parvati-2": {
+        "id": "servant.parvati.skill.sc-parvati-2",
+        "name": "虚数环",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "特殊",
+          "attributes": [
+            "特殊"
+          ],
+          "cost": 2,
+          "basePower": 3
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [],
+        "abilities": [
+          {
+            "id": "sc-parvati-2.on-play-draw",
+            "kind": "forced_trigger",
+            "printedClause": "打出时：抽一张牌，你可以弃置该牌。",
+            "activation": {
+              "trigger": "on_card_played",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "parvati_imaginary_draw_optional_discard"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-parvati-2.imaginary-around",
+            "kind": "phase_action",
+            "printedClause": "行动阶段：将3张你弃牌堆的基础攻击洗回牌库，若它们的属性均不同，你+4合计威力。若它们的属性均相同，你移动至一处地点。",
+            "activation": {
+              "phase": "action",
+              "opens": "controller_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [
+              {
+                "id": "parvati-discard-basics",
+                "type": "card_instance",
+                "scope": {
+                  "zone": "discard",
+                  "owner": "controller",
+                  "controller": "self"
+                },
+                "count": {
+                  "min": 3,
+                  "max": 3
+                }
+              }
+            ],
+            "effects": [
+              {
+                "type": "parvati_imaginary_around",
+                "target": "parvati-discard-basics"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "this_card"
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.parvati",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
+      "servant.parvati.skill.sc-parvati-3": {
+        "id": "servant.parvati.skill.sc-parvati-3",
+        "name": "知恋不为，无爱也",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "迅捷/宝具",
+          "attributes": [
+            "迅捷",
+            "宝具"
+          ],
+          "cost": 7,
+          "basePower": 3
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
+        "abilities": [
+          {
+            "id": "sc-parvati-3.true-name-release",
+            "kind": "declaration_reveal",
+            "printedClause": "【真名解放】",
+            "activation": {
+              "trigger": "on_use_declared",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "reveal_information",
+                "subject": "controller.servant",
+                "scope": "servant_package"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "sc-parvati-3.trishula-play",
+            "kind": "phase_action",
+            "printedClause": "行动阶段：从手牌打出至多3张基础攻击，若你以此效果打出了3张魔术攻击，于你的战斗阶段令一名你的交战对手【败北】。",
+            "activation": {
+              "phase": "action",
+              "opens": "controller_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "parvati_trishula_play"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "this_card"
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-parvati-3.trishula-defeat",
+            "kind": "phase_action",
+            "printedClause": "若你以此效果打出了3张魔术攻击，于你的战斗阶段令一名你的交战对手【败北】。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "parvati_trishula_armed"
+              }
+            ],
+            "targets": [
+              {
+                "id": "parvati-trishula-opponent",
+                "type": "player",
+                "scope": {
+                  "selector": "engaged_opponents_same_battlefield"
+                },
+                "count": {
+                  "min": 1,
+                  "max": 1
+                }
+              }
+            ],
+            "effects": [
+              {
+                "type": "apply_defeat_status",
+                "targetRef": "parvati-trishula-opponent"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "this_card"
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.parvati",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
+      "servant.ashwatthama.skill.sc-ashwatthama-1": {
+        "id": "servant.ashwatthama.skill.sc-ashwatthama-1",
+        "name": "光赫啊，显现狱死之海吧",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "力量",
+          "attributes": [
+            "力量"
+          ],
+          "cost": 1,
+          "basePower": 3
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
+        "abilities": [
+          {
+            "id": "sc-ashwatthama-1.krishna-curse",
+            "kind": "residual",
+            "printedClause": "奎师那的诅咒—残留：当你赢得一场战斗后，你需花费1点战果，否则关闭此牌。",
+            "activation": {
+              "trigger": "after_controller_wins_battle",
+              "opens": "immediate",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "ashwatthama_krishna_curse"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {
+              "starts": "immediate",
+              "duration": "while_card_active",
+              "cleanup": "when_card_leaves_active_area"
+            },
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-ashwatthama-1.anger-incarnate",
+            "kind": "phase_action",
+            "printedClause": "愤怒化身—行动阶段：你因局势牌提升的威力翻倍。回合结束时，将所有激活的局势牌移除游戏。",
+            "activation": {
+              "phase": "action",
+              "opens": "controller_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "ashwatthama_anger_incarnate"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "this_card"
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.ashwatthama",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
+      "servant.ashwatthama.skill.sc-ashwatthama-2": {
+        "id": "servant.ashwatthama.skill.sc-ashwatthama-2",
+        "name": "伟大的时间啊，于此回转",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "宝具",
+          "attributes": [
+            "宝具"
+          ],
+          "cost": 3,
+          "basePower": 6
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
+        "abilities": [
+          {
+            "id": "sc-ashwatthama-2.true-name-release",
             "kind": "declaration_reveal",
             "printedClause": "【真名解放】",
             "activation": {
@@ -101873,9 +104809,9 @@
             }
           },
           {
-            "id": "sc-arjuna-2.prophecy-shot",
+            "id": "sc-ashwatthama-2.time-turn",
             "kind": "phase_action",
-            "printedClause": "预言之射—行动阶段：弃置0~3张手牌。在你使用此效果后，当一名对手打出了印刷威力等于你手牌印刷威力之和的攻击后，你可以弃置所有手牌（至少一张）并令其【败北】。",
+            "printedClause": "空无边处天—行动阶段：下个回合在抽取局势牌后，从局势牌弃牌堆中额外选择一张局势牌激活。回合结束时，将因此效果激活的局势牌移除游戏。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window",
@@ -101885,7 +104821,7 @@
             "targets": [],
             "effects": [
               {
-                "type": "arjuna_prophecy_shot"
+                "type": "ashwatthama_time_turn"
               }
             ],
             "cost": [],
@@ -101909,22 +104845,23 @@
           }
         ],
         "mode": "automatic",
-        "ownerId": "servant.arjuna",
+        "ownerId": "servant.ashwatthama",
         "playKind": "attack",
         "destinationZone": "attack_area",
         "initialZone": "skill"
       },
-      "servant.arjuna.skill.sc-arjuna-3": {
-        "id": "servant.arjuna.skill.sc-arjuna-3",
-        "name": "破坏神之手影",
+      "servant.ashwatthama.skill.sc-ashwatthama-3": {
+        "id": "servant.ashwatthama.skill.sc-ashwatthama-3",
+        "name": "转轮啊，卷起愤怒之炎吧",
         "cardType": "servant_skill",
         "cardFace": {
-          "typeLabel": "宝具",
+          "typeLabel": "力量/宝具",
           "attributes": [
+            "力量",
             "宝具"
           ],
-          "cost": 9,
-          "basePower": 15
+          "cost": 7,
+          "basePower": 10
         },
         "playTiming": {
           "phase": "action",
@@ -101938,9 +104875,9 @@
         ],
         "abilities": [
           {
-            "id": "sc-arjuna-3.true-name-release",
+            "id": "sc-ashwatthama-3.true-name-release",
             "kind": "declaration_reveal",
-            "printedClause": "【真名解放】\n<每局游戏限一次>",
+            "printedClause": "【真名解放】",
             "activation": {
               "trigger": "on_use_declared",
               "opens": "immediate"
@@ -101962,11 +104899,7 @@
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
-            "limit": {
-              "type": "per_game",
-              "uses": 1,
-              "scope": "this_card"
-            },
+            "limit": {},
             "visibility": {},
             "execution": {
               "mode": "automatic",
@@ -101974,19 +104907,19 @@
             }
           },
           {
-            "id": "sc-arjuna-3.judgment",
+            "id": "sc-ashwatthama-3.dust-to-dust",
             "kind": "phase_action",
-            "printedClause": "审判—战斗阶段：关闭你战斗中所有的【幸运】，然后令所有未激活宝具的你的交战对手【败北】。",
+            "printedClause": "尘归尘—行动阶段：从局势牌弃牌堆中移除至多3张牌（不可移除激活的局势牌），每以此效果移除一张牌便令此牌威力+2至回合结束。",
             "activation": {
-              "phase": "combat",
-              "opens": "controller_combat_action_window",
+              "phase": "action",
+              "opens": "controller_action_window",
               "requiresSourceState": "active"
             },
             "conditions": [],
             "targets": [],
             "effects": [
               {
-                "type": "arjuna_judgment"
+                "type": "ashwatthama_dust_to_dust"
               }
             ],
             "cost": [],
@@ -102010,7 +104943,7 @@
           }
         ],
         "mode": "automatic",
-        "ownerId": "servant.arjuna",
+        "ownerId": "servant.ashwatthama",
         "playKind": "attack",
         "destinationZone": "attack_area",
         "initialZone": "skill"
@@ -117154,20 +120087,95 @@
           "htmPath": "chm-extract/卫宫.htm"
         }
       },
-      "servant.arjuna": {
-        "id": "servant.arjuna",
-        "name": "阿周那",
+      "servant.karna": {
+        "id": "servant.karna",
+        "name": "迦尔纳",
+        "class": "Lancer",
+        "kind": "servant",
+        "cardIds": [
+          "servant.karna.skill.sc-karna-1",
+          "servant.karna.skill.sc-karna-2",
+          "servant.karna.skill.sc-karna-3"
+        ],
+        "publicInformation": {
+          "htmPath": "chm-extract/迦尔纳.htm",
+          "overviewImage": "apps/client/public/assets/fd/real/production-servants/servant.karna.png"
+        }
+      },
+      "servant.elizabeth": {
+        "id": "servant.elizabeth",
+        "name": "伊丽莎白·巴托里",
+        "class": "Lancer",
+        "kind": "servant",
+        "cardIds": [
+          "servant.elizabeth.skill.sc-elizabeth-1",
+          "servant.elizabeth.skill.sc-elizabeth-2",
+          "servant.elizabeth.skill.sc-elizabeth-3"
+        ],
+        "publicInformation": {
+          "htmPath": "chm-extract/伊丽莎白·巴托里.htm",
+          "overviewImage": "apps/client/public/assets/fd/real/production-servants/servant.elizabeth.png"
+        }
+      },
+      "servant.caenis": {
+        "id": "servant.caenis",
+        "name": "凯妮丝",
+        "class": "Lancer",
+        "kind": "servant",
+        "cardIds": [
+          "servant.caenis.skill.sc-caenis-1",
+          "servant.caenis.skill.sc-caenis-2",
+          "servant.caenis.skill.sc-caenis-3"
+        ],
+        "publicInformation": {
+          "overviewImage": "references/fate-domination/images/servants/凯妮丝.png",
+          "gender": "female"
+        }
+      },
+      "servant.gareth": {
+        "id": "servant.gareth",
+        "name": "加雷斯",
+        "class": "Lancer",
+        "kind": "servant",
+        "cardIds": [
+          "servant.gareth.skill.sc-gareth-1",
+          "servant.gareth.skill.sc-gareth-2",
+          "servant.gareth.skill.sc-gareth-3"
+        ],
+        "publicInformation": {
+          "overviewImage": "references/fate-domination/images/servants/加雷斯.png",
+          "gender": "female"
+        }
+      },
+      "servant.parvati": {
+        "id": "servant.parvati",
+        "name": "帕尔瓦蒂",
+        "class": "Lancer",
+        "kind": "servant",
+        "cardIds": [
+          "servant.parvati.skill.sc-parvati-1",
+          "servant.parvati.skill.sc-parvati-2",
+          "servant.parvati.skill.sc-parvati-3"
+        ],
+        "publicInformation": {
+          "htmPath": "chm-extract/帕尔瓦蒂.htm",
+          "overviewImage": "apps/client/public/assets/fd/real/production-servants/servant.parvati.png"
+        }
+      },
+      "servant.ashwatthama": {
+        "id": "servant.ashwatthama",
+        "name": "马嘶",
         "class": "Archer",
         "kind": "servant",
         "cardIds": [
-          "servant.arjuna.skill.sc-arjuna-1",
-          "servant.arjuna.skill.sc-arjuna-2",
-          "servant.arjuna.skill.sc-arjuna-3"
+          "servant.ashwatthama.skill.sc-ashwatthama-1",
+          "servant.ashwatthama.skill.sc-ashwatthama-2",
+          "servant.ashwatthama.skill.sc-ashwatthama-3"
         ],
         "publicInformation": {
           "gender": "male",
-          "overviewImage": "chm-extract/图包/ScreenShot_2025-11-01_154746_932.png",
-          "htmPath": "chm-extract/阿周那.htm"
+          "overviewImage": "chm-extract/图包/ScreenShot_2025-11-01_155800_994.png",
+          "htmPath": "chm-extract/马嘶.htm"
         }
       }
     },
@@ -118698,19 +121706,89 @@
         "basic.preparation",
         "basic.preparation"
       ],
-      "servant.arjuna": [
+      "servant.karna": [
         "card.cardb1",
-        "card.cardb2",
+        "card.cardb3",
         "card.cardb4",
         "card.cardq1",
+        "card.cardq2",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq4",
+        "card.carda3",
+        "basic.luck",
+        "basic.surveil",
+        "basic.preparation"
+      ],
+      "servant.elizabeth": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardb3",
+        "card.cardb3",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq3",
+        "card.carda1",
+        "card.carda2",
+        "basic.luck",
+        "basic.luck"
+      ],
+      "servant.caenis": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardb3",
+        "card.cardb4",
+        "card.cardb4",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq2",
+        "card.cardq3",
+        "basic.luck",
+        "basic.luck",
+        "basic.surveil"
+      ],
+      "servant.gareth": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardb2",
+        "card.cardq2",
         "card.cardq2",
         "card.cardq3",
         "card.cardq4",
         "card.carda1",
-        "card.carda2",
+        "card.carda1",
+        "card.carda1",
         "basic.luck",
-        "basic.surveil",
-        "basic.preparation"
+        "basic.luck"
+      ],
+      "servant.parvati": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardb3",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq4",
+        "card.carda3",
+        "card.carda3",
+        "card.carda3",
+        "basic.luck",
+        "basic.luck",
+        "basic.surveil"
+      ],
+      "servant.ashwatthama": [
+        "card.cardb1",
+        "card.cardb3",
+        "card.cardb3",
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq3",
+        "card.cardq4",
+        "card.carda2",
+        "card.carda3",
+        "card.carda4",
+        "basic.luck",
+        "basic.surveil"
       ]
     },
     "fallbackCommandSpells": {
@@ -118750,11 +121828,11 @@
       "master.ciel": "master.ciel.command-spell",
       "master.roche": "master.roche.command-spell"
     },
-    "definitionHash": "f7e6bd83c3b43a79ac26547bc57ece100f363c13400cadad2ebb17d0731fd4c7",
+    "definitionHash": "3cbe4aa3c91beb4bc77d5a259fa47fd0cb2d8cc9bacb374d51ca3c7202ab1a49",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "f7e6bd83c3b43a79ac26547bc57ece100f363c13400cadad2ebb17d0731fd4c7"
+      "definitionHash": "3cbe4aa3c91beb4bc77d5a259fa47fd0cb2d8cc9bacb374d51ca3c7202ab1a49"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
@@ -130506,715 +133584,1085 @@
         "abilityIndex": 0,
         "path": "archives[153].cards[2].abilities[0]"
       },
-      "servant.arjuna.skill.sc-arjuna-1": {
-        "archiveId": "servant.arjuna",
+      "servant.karna.skill.sc-karna-1": {
+        "archiveId": "servant.karna",
         "archiveIndex": 154,
         "cardIndex": 0,
         "path": "archives[154].cards[0]"
       },
-      "servant.arjuna.skill.sc-arjuna-1#sc-arjuna-1.blessed-hero": {
-        "archiveId": "servant.arjuna",
+      "servant.karna.skill.sc-karna-1#sc-karna-1.true-name-release": {
+        "archiveId": "servant.karna",
         "archiveIndex": 154,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[154].cards[0].abilities[0]"
       },
-      "servant.arjuna.skill.sc-arjuna-2": {
-        "archiveId": "servant.arjuna",
+      "servant.karna.skill.sc-karna-1#sc-karna-1.heart-and-flame": {
+        "archiveId": "servant.karna",
+        "archiveIndex": 154,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[154].cards[0].abilities[1]"
+      },
+      "servant.karna.skill.sc-karna-2": {
+        "archiveId": "servant.karna",
         "archiveIndex": 154,
         "cardIndex": 1,
         "path": "archives[154].cards[1]"
       },
-      "servant.arjuna.skill.sc-arjuna-2#sc-arjuna-2.true-name-release": {
-        "archiveId": "servant.arjuna",
+      "servant.karna.skill.sc-karna-2#sc-karna-2.lock-other-np": {
+        "archiveId": "servant.karna",
         "archiveIndex": 154,
         "cardIndex": 1,
         "abilityIndex": 0,
         "path": "archives[154].cards[1].abilities[0]"
       },
-      "servant.arjuna.skill.sc-arjuna-2#sc-arjuna-2.prophecy-shot": {
-        "archiveId": "servant.arjuna",
+      "servant.karna.skill.sc-karna-2#sc-karna-2.shed-armor": {
+        "archiveId": "servant.karna",
         "archiveIndex": 154,
         "cardIndex": 1,
         "abilityIndex": 1,
         "path": "archives[154].cards[1].abilities[1]"
       },
-      "servant.arjuna.skill.sc-arjuna-3": {
-        "archiveId": "servant.arjuna",
+      "servant.karna.skill.sc-karna-2#sc-karna-2.kavacha-kundala": {
+        "archiveId": "servant.karna",
+        "archiveIndex": 154,
+        "cardIndex": 1,
+        "abilityIndex": 2,
+        "path": "archives[154].cards[1].abilities[2]"
+      },
+      "servant.karna.skill.sc-karna-3": {
+        "archiveId": "servant.karna",
         "archiveIndex": 154,
         "cardIndex": 2,
         "path": "archives[154].cards[2]"
       },
-      "servant.arjuna.skill.sc-arjuna-3#sc-arjuna-3.true-name-release": {
-        "archiveId": "servant.arjuna",
+      "servant.karna.skill.sc-karna-3#sc-karna-3.true-name-release": {
+        "archiveId": "servant.karna",
         "archiveIndex": 154,
         "cardIndex": 2,
         "abilityIndex": 0,
         "path": "archives[154].cards[2].abilities[0]"
       },
-      "servant.arjuna.skill.sc-arjuna-3#sc-arjuna-3.judgment": {
-        "archiveId": "servant.arjuna",
+      "servant.karna.skill.sc-karna-3#sc-karna-3.vasavi-shakti": {
+        "archiveId": "servant.karna",
         "archiveIndex": 154,
         "cardIndex": 2,
         "abilityIndex": 1,
         "path": "archives[154].cards[2].abilities[1]"
       },
-      "event.moon_holy_grail.last_laugh": {
-        "archiveId": "event.moon_holy_grail.last_laugh.rules",
+      "servant.karna.skill.sc-karna-3#sc-karna-3.vasavi-shakti.settle": {
+        "archiveId": "servant.karna",
+        "archiveIndex": 154,
+        "cardIndex": 2,
+        "abilityIndex": 2,
+        "path": "archives[154].cards[2].abilities[2]"
+      },
+      "servant.elizabeth.skill.sc-elizabeth-1": {
+        "archiveId": "servant.elizabeth",
         "archiveIndex": 155,
         "cardIndex": 0,
         "path": "archives[155].cards[0]"
       },
-      "event.moon_holy_grail.goddess_transformation": {
-        "archiveId": "event.moon_holy_grail.goddess_transformation.rules",
+      "servant.elizabeth.skill.sc-elizabeth-1#sc-elizabeth-1.true-name-release": {
+        "archiveId": "servant.elizabeth",
+        "archiveIndex": 155,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[155].cards[0].abilities[0]"
+      },
+      "servant.elizabeth.skill.sc-elizabeth-1#sc-elizabeth-1.loss-volume-penalty": {
+        "archiveId": "servant.elizabeth",
+        "archiveIndex": 155,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[155].cards[0].abilities[1]"
+      },
+      "servant.elizabeth.skill.sc-elizabeth-1#sc-elizabeth-1.stage-power": {
+        "archiveId": "servant.elizabeth",
+        "archiveIndex": 155,
+        "cardIndex": 0,
+        "abilityIndex": 2,
+        "path": "archives[155].cards[0].abilities[2]"
+      },
+      "servant.elizabeth.skill.sc-elizabeth-2": {
+        "archiveId": "servant.elizabeth",
+        "archiveIndex": 155,
+        "cardIndex": 1,
+        "path": "archives[155].cards[1]"
+      },
+      "servant.elizabeth.skill.sc-elizabeth-2#sc-elizabeth-2.true-name-release": {
+        "archiveId": "servant.elizabeth",
+        "archiveIndex": 155,
+        "cardIndex": 1,
+        "abilityIndex": 0,
+        "path": "archives[155].cards[1].abilities[0]"
+      },
+      "servant.elizabeth.skill.sc-elizabeth-2#sc-elizabeth-2.volume-decay": {
+        "archiveId": "servant.elizabeth",
+        "archiveIndex": 155,
+        "cardIndex": 1,
+        "abilityIndex": 1,
+        "path": "archives[155].cards[1].abilities[1]"
+      },
+      "servant.elizabeth.skill.sc-elizabeth-2#sc-elizabeth-2.heavenly-voice": {
+        "archiveId": "servant.elizabeth",
+        "archiveIndex": 155,
+        "cardIndex": 1,
+        "abilityIndex": 2,
+        "path": "archives[155].cards[1].abilities[2]"
+      },
+      "servant.elizabeth.skill.sc-elizabeth-3": {
+        "archiveId": "servant.elizabeth",
+        "archiveIndex": 155,
+        "cardIndex": 2,
+        "path": "archives[155].cards[2]"
+      },
+      "servant.elizabeth.skill.sc-elizabeth-3#sc-elizabeth-3.sadistic-charisma": {
+        "archiveId": "servant.elizabeth",
+        "archiveIndex": 155,
+        "cardIndex": 2,
+        "abilityIndex": 0,
+        "path": "archives[155].cards[2].abilities[0]"
+      },
+      "servant.elizabeth.skill.sc-elizabeth-3#sc-elizabeth-3.iron-maiden": {
+        "archiveId": "servant.elizabeth",
+        "archiveIndex": 155,
+        "cardIndex": 2,
+        "abilityIndex": 1,
+        "path": "archives[155].cards[2].abilities[1]"
+      },
+      "servant.elizabeth.skill.sc-elizabeth-3#sc-elizabeth-3.iron-maiden.settle": {
+        "archiveId": "servant.elizabeth",
+        "archiveIndex": 155,
+        "cardIndex": 2,
+        "abilityIndex": 2,
+        "path": "archives[155].cards[2].abilities[2]"
+      },
+      "servant.caenis.skill.sc-caenis-1": {
+        "archiveId": "servant.caenis",
         "archiveIndex": 156,
         "cardIndex": 0,
         "path": "archives[156].cards[0]"
       },
-      "event.moon_holy_grail.goddess_transformation#event.moon_holy_grail.goddess_transformation.live-vp-gap": {
-        "archiveId": "event.moon_holy_grail.goddess_transformation.rules",
+      "servant.caenis.skill.sc-caenis-1#sc-caenis-1.unrestricted-movement": {
+        "archiveId": "servant.caenis",
         "archiveIndex": 156,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[156].cards[0].abilities[0]"
       },
-      "event.moon_holy_grail.close_quarters": {
-        "archiveId": "event.moon_holy_grail.close_quarters.rules",
+      "servant.caenis.skill.sc-caenis-1#sc-caenis-1.residual": {
+        "archiveId": "servant.caenis",
+        "archiveIndex": 156,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[156].cards[0].abilities[1]"
+      },
+      "servant.caenis.skill.sc-caenis-1#sc-caenis-1.advance-close-mana": {
+        "archiveId": "servant.caenis",
+        "archiveIndex": 156,
+        "cardIndex": 0,
+        "abilityIndex": 2,
+        "path": "archives[156].cards[0].abilities[2]"
+      },
+      "servant.caenis.skill.sc-caenis-2": {
+        "archiveId": "servant.caenis",
+        "archiveIndex": 156,
+        "cardIndex": 1,
+        "path": "archives[156].cards[1]"
+      },
+      "servant.caenis.skill.sc-caenis-2#sc-caenis-2.true-name-release": {
+        "archiveId": "servant.caenis",
+        "archiveIndex": 156,
+        "cardIndex": 1,
+        "abilityIndex": 0,
+        "path": "archives[156].cards[1].abilities[0]"
+      },
+      "servant.caenis.skill.sc-caenis-2#sc-caenis-2.golden-wings-action": {
+        "archiveId": "servant.caenis",
+        "archiveIndex": 156,
+        "cardIndex": 1,
+        "abilityIndex": 1,
+        "path": "archives[156].cards[1].abilities[1]"
+      },
+      "servant.caenis.skill.sc-caenis-2#sc-caenis-2.golden-wings-combat": {
+        "archiveId": "servant.caenis",
+        "archiveIndex": 156,
+        "cardIndex": 1,
+        "abilityIndex": 2,
+        "path": "archives[156].cards[1].abilities[2]"
+      },
+      "servant.caenis.skill.sc-caenis-2#sc-caenis-2.male-on-play": {
+        "archiveId": "servant.caenis",
+        "archiveIndex": 156,
+        "cardIndex": 1,
+        "abilityIndex": 3,
+        "path": "archives[156].cards[1].abilities[3]"
+      },
+      "servant.caenis.skill.sc-caenis-3": {
+        "archiveId": "servant.caenis",
+        "archiveIndex": 156,
+        "cardIndex": 2,
+        "path": "archives[156].cards[2]"
+      },
+      "servant.caenis.skill.sc-caenis-3#sc-caenis-3.swap-recon": {
+        "archiveId": "servant.caenis",
+        "archiveIndex": 156,
+        "cardIndex": 2,
+        "abilityIndex": 0,
+        "path": "archives[156].cards[2].abilities[0]"
+      },
+      "servant.caenis.skill.sc-caenis-3#sc-caenis-3.maelstrom-debuff": {
+        "archiveId": "servant.caenis",
+        "archiveIndex": 156,
+        "cardIndex": 2,
+        "abilityIndex": 1,
+        "path": "archives[156].cards[2].abilities[1]"
+      },
+      "servant.gareth.skill.sc-gareth-1": {
+        "archiveId": "servant.gareth",
         "archiveIndex": 157,
         "cardIndex": 0,
         "path": "archives[157].cards[0]"
       },
-      "event.moon_holy_grail.close_quarters#event.moon_holy_grail.close_quarters.matching-attack-plus-two-once": {
-        "archiveId": "event.moon_holy_grail.close_quarters.rules",
+      "servant.gareth.skill.sc-gareth-1#sc-gareth-1.crown-of-glory": {
+        "archiveId": "servant.gareth",
         "archiveIndex": 157,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[157].cards[0].abilities[0]"
       },
-      "event.moon_holy_grail.close_quarters#event.moon_holy_grail.close_quarters.distinct-pair-total-plus-four": {
-        "archiveId": "event.moon_holy_grail.close_quarters.rules",
+      "servant.gareth.skill.sc-gareth-1#sc-gareth-1.disguise": {
+        "archiveId": "servant.gareth",
         "archiveIndex": 157,
         "cardIndex": 0,
         "abilityIndex": 1,
         "path": "archives[157].cards[0].abilities[1]"
       },
-      "event.moon_holy_grail.stand_firm": {
-        "archiveId": "event.moon_holy_grail.stand_firm.rules",
+      "servant.gareth.skill.sc-gareth-1#sc-gareth-1.nameless-knight": {
+        "archiveId": "servant.gareth",
+        "archiveIndex": 157,
+        "cardIndex": 0,
+        "abilityIndex": 2,
+        "path": "archives[157].cards[0].abilities[2]"
+      },
+      "servant.gareth.skill.sc-gareth-2": {
+        "archiveId": "servant.gareth",
+        "archiveIndex": 157,
+        "cardIndex": 1,
+        "path": "archives[157].cards[1]"
+      },
+      "servant.gareth.skill.sc-gareth-2#sc-gareth-2.wolf-sleepless": {
+        "archiveId": "servant.gareth",
+        "archiveIndex": 157,
+        "cardIndex": 1,
+        "abilityIndex": 0,
+        "path": "archives[157].cards[1].abilities[0]"
+      },
+      "servant.gareth.skill.sc-gareth-3": {
+        "archiveId": "servant.gareth",
+        "archiveIndex": 157,
+        "cardIndex": 2,
+        "path": "archives[157].cards[2]"
+      },
+      "servant.gareth.skill.sc-gareth-3#sc-gareth-3.mana-overload": {
+        "archiveId": "servant.gareth",
+        "archiveIndex": 157,
+        "cardIndex": 2,
+        "abilityIndex": 0,
+        "path": "archives[157].cards[2].abilities[0]"
+      },
+      "servant.parvati.skill.sc-parvati-1": {
+        "archiveId": "servant.parvati",
         "archiveIndex": 158,
         "cardIndex": 0,
         "path": "archives[158].cards[0]"
       },
-      "event.moon_holy_grail.stand_firm#event.moon_holy_grail.stand_firm.matching-attack-plus-two-once": {
-        "archiveId": "event.moon_holy_grail.stand_firm.rules",
+      "servant.parvati.skill.sc-parvati-1#sc-parvati-1.twin-draw": {
+        "archiveId": "servant.parvati",
         "archiveIndex": 158,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[158].cards[0].abilities[0]"
       },
-      "event.moon_holy_grail.stand_firm#event.moon_holy_grail.stand_firm.distinct-pair-total-plus-four": {
-        "archiveId": "event.moon_holy_grail.stand_firm.rules",
+      "servant.parvati.skill.sc-parvati-1#sc-parvati-1.elimination-boost": {
+        "archiveId": "servant.parvati",
         "archiveIndex": 158,
         "cardIndex": 0,
         "abilityIndex": 1,
         "path": "archives[158].cards[0].abilities[1]"
       },
-      "event.moon_holy_grail.showdown": {
-        "archiveId": "event.moon_holy_grail.showdown.rules",
+      "servant.parvati.skill.sc-parvati-1#sc-parvati-1.elimination-boost.settle": {
+        "archiveId": "servant.parvati",
+        "archiveIndex": 158,
+        "cardIndex": 0,
+        "abilityIndex": 2,
+        "path": "archives[158].cards[0].abilities[2]"
+      },
+      "servant.parvati.skill.sc-parvati-2": {
+        "archiveId": "servant.parvati",
+        "archiveIndex": 158,
+        "cardIndex": 1,
+        "path": "archives[158].cards[1]"
+      },
+      "servant.parvati.skill.sc-parvati-2#sc-parvati-2.on-play-draw": {
+        "archiveId": "servant.parvati",
+        "archiveIndex": 158,
+        "cardIndex": 1,
+        "abilityIndex": 0,
+        "path": "archives[158].cards[1].abilities[0]"
+      },
+      "servant.parvati.skill.sc-parvati-2#sc-parvati-2.imaginary-around": {
+        "archiveId": "servant.parvati",
+        "archiveIndex": 158,
+        "cardIndex": 1,
+        "abilityIndex": 1,
+        "path": "archives[158].cards[1].abilities[1]"
+      },
+      "servant.parvati.skill.sc-parvati-3": {
+        "archiveId": "servant.parvati",
+        "archiveIndex": 158,
+        "cardIndex": 2,
+        "path": "archives[158].cards[2]"
+      },
+      "servant.parvati.skill.sc-parvati-3#sc-parvati-3.true-name-release": {
+        "archiveId": "servant.parvati",
+        "archiveIndex": 158,
+        "cardIndex": 2,
+        "abilityIndex": 0,
+        "path": "archives[158].cards[2].abilities[0]"
+      },
+      "servant.parvati.skill.sc-parvati-3#sc-parvati-3.trishula-play": {
+        "archiveId": "servant.parvati",
+        "archiveIndex": 158,
+        "cardIndex": 2,
+        "abilityIndex": 1,
+        "path": "archives[158].cards[2].abilities[1]"
+      },
+      "servant.parvati.skill.sc-parvati-3#sc-parvati-3.trishula-defeat": {
+        "archiveId": "servant.parvati",
+        "archiveIndex": 158,
+        "cardIndex": 2,
+        "abilityIndex": 2,
+        "path": "archives[158].cards[2].abilities[2]"
+      },
+      "servant.ashwatthama.skill.sc-ashwatthama-1": {
+        "archiveId": "servant.ashwatthama",
         "archiveIndex": 159,
         "cardIndex": 0,
         "path": "archives[159].cards[0]"
       },
-      "event.moon_holy_grail.showdown#event.moon_holy_grail.showdown.matching-attack-plus-two-once": {
-        "archiveId": "event.moon_holy_grail.showdown.rules",
+      "servant.ashwatthama.skill.sc-ashwatthama-1#sc-ashwatthama-1.krishna-curse": {
+        "archiveId": "servant.ashwatthama",
         "archiveIndex": 159,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[159].cards[0].abilities[0]"
       },
-      "event.moon_holy_grail.showdown#event.moon_holy_grail.showdown.distinct-pair-total-plus-four": {
-        "archiveId": "event.moon_holy_grail.showdown.rules",
+      "servant.ashwatthama.skill.sc-ashwatthama-1#sc-ashwatthama-1.anger-incarnate": {
+        "archiveId": "servant.ashwatthama",
         "archiveIndex": 159,
         "cardIndex": 0,
         "abilityIndex": 1,
         "path": "archives[159].cards[0].abilities[1]"
       },
-      "event.moon_holy_grail.superior_firepower": {
-        "archiveId": "event.moon_holy_grail.superior_firepower.rules",
+      "servant.ashwatthama.skill.sc-ashwatthama-2": {
+        "archiveId": "servant.ashwatthama",
+        "archiveIndex": 159,
+        "cardIndex": 1,
+        "path": "archives[159].cards[1]"
+      },
+      "servant.ashwatthama.skill.sc-ashwatthama-2#sc-ashwatthama-2.true-name-release": {
+        "archiveId": "servant.ashwatthama",
+        "archiveIndex": 159,
+        "cardIndex": 1,
+        "abilityIndex": 0,
+        "path": "archives[159].cards[1].abilities[0]"
+      },
+      "servant.ashwatthama.skill.sc-ashwatthama-2#sc-ashwatthama-2.time-turn": {
+        "archiveId": "servant.ashwatthama",
+        "archiveIndex": 159,
+        "cardIndex": 1,
+        "abilityIndex": 1,
+        "path": "archives[159].cards[1].abilities[1]"
+      },
+      "servant.ashwatthama.skill.sc-ashwatthama-3": {
+        "archiveId": "servant.ashwatthama",
+        "archiveIndex": 159,
+        "cardIndex": 2,
+        "path": "archives[159].cards[2]"
+      },
+      "servant.ashwatthama.skill.sc-ashwatthama-3#sc-ashwatthama-3.true-name-release": {
+        "archiveId": "servant.ashwatthama",
+        "archiveIndex": 159,
+        "cardIndex": 2,
+        "abilityIndex": 0,
+        "path": "archives[159].cards[2].abilities[0]"
+      },
+      "servant.ashwatthama.skill.sc-ashwatthama-3#sc-ashwatthama-3.dust-to-dust": {
+        "archiveId": "servant.ashwatthama",
+        "archiveIndex": 159,
+        "cardIndex": 2,
+        "abilityIndex": 1,
+        "path": "archives[159].cards[2].abilities[1]"
+      },
+      "event.moon_holy_grail.last_laugh": {
+        "archiveId": "event.moon_holy_grail.last_laugh.rules",
         "archiveIndex": 160,
         "cardIndex": 0,
         "path": "archives[160].cards[0]"
       },
-      "event.moon_holy_grail.guerrilla_tactics": {
-        "archiveId": "event.moon_holy_grail.guerrilla_tactics.rules",
+      "event.moon_holy_grail.goddess_transformation": {
+        "archiveId": "event.moon_holy_grail.goddess_transformation.rules",
         "archiveIndex": 161,
         "cardIndex": 0,
         "path": "archives[161].cards[0]"
       },
-      "event.moon_holy_grail.cheat_device": {
-        "archiveId": "event.moon_holy_grail.cheat_device.rules",
+      "event.moon_holy_grail.goddess_transformation#event.moon_holy_grail.goddess_transformation.live-vp-gap": {
+        "archiveId": "event.moon_holy_grail.goddess_transformation.rules",
+        "archiveIndex": 161,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[161].cards[0].abilities[0]"
+      },
+      "event.moon_holy_grail.close_quarters": {
+        "archiveId": "event.moon_holy_grail.close_quarters.rules",
         "archiveIndex": 162,
         "cardIndex": 0,
         "path": "archives[162].cards[0]"
       },
-      "event.moon_holy_grail.cheat_device#event.moon_holy_grail.cheat_device.noble-situation-ban-exception": {
-        "archiveId": "event.moon_holy_grail.cheat_device.rules",
+      "event.moon_holy_grail.close_quarters#event.moon_holy_grail.close_quarters.matching-attack-plus-two-once": {
+        "archiveId": "event.moon_holy_grail.close_quarters.rules",
         "archiveIndex": 162,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[162].cards[0].abilities[0]"
       },
-      "event.moon_holy_grail.intimidation": {
-        "archiveId": "event.moon_holy_grail.intimidation.rules",
+      "event.moon_holy_grail.close_quarters#event.moon_holy_grail.close_quarters.distinct-pair-total-plus-four": {
+        "archiveId": "event.moon_holy_grail.close_quarters.rules",
+        "archiveIndex": 162,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[162].cards[0].abilities[1]"
+      },
+      "event.moon_holy_grail.stand_firm": {
+        "archiveId": "event.moon_holy_grail.stand_firm.rules",
         "archiveIndex": 163,
         "cardIndex": 0,
         "path": "archives[163].cards[0]"
       },
-      "event.moon_holy_grail.merged_vortex": {
-        "archiveId": "event.moon_holy_grail.merged_vortex.rules",
+      "event.moon_holy_grail.stand_firm#event.moon_holy_grail.stand_firm.matching-attack-plus-two-once": {
+        "archiveId": "event.moon_holy_grail.stand_firm.rules",
+        "archiveIndex": 163,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[163].cards[0].abilities[0]"
+      },
+      "event.moon_holy_grail.stand_firm#event.moon_holy_grail.stand_firm.distinct-pair-total-plus-four": {
+        "archiveId": "event.moon_holy_grail.stand_firm.rules",
+        "archiveIndex": 163,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[163].cards[0].abilities[1]"
+      },
+      "event.moon_holy_grail.showdown": {
+        "archiveId": "event.moon_holy_grail.showdown.rules",
         "archiveIndex": 164,
         "cardIndex": 0,
         "path": "archives[164].cards[0]"
       },
-      "event.moon_holy_grail.inspiration": {
-        "archiveId": "event.moon_holy_grail.inspiration.rules",
+      "event.moon_holy_grail.showdown#event.moon_holy_grail.showdown.matching-attack-plus-two-once": {
+        "archiveId": "event.moon_holy_grail.showdown.rules",
+        "archiveIndex": 164,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[164].cards[0].abilities[0]"
+      },
+      "event.moon_holy_grail.showdown#event.moon_holy_grail.showdown.distinct-pair-total-plus-four": {
+        "archiveId": "event.moon_holy_grail.showdown.rules",
+        "archiveIndex": 164,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[164].cards[0].abilities[1]"
+      },
+      "event.moon_holy_grail.superior_firepower": {
+        "archiveId": "event.moon_holy_grail.superior_firepower.rules",
         "archiveIndex": 165,
         "cardIndex": 0,
         "path": "archives[165].cards[0]"
       },
-      "event.moon_holy_grail.inspiration#event.moon_holy_grail.inspiration.hand-skill-attack-discount": {
-        "archiveId": "event.moon_holy_grail.inspiration.rules",
-        "archiveIndex": 165,
-        "cardIndex": 0,
-        "abilityIndex": 0,
-        "path": "archives[165].cards[0].abilities[0]"
-      },
-      "event.moon_holy_grail.turning_fortune": {
-        "archiveId": "event.moon_holy_grail.turning_fortune.rules",
+      "event.moon_holy_grail.guerrilla_tactics": {
+        "archiveId": "event.moon_holy_grail.guerrilla_tactics.rules",
         "archiveIndex": 166,
         "cardIndex": 0,
         "path": "archives[166].cards[0]"
       },
-      "event.moon_holy_grail.turning_fortune#event.moon_holy_grail.turning_fortune.draw-discard-matching-power": {
-        "archiveId": "event.moon_holy_grail.turning_fortune.rules",
-        "archiveIndex": 166,
-        "cardIndex": 0,
-        "abilityIndex": 0,
-        "path": "archives[166].cards[0].abilities[0]"
-      },
-      "event.moon_holy_grail.moonback_return": {
-        "archiveId": "event.moon_holy_grail.moonback_return.rules",
+      "event.moon_holy_grail.cheat_device": {
+        "archiveId": "event.moon_holy_grail.cheat_device.rules",
         "archiveIndex": 167,
         "cardIndex": 0,
         "path": "archives[167].cards[0]"
       },
-      "event.moon_holy_grail.core_intrusion": {
-        "archiveId": "event.moon_holy_grail.core_intrusion.partial-rules",
+      "event.moon_holy_grail.cheat_device#event.moon_holy_grail.cheat_device.noble-situation-ban-exception": {
+        "archiveId": "event.moon_holy_grail.cheat_device.rules",
+        "archiveIndex": 167,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[167].cards[0].abilities[0]"
+      },
+      "event.moon_holy_grail.intimidation": {
+        "archiveId": "event.moon_holy_grail.intimidation.rules",
         "archiveIndex": 168,
         "cardIndex": 0,
         "path": "archives[168].cards[0]"
       },
-      "event.moon_holy_grail.core_intrusion#event.moon_holy_grail.core_intrusion.basic-attack-power-plus-two": {
-        "archiveId": "event.moon_holy_grail.core_intrusion.partial-rules",
-        "archiveIndex": 168,
-        "cardIndex": 0,
-        "abilityIndex": 0,
-        "path": "archives[168].cards[0].abilities[0]"
-      },
-      "event.moon_holy_grail.unmatched": {
-        "archiveId": "event.moon_holy_grail.unmatched.rules",
+      "event.moon_holy_grail.merged_vortex": {
+        "archiveId": "event.moon_holy_grail.merged_vortex.rules",
         "archiveIndex": 169,
         "cardIndex": 0,
         "path": "archives[169].cards[0]"
       },
-      "event.moon_holy_grail.unmatched#event.moon_holy_grail.unmatched.no-active-basic-plus-four": {
-        "archiveId": "event.moon_holy_grail.unmatched.rules",
-        "archiveIndex": 169,
-        "cardIndex": 0,
-        "abilityIndex": 0,
-        "path": "archives[169].cards[0].abilities[0]"
-      },
-      "event.witch_on_the_holy_night.sleep_not_laugh": {
-        "archiveId": "event.witch_on_the_holy_night.sleep_not_laugh.rules",
+      "event.moon_holy_grail.inspiration": {
+        "archiveId": "event.moon_holy_grail.inspiration.rules",
         "archiveIndex": 170,
         "cardIndex": 0,
         "path": "archives[170].cards[0]"
       },
-      "event.witch_on_the_holy_night.witch_on_the_holy_night": {
-        "archiveId": "event.witch_on_the_holy_night.witch_on_the_holy_night.rules",
+      "event.moon_holy_grail.inspiration#event.moon_holy_grail.inspiration.hand-skill-attack-discount": {
+        "archiveId": "event.moon_holy_grail.inspiration.rules",
+        "archiveIndex": 170,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[170].cards[0].abilities[0]"
+      },
+      "event.moon_holy_grail.turning_fortune": {
+        "archiveId": "event.moon_holy_grail.turning_fortune.rules",
         "archiveIndex": 171,
         "cardIndex": 0,
         "path": "archives[171].cards[0]"
       },
-      "event.witch_on_the_holy_night.phantasmal_species": {
-        "archiveId": "event.witch_on_the_holy_night.phantasmal_species.rules",
+      "event.moon_holy_grail.turning_fortune#event.moon_holy_grail.turning_fortune.draw-discard-matching-power": {
+        "archiveId": "event.moon_holy_grail.turning_fortune.rules",
+        "archiveIndex": 171,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[171].cards[0].abilities[0]"
+      },
+      "event.moon_holy_grail.moonback_return": {
+        "archiveId": "event.moon_holy_grail.moonback_return.rules",
         "archiveIndex": 172,
         "cardIndex": 0,
         "path": "archives[172].cards[0]"
       },
-      "event.witch_on_the_holy_night.phantasmal_species#event.witch_on_the_holy_night.phantasmal_species.actual-entry-power": {
-        "archiveId": "event.witch_on_the_holy_night.phantasmal_species.rules",
-        "archiveIndex": 172,
-        "cardIndex": 0,
-        "abilityIndex": 0,
-        "path": "archives[172].cards[0].abilities[0]"
-      },
-      "event.witch_on_the_holy_night.surprise": {
-        "archiveId": "event.witch_on_the_holy_night.surprise.rules",
+      "event.moon_holy_grail.core_intrusion": {
+        "archiveId": "event.moon_holy_grail.core_intrusion.partial-rules",
         "archiveIndex": 173,
         "cardIndex": 0,
         "path": "archives[173].cards[0]"
       },
-      "event.witch_on_the_holy_night.surprise#event.witch_on_the_holy_night.surprise.actual-entry-power": {
-        "archiveId": "event.witch_on_the_holy_night.surprise.rules",
+      "event.moon_holy_grail.core_intrusion#event.moon_holy_grail.core_intrusion.basic-attack-power-plus-two": {
+        "archiveId": "event.moon_holy_grail.core_intrusion.partial-rules",
         "archiveIndex": 173,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[173].cards[0].abilities[0]"
       },
-      "event.witch_on_the_holy_night.robin": {
-        "archiveId": "event.witch_on_the_holy_night.robin.rules",
+      "event.moon_holy_grail.unmatched": {
+        "archiveId": "event.moon_holy_grail.unmatched.rules",
         "archiveIndex": 174,
         "cardIndex": 0,
         "path": "archives[174].cards[0]"
       },
-      "event.witch_on_the_holy_night.robin#event.witch_on_the_holy_night.robin.actual-entry-power": {
-        "archiveId": "event.witch_on_the_holy_night.robin.rules",
+      "event.moon_holy_grail.unmatched#event.moon_holy_grail.unmatched.no-active-basic-plus-four": {
+        "archiveId": "event.moon_holy_grail.unmatched.rules",
         "archiveIndex": 174,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[174].cards[0].abilities[0]"
       },
-      "event.witch_on_the_holy_night.clock_tower": {
-        "archiveId": "event.witch_on_the_holy_night.clock_tower.rules",
+      "event.witch_on_the_holy_night.sleep_not_laugh": {
+        "archiveId": "event.witch_on_the_holy_night.sleep_not_laugh.rules",
         "archiveIndex": 175,
         "cardIndex": 0,
         "path": "archives[175].cards[0]"
       },
-      "event.witch_on_the_holy_night.clock_tower#event.witch_on_the_holy_night.clock_tower.actual-board-mana-base-terrain": {
-        "archiveId": "event.witch_on_the_holy_night.clock_tower.rules",
-        "archiveIndex": 175,
-        "cardIndex": 0,
-        "abilityIndex": 0,
-        "path": "archives[175].cards[0].abilities[0]"
-      },
-      "event.witch_on_the_holy_night.road_home": {
-        "archiveId": "event.witch_on_the_holy_night.road_home.rules",
+      "event.witch_on_the_holy_night.witch_on_the_holy_night": {
+        "archiveId": "event.witch_on_the_holy_night.witch_on_the_holy_night.rules",
         "archiveIndex": 176,
         "cardIndex": 0,
         "path": "archives[176].cards[0]"
       },
-      "event.witch_on_the_holy_night.road_home#event.witch_on_the_holy_night.road_home.omit-terrain-from-battle-total": {
-        "archiveId": "event.witch_on_the_holy_night.road_home.rules",
-        "archiveIndex": 176,
-        "cardIndex": 0,
-        "abilityIndex": 0,
-        "path": "archives[176].cards[0].abilities[0]"
-      },
-      "event.witch_on_the_holy_night.howl_at_moon": {
-        "archiveId": "event.witch_on_the_holy_night.howl_at_moon.rules",
+      "event.witch_on_the_holy_night.phantasmal_species": {
+        "archiveId": "event.witch_on_the_holy_night.phantasmal_species.rules",
         "archiveIndex": 177,
         "cardIndex": 0,
         "path": "archives[177].cards[0]"
       },
-      "event.witch_on_the_holy_night.howl_at_moon#event.witch_on_the_holy_night.howl_at_moon.native-base-layer": {
-        "archiveId": "event.witch_on_the_holy_night.howl_at_moon.rules",
+      "event.witch_on_the_holy_night.phantasmal_species#event.witch_on_the_holy_night.phantasmal_species.actual-entry-power": {
+        "archiveId": "event.witch_on_the_holy_night.phantasmal_species.rules",
         "archiveIndex": 177,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[177].cards[0].abilities[0]"
       },
-      "event.witch_on_the_holy_night.seam_rip": {
-        "archiveId": "event.witch_on_the_holy_night.seam_rip.partial-rules",
+      "event.witch_on_the_holy_night.surprise": {
+        "archiveId": "event.witch_on_the_holy_night.surprise.rules",
         "archiveIndex": 178,
         "cardIndex": 0,
         "path": "archives[178].cards[0]"
       },
-      "event.witch_on_the_holy_night.seam_rip#event.witch_on_the_holy_night.seam_rip.matching-attack-power-plus-one": {
-        "archiveId": "event.witch_on_the_holy_night.seam_rip.partial-rules",
+      "event.witch_on_the_holy_night.surprise#event.witch_on_the_holy_night.surprise.actual-entry-power": {
+        "archiveId": "event.witch_on_the_holy_night.surprise.rules",
         "archiveIndex": 178,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[178].cards[0].abilities[0]"
       },
-      "event.witch_on_the_holy_night.side_kick": {
-        "archiveId": "event.witch_on_the_holy_night.side_kick.partial-rules",
+      "event.witch_on_the_holy_night.robin": {
+        "archiveId": "event.witch_on_the_holy_night.robin.rules",
         "archiveIndex": 179,
         "cardIndex": 0,
         "path": "archives[179].cards[0]"
       },
-      "event.witch_on_the_holy_night.side_kick#event.witch_on_the_holy_night.side_kick.matching-attack-power-plus-one": {
-        "archiveId": "event.witch_on_the_holy_night.side_kick.partial-rules",
+      "event.witch_on_the_holy_night.robin#event.witch_on_the_holy_night.robin.actual-entry-power": {
+        "archiveId": "event.witch_on_the_holy_night.robin.rules",
         "archiveIndex": 179,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[179].cards[0].abilities[0]"
       },
-      "event.witch_on_the_holy_night.magic_bullet": {
-        "archiveId": "event.witch_on_the_holy_night.magic_bullet.partial-rules",
+      "event.witch_on_the_holy_night.clock_tower": {
+        "archiveId": "event.witch_on_the_holy_night.clock_tower.rules",
         "archiveIndex": 180,
         "cardIndex": 0,
         "path": "archives[180].cards[0]"
       },
-      "event.witch_on_the_holy_night.magic_bullet#event.witch_on_the_holy_night.magic_bullet.matching-attack-power-plus-one": {
-        "archiveId": "event.witch_on_the_holy_night.magic_bullet.partial-rules",
+      "event.witch_on_the_holy_night.clock_tower#event.witch_on_the_holy_night.clock_tower.actual-board-mana-base-terrain": {
+        "archiveId": "event.witch_on_the_holy_night.clock_tower.rules",
         "archiveIndex": 180,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[180].cards[0].abilities[0]"
       },
-      "event.witch_on_the_holy_night.kuonji_mansion": {
-        "archiveId": "event.witch_on_the_holy_night.kuonji_mansion.rules",
+      "event.witch_on_the_holy_night.road_home": {
+        "archiveId": "event.witch_on_the_holy_night.road_home.rules",
         "archiveIndex": 181,
         "cardIndex": 0,
         "path": "archives[181].cards[0]"
       },
-      "event.witch_on_the_holy_night.kuonji_mansion#event.witch_on_the_holy_night.kuonji_mansion.four-attribute-power-plus-one-once": {
-        "archiveId": "event.witch_on_the_holy_night.kuonji_mansion.rules",
+      "event.witch_on_the_holy_night.road_home#event.witch_on_the_holy_night.road_home.omit-terrain-from-battle-total": {
+        "archiveId": "event.witch_on_the_holy_night.road_home.rules",
         "archiveIndex": 181,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[181].cards[0].abilities[0]"
       },
-      "event.witch_on_the_holy_night.kuonji_mansion#event.witch_on_the_holy_night.kuonji_mansion.first-entry-mana": {
-        "archiveId": "event.witch_on_the_holy_night.kuonji_mansion.rules",
-        "archiveIndex": 181,
-        "cardIndex": 0,
-        "abilityIndex": 1,
-        "path": "archives[181].cards[0].abilities[1]"
-      },
-      "event.witch_on_the_holy_night.blue_magic": {
-        "archiveId": "event.witch_on_the_holy_night.blue_magic.rules",
+      "event.witch_on_the_holy_night.howl_at_moon": {
+        "archiveId": "event.witch_on_the_holy_night.howl_at_moon.rules",
         "archiveIndex": 182,
         "cardIndex": 0,
         "path": "archives[182].cards[0]"
       },
-      "event.witch_on_the_holy_night.nightfall": {
-        "archiveId": "event.witch_on_the_holy_night.nightfall.rules",
+      "event.witch_on_the_holy_night.howl_at_moon#event.witch_on_the_holy_night.howl_at_moon.native-base-layer": {
+        "archiveId": "event.witch_on_the_holy_night.howl_at_moon.rules",
+        "archiveIndex": 182,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[182].cards[0].abilities[0]"
+      },
+      "event.witch_on_the_holy_night.seam_rip": {
+        "archiveId": "event.witch_on_the_holy_night.seam_rip.partial-rules",
         "archiveIndex": 183,
         "cardIndex": 0,
         "path": "archives[183].cards[0]"
       },
-      "event.witch_on_the_holy_night.nightfall#event.witch_on_the_holy_night.nightfall.revealed-attacks-minus-two": {
-        "archiveId": "event.witch_on_the_holy_night.nightfall.rules",
+      "event.witch_on_the_holy_night.seam_rip#event.witch_on_the_holy_night.seam_rip.matching-attack-power-plus-one": {
+        "archiveId": "event.witch_on_the_holy_night.seam_rip.partial-rules",
         "archiveIndex": 183,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[183].cards[0].abilities[0]"
       },
-      "event.witch_on_the_holy_night.kitsy_land": {
-        "archiveId": "event.witch_on_the_holy_night.kitsy_land.rules",
+      "event.witch_on_the_holy_night.side_kick": {
+        "archiveId": "event.witch_on_the_holy_night.side_kick.partial-rules",
         "archiveIndex": 184,
         "cardIndex": 0,
         "path": "archives[184].cards[0]"
       },
-      "event.witch_on_the_holy_night.kitsy_land#event.witch_on_the_holy_night.kitsy_land.no-free-basic": {
-        "archiveId": "event.witch_on_the_holy_night.kitsy_land.rules",
+      "event.witch_on_the_holy_night.side_kick#event.witch_on_the_holy_night.side_kick.matching-attack-power-plus-one": {
+        "archiveId": "event.witch_on_the_holy_night.side_kick.partial-rules",
         "archiveIndex": 184,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[184].cards[0].abilities[0]"
       },
-      "event.witch_on_the_holy_night.kitsy_land#event.witch_on_the_holy_night.kitsy_land.lock-movement": {
-        "archiveId": "event.witch_on_the_holy_night.kitsy_land.rules",
-        "archiveIndex": 184,
-        "cardIndex": 0,
-        "abilityIndex": 1,
-        "path": "archives[184].cards[0].abilities[1]"
-      },
-      "event.witch_on_the_holy_night.winter_morning": {
-        "archiveId": "event.witch_on_the_holy_night.winter_morning.rules",
+      "event.witch_on_the_holy_night.magic_bullet": {
+        "archiveId": "event.witch_on_the_holy_night.magic_bullet.partial-rules",
         "archiveIndex": 185,
         "cardIndex": 0,
         "path": "archives[185].cards[0]"
       },
-      "event.witch_on_the_holy_night.winter_morning#event.witch_on_the_holy_night.winter_morning.grant-mana-on-action-opening": {
-        "archiveId": "event.witch_on_the_holy_night.winter_morning.rules",
+      "event.witch_on_the_holy_night.magic_bullet#event.witch_on_the_holy_night.magic_bullet.matching-attack-power-plus-one": {
+        "archiveId": "event.witch_on_the_holy_night.magic_bullet.partial-rules",
         "archiveIndex": 185,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[185].cards[0].abilities[0]"
       },
-      "event.midsummer.light_to_sea": {
-        "archiveId": "event.midsummer.light_to_sea.rules",
+      "event.witch_on_the_holy_night.kuonji_mansion": {
+        "archiveId": "event.witch_on_the_holy_night.kuonji_mansion.rules",
         "archiveIndex": 186,
         "cardIndex": 0,
         "path": "archives[186].cards[0]"
       },
-      "event.midsummer.ice_snow_warrior": {
-        "archiveId": "event.midsummer.ice_snow_warrior.rules",
+      "event.witch_on_the_holy_night.kuonji_mansion#event.witch_on_the_holy_night.kuonji_mansion.four-attribute-power-plus-one-once": {
+        "archiveId": "event.witch_on_the_holy_night.kuonji_mansion.rules",
+        "archiveIndex": 186,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[186].cards[0].abilities[0]"
+      },
+      "event.witch_on_the_holy_night.kuonji_mansion#event.witch_on_the_holy_night.kuonji_mansion.first-entry-mana": {
+        "archiveId": "event.witch_on_the_holy_night.kuonji_mansion.rules",
+        "archiveIndex": 186,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[186].cards[0].abilities[1]"
+      },
+      "event.witch_on_the_holy_night.blue_magic": {
+        "archiveId": "event.witch_on_the_holy_night.blue_magic.rules",
         "archiveIndex": 187,
         "cardIndex": 0,
         "path": "archives[187].cards[0]"
       },
-      "event.midsummer.ice_snow_warrior#event.midsummer.ice_snow_warrior.printed-situation-2": {
-        "archiveId": "event.midsummer.ice_snow_warrior.rules",
-        "archiveIndex": 187,
-        "cardIndex": 0,
-        "abilityIndex": 0,
-        "path": "archives[187].cards[0].abilities[0]"
-      },
-      "event.midsummer.ice_snow_warrior#event.midsummer.ice_snow_warrior.printed-situation-4": {
-        "archiveId": "event.midsummer.ice_snow_warrior.rules",
-        "archiveIndex": 187,
-        "cardIndex": 0,
-        "abilityIndex": 1,
-        "path": "archives[187].cards[0].abilities[1]"
-      },
-      "event.midsummer.ice_thunder_fist": {
-        "archiveId": "event.midsummer.ice_thunder_fist.rules",
+      "event.witch_on_the_holy_night.nightfall": {
+        "archiveId": "event.witch_on_the_holy_night.nightfall.rules",
         "archiveIndex": 188,
         "cardIndex": 0,
         "path": "archives[188].cards[0]"
       },
-      "event.midsummer.ice_thunder_fist#event.midsummer.ice_thunder_fist.printed-situation-2": {
-        "archiveId": "event.midsummer.ice_thunder_fist.rules",
+      "event.witch_on_the_holy_night.nightfall#event.witch_on_the_holy_night.nightfall.revealed-attacks-minus-two": {
+        "archiveId": "event.witch_on_the_holy_night.nightfall.rules",
         "archiveIndex": 188,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[188].cards[0].abilities[0]"
       },
-      "event.midsummer.ice_thunder_fist#event.midsummer.ice_thunder_fist.printed-situation-4": {
-        "archiveId": "event.midsummer.ice_thunder_fist.rules",
-        "archiveIndex": 188,
-        "cardIndex": 0,
-        "abilityIndex": 1,
-        "path": "archives[188].cards[0].abilities[1]"
-      },
-      "event.midsummer.cruise_date": {
-        "archiveId": "event.midsummer.cruise_date.rules",
+      "event.witch_on_the_holy_night.kitsy_land": {
+        "archiveId": "event.witch_on_the_holy_night.kitsy_land.rules",
         "archiveIndex": 189,
         "cardIndex": 0,
         "path": "archives[189].cards[0]"
       },
-      "event.midsummer.cruise_date#event.midsummer.cruise_date.printed-situation-2": {
-        "archiveId": "event.midsummer.cruise_date.rules",
+      "event.witch_on_the_holy_night.kitsy_land#event.witch_on_the_holy_night.kitsy_land.no-free-basic": {
+        "archiveId": "event.witch_on_the_holy_night.kitsy_land.rules",
         "archiveIndex": 189,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[189].cards[0].abilities[0]"
       },
-      "event.midsummer.cruise_date#event.midsummer.cruise_date.printed-situation-4": {
-        "archiveId": "event.midsummer.cruise_date.rules",
+      "event.witch_on_the_holy_night.kitsy_land#event.witch_on_the_holy_night.kitsy_land.lock-movement": {
+        "archiveId": "event.witch_on_the_holy_night.kitsy_land.rules",
         "archiveIndex": 189,
         "cardIndex": 0,
         "abilityIndex": 1,
         "path": "archives[189].cards[0].abilities[1]"
       },
-      "event.midsummer.sea_flier": {
-        "archiveId": "event.midsummer.sea_flier.rules",
+      "event.witch_on_the_holy_night.winter_morning": {
+        "archiveId": "event.witch_on_the_holy_night.winter_morning.rules",
         "archiveIndex": 190,
         "cardIndex": 0,
         "path": "archives[190].cards[0]"
       },
-      "event.midsummer.sea_flier#event.midsummer.sea_flier.slot-layer": {
-        "archiveId": "event.midsummer.sea_flier.rules",
+      "event.witch_on_the_holy_night.winter_morning#event.witch_on_the_holy_night.winter_morning.grant-mana-on-action-opening": {
+        "archiveId": "event.witch_on_the_holy_night.winter_morning.rules",
         "archiveIndex": 190,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[190].cards[0].abilities[0]"
       },
-      "event.midsummer.seaside_corner_racer": {
-        "archiveId": "event.midsummer.seaside_corner_racer.rules",
+      "event.midsummer.light_to_sea": {
+        "archiveId": "event.midsummer.light_to_sea.rules",
         "archiveIndex": 191,
         "cardIndex": 0,
         "path": "archives[191].cards[0]"
       },
-      "event.midsummer.seaside_corner_racer#event.midsummer.seaside_corner_racer.slot-layer": {
-        "archiveId": "event.midsummer.seaside_corner_racer.rules",
-        "archiveIndex": 191,
-        "cardIndex": 0,
-        "abilityIndex": 0,
-        "path": "archives[191].cards[0].abilities[0]"
-      },
-      "event.midsummer.seaside_corner_racer#event.midsummer.seaside_corner_racer.no-slot-penalty": {
-        "archiveId": "event.midsummer.seaside_corner_racer.rules",
-        "archiveIndex": 191,
-        "cardIndex": 0,
-        "abilityIndex": 1,
-        "path": "archives[191].cards[0].abilities[1]"
-      },
-      "event.midsummer.children_kingdom": {
-        "archiveId": "event.midsummer.children_kingdom.rules",
+      "event.midsummer.ice_snow_warrior": {
+        "archiveId": "event.midsummer.ice_snow_warrior.rules",
         "archiveIndex": 192,
         "cardIndex": 0,
         "path": "archives[192].cards[0]"
       },
-      "event.midsummer.children_kingdom#event.midsummer.children_kingdom.native-base-layer": {
-        "archiveId": "event.midsummer.children_kingdom.rules",
+      "event.midsummer.ice_snow_warrior#event.midsummer.ice_snow_warrior.printed-situation-2": {
+        "archiveId": "event.midsummer.ice_snow_warrior.rules",
         "archiveIndex": 192,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[192].cards[0].abilities[0]"
       },
-      "event.midsummer.twin_tails": {
-        "archiveId": "event.midsummer.twin_tails.rules",
+      "event.midsummer.ice_snow_warrior#event.midsummer.ice_snow_warrior.printed-situation-4": {
+        "archiveId": "event.midsummer.ice_snow_warrior.rules",
+        "archiveIndex": 192,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[192].cards[0].abilities[1]"
+      },
+      "event.midsummer.ice_thunder_fist": {
+        "archiveId": "event.midsummer.ice_thunder_fist.rules",
         "archiveIndex": 193,
         "cardIndex": 0,
         "path": "archives[193].cards[0]"
       },
-      "event.midsummer.twin_tails#event.midsummer.twin_tails.actual-entry-power": {
-        "archiveId": "event.midsummer.twin_tails.rules",
+      "event.midsummer.ice_thunder_fist#event.midsummer.ice_thunder_fist.printed-situation-2": {
+        "archiveId": "event.midsummer.ice_thunder_fist.rules",
         "archiveIndex": 193,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[193].cards[0].abilities[0]"
       },
-      "event.midsummer.like_a_bird": {
-        "archiveId": "event.midsummer.like_a_bird.rules",
+      "event.midsummer.ice_thunder_fist#event.midsummer.ice_thunder_fist.printed-situation-4": {
+        "archiveId": "event.midsummer.ice_thunder_fist.rules",
+        "archiveIndex": 193,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[193].cards[0].abilities[1]"
+      },
+      "event.midsummer.cruise_date": {
+        "archiveId": "event.midsummer.cruise_date.rules",
         "archiveIndex": 194,
         "cardIndex": 0,
         "path": "archives[194].cards[0]"
       },
-      "event.midsummer.like_a_bird#event.midsummer.like_a_bird.actual-entry-power": {
-        "archiveId": "event.midsummer.like_a_bird.rules",
+      "event.midsummer.cruise_date#event.midsummer.cruise_date.printed-situation-2": {
+        "archiveId": "event.midsummer.cruise_date.rules",
         "archiveIndex": 194,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[194].cards[0].abilities[0]"
       },
-      "event.midsummer.happy_drive": {
-        "archiveId": "event.midsummer.happy_drive.rules",
+      "event.midsummer.cruise_date#event.midsummer.cruise_date.printed-situation-4": {
+        "archiveId": "event.midsummer.cruise_date.rules",
+        "archiveIndex": 194,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[194].cards[0].abilities[1]"
+      },
+      "event.midsummer.sea_flier": {
+        "archiveId": "event.midsummer.sea_flier.rules",
         "archiveIndex": 195,
         "cardIndex": 0,
         "path": "archives[195].cards[0]"
       },
-      "event.midsummer.happy_drive#event.midsummer.happy_drive.actual-entry-power": {
-        "archiveId": "event.midsummer.happy_drive.rules",
+      "event.midsummer.sea_flier#event.midsummer.sea_flier.slot-layer": {
+        "archiveId": "event.midsummer.sea_flier.rules",
         "archiveIndex": 195,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[195].cards[0].abilities[0]"
       },
-      "event.midsummer.summer_enmatei": {
-        "archiveId": "event.midsummer.summer_enmatei.rules",
+      "event.midsummer.seaside_corner_racer": {
+        "archiveId": "event.midsummer.seaside_corner_racer.rules",
         "archiveIndex": 196,
         "cardIndex": 0,
         "path": "archives[196].cards[0]"
       },
-      "event.midsummer.pool_bar": {
-        "archiveId": "event.midsummer.pool_bar.rules",
+      "event.midsummer.seaside_corner_racer#event.midsummer.seaside_corner_racer.slot-layer": {
+        "archiveId": "event.midsummer.seaside_corner_racer.rules",
+        "archiveIndex": 196,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[196].cards[0].abilities[0]"
+      },
+      "event.midsummer.seaside_corner_racer#event.midsummer.seaside_corner_racer.no-slot-penalty": {
+        "archiveId": "event.midsummer.seaside_corner_racer.rules",
+        "archiveIndex": 196,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[196].cards[0].abilities[1]"
+      },
+      "event.midsummer.children_kingdom": {
+        "archiveId": "event.midsummer.children_kingdom.rules",
         "archiveIndex": 197,
         "cardIndex": 0,
         "path": "archives[197].cards[0]"
       },
-      "event.midsummer.vast_ocean": {
-        "archiveId": "event.midsummer.vast_ocean.rules",
+      "event.midsummer.children_kingdom#event.midsummer.children_kingdom.native-base-layer": {
+        "archiveId": "event.midsummer.children_kingdom.rules",
+        "archiveIndex": 197,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[197].cards[0].abilities[0]"
+      },
+      "event.midsummer.twin_tails": {
+        "archiveId": "event.midsummer.twin_tails.rules",
         "archiveIndex": 198,
         "cardIndex": 0,
         "path": "archives[198].cards[0]"
       },
-      "event.midsummer.swift_writing": {
-        "archiveId": "event.midsummer.swift_writing.rules",
+      "event.midsummer.twin_tails#event.midsummer.twin_tails.actual-entry-power": {
+        "archiveId": "event.midsummer.twin_tails.rules",
+        "archiveIndex": 198,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[198].cards[0].abilities[0]"
+      },
+      "event.midsummer.like_a_bird": {
+        "archiveId": "event.midsummer.like_a_bird.rules",
         "archiveIndex": 199,
         "cardIndex": 0,
         "path": "archives[199].cards[0]"
       },
-      "event.midsummer.swift_writing#event.midsummer.swift_writing.no-movement-enter-or-leave": {
-        "archiveId": "event.midsummer.swift_writing.rules",
+      "event.midsummer.like_a_bird#event.midsummer.like_a_bird.actual-entry-power": {
+        "archiveId": "event.midsummer.like_a_bird.rules",
         "archiveIndex": 199,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[199].cards[0].abilities[0]"
       },
-      "event.midsummer.swift_writing#event.midsummer.swift_writing.exchange-special-basic-for-preparation": {
-        "archiveId": "event.midsummer.swift_writing.rules",
-        "archiveIndex": 199,
-        "cardIndex": 0,
-        "abilityIndex": 1,
-        "path": "archives[199].cards[0].abilities[1]"
-      },
-      "event.midsummer.my_favorite_saint": {
-        "archiveId": "event.midsummer.my_favorite_saint.rules",
+      "event.midsummer.happy_drive": {
+        "archiveId": "event.midsummer.happy_drive.rules",
         "archiveIndex": 200,
         "cardIndex": 0,
         "path": "archives[200].cards[0]"
       },
-      "event.midsummer.my_favorite_saint#event.midsummer.my_favorite_saint.no-movement-enter-or-leave": {
-        "archiveId": "event.midsummer.my_favorite_saint.rules",
+      "event.midsummer.happy_drive#event.midsummer.happy_drive.actual-entry-power": {
+        "archiveId": "event.midsummer.happy_drive.rules",
         "archiveIndex": 200,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[200].cards[0].abilities[0]"
       },
-      "event.midsummer.my_favorite_saint#event.midsummer.my_favorite_saint.exchange-special-basic-for-luck": {
-        "archiveId": "event.midsummer.my_favorite_saint.rules",
-        "archiveIndex": 200,
-        "cardIndex": 0,
-        "abilityIndex": 1,
-        "path": "archives[200].cards[0].abilities[1]"
-      },
-      "event.midsummer.round_table_beach": {
-        "archiveId": "event.midsummer.round_table_beach.rules",
+      "event.midsummer.summer_enmatei": {
+        "archiveId": "event.midsummer.summer_enmatei.rules",
         "archiveIndex": 201,
         "cardIndex": 0,
         "path": "archives[201].cards[0]"
       },
-      "event.midsummer.angel_heart": {
-        "archiveId": "event.midsummer.angel_heart.rules",
+      "event.midsummer.pool_bar": {
+        "archiveId": "event.midsummer.pool_bar.rules",
         "archiveIndex": 202,
         "cardIndex": 0,
         "path": "archives[202].cards[0]"
       },
-      "event.midsummer.idle_rest": {
-        "archiveId": "event.midsummer.idle_rest.rules",
+      "event.midsummer.vast_ocean": {
+        "archiveId": "event.midsummer.vast_ocean.rules",
         "archiveIndex": 203,
         "cardIndex": 0,
         "path": "archives[203].cards[0]"
       },
-      "event.alien_god.interstellar_mountain_range": {
-        "archiveId": "event.alien_god.interstellar_mountain_range.rules",
+      "event.midsummer.swift_writing": {
+        "archiveId": "event.midsummer.swift_writing.rules",
         "archiveIndex": 204,
         "cardIndex": 0,
         "path": "archives[204].cards[0]"
       },
-      "event.alien_god.unified_human_wisdom": {
-        "archiveId": "event.alien_god.unified_human_wisdom.rules",
+      "event.midsummer.swift_writing#event.midsummer.swift_writing.no-movement-enter-or-leave": {
+        "archiveId": "event.midsummer.swift_writing.rules",
+        "archiveIndex": 204,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[204].cards[0].abilities[0]"
+      },
+      "event.midsummer.swift_writing#event.midsummer.swift_writing.exchange-special-basic-for-preparation": {
+        "archiveId": "event.midsummer.swift_writing.rules",
+        "archiveIndex": 204,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[204].cards[0].abilities[1]"
+      },
+      "event.midsummer.my_favorite_saint": {
+        "archiveId": "event.midsummer.my_favorite_saint.rules",
         "archiveIndex": 205,
         "cardIndex": 0,
         "path": "archives[205].cards[0]"
       },
-      "event.alien_god.creation_destruction_cycle": {
-        "archiveId": "event.alien_god.creation_destruction_cycle.rules",
+      "event.midsummer.my_favorite_saint#event.midsummer.my_favorite_saint.no-movement-enter-or-leave": {
+        "archiveId": "event.midsummer.my_favorite_saint.rules",
+        "archiveIndex": 205,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[205].cards[0].abilities[0]"
+      },
+      "event.midsummer.my_favorite_saint#event.midsummer.my_favorite_saint.exchange-special-basic-for-luck": {
+        "archiveId": "event.midsummer.my_favorite_saint.rules",
+        "archiveIndex": 205,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[205].cards[0].abilities[1]"
+      },
+      "event.midsummer.round_table_beach": {
+        "archiveId": "event.midsummer.round_table_beach.rules",
         "archiveIndex": 206,
         "cardIndex": 0,
         "path": "archives[206].cards[0]"
       },
-      "event.alien_god.eternal_ice_flame": {
-        "archiveId": "event.alien_god.eternal_ice_flame.rules",
+      "event.midsummer.angel_heart": {
+        "archiveId": "event.midsummer.angel_heart.rules",
         "archiveIndex": 207,
         "cardIndex": 0,
         "path": "archives[207].cards[0]"
       },
-      "event.alien_god.divine_ocean": {
-        "archiveId": "event.alien_god.divine_ocean.rules",
+      "event.midsummer.idle_rest": {
+        "archiveId": "event.midsummer.idle_rest.rules",
         "archiveIndex": 208,
         "cardIndex": 0,
         "path": "archives[208].cards[0]"
       },
-      "event.alien_god.divine_ocean#event.alien_god.divine_ocean.exchange-legacy": {
-        "archiveId": "event.alien_god.divine_ocean.rules",
-        "archiveIndex": 208,
-        "cardIndex": 0,
-        "abilityIndex": 0,
-        "path": "archives[208].cards[0].abilities[0]"
-      },
-      "event.alien_god.permafrost_empire": {
-        "archiveId": "event.alien_god.permafrost_empire.rules",
+      "event.alien_god.interstellar_mountain_range": {
+        "archiveId": "event.alien_god.interstellar_mountain_range.rules",
         "archiveIndex": 209,
         "cardIndex": 0,
         "path": "archives[209].cards[0]"
       },
-      "event.alien_god.fairy_round_table": {
-        "archiveId": "event.alien_god.fairy_round_table.rules",
+      "event.alien_god.unified_human_wisdom": {
+        "archiveId": "event.alien_god.unified_human_wisdom.rules",
         "archiveIndex": 210,
         "cardIndex": 0,
         "path": "archives[210].cards[0]"
       },
-      "event.alien_god.proper_human_history": {
-        "archiveId": "event.alien_god.proper_human_history.rules",
+      "event.alien_god.creation_destruction_cycle": {
+        "archiveId": "event.alien_god.creation_destruction_cycle.rules",
         "archiveIndex": 211,
         "cardIndex": 0,
         "path": "archives[211].cards[0]"
+      },
+      "event.alien_god.eternal_ice_flame": {
+        "archiveId": "event.alien_god.eternal_ice_flame.rules",
+        "archiveIndex": 212,
+        "cardIndex": 0,
+        "path": "archives[212].cards[0]"
+      },
+      "event.alien_god.divine_ocean": {
+        "archiveId": "event.alien_god.divine_ocean.rules",
+        "archiveIndex": 213,
+        "cardIndex": 0,
+        "path": "archives[213].cards[0]"
+      },
+      "event.alien_god.divine_ocean#event.alien_god.divine_ocean.exchange-legacy": {
+        "archiveId": "event.alien_god.divine_ocean.rules",
+        "archiveIndex": 213,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[213].cards[0].abilities[0]"
+      },
+      "event.alien_god.permafrost_empire": {
+        "archiveId": "event.alien_god.permafrost_empire.rules",
+        "archiveIndex": 214,
+        "cardIndex": 0,
+        "path": "archives[214].cards[0]"
+      },
+      "event.alien_god.fairy_round_table": {
+        "archiveId": "event.alien_god.fairy_round_table.rules",
+        "archiveIndex": 215,
+        "cardIndex": 0,
+        "path": "archives[215].cards[0]"
+      },
+      "event.alien_god.proper_human_history": {
+        "archiveId": "event.alien_god.proper_human_history.rules",
+        "archiveIndex": 216,
+        "cardIndex": 0,
+        "path": "archives[216].cards[0]"
       }
     }
   }

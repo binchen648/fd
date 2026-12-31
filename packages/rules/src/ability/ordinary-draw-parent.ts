@@ -1,3 +1,5 @@
+import {PARVATI_DRAW,validParvatiDrawParent} from './parvati-draw';
+import { isCurrentNativeRoundAttemptEvent, isHistoricalNativeRoundAttemptEvent } from './round-attempt-event';
 import {isScheduledBattleEntryDraw,provenScheduledBattleEntryDraw} from './scheduled-battle-entry-draw';
 import {bajiRegularDrawKey,bajiActivationKey,isBajiRegularDrawAbility} from './baji-regular-draw';
 import {acceptedTurningFortuneDefinition,TURNING_FORTUNE_EVENT,TURNING_FORTUNE_ACTION,fortuneUseKey} from './turning-fortune-contract';
@@ -64,6 +66,7 @@ function retiredMelusineDrawSource(s:GameState,owner:string,sourceId:string,befo
 /** Check the actual committed source and its exact authored draw suffix. */
 export function ordinaryDisputeParent(s:GameState,ctx:EffectContext,suffix:RuleNode[],claim:OrdinaryDrawChain,round:number,historical=false,phaseAtUse?:string,historicalSettledIndex?:number):boolean{
  const r=s.abilityRuntime,p=s.players.find(p=>p.id===ctx.controllerId),src=s.cards.find(c=>c.instanceId===ctx.sourceCardId),defs=r?.pack.cards as Record<string,ExecutableCardDefinition>|undefined;
+ if(ctx.abilityId===PARVATI_DRAW)return claim.baseRequested===1&&claim.operation===undefined&&claim.drawingPlayerId===undefined&&claim.parentTransactionId===undefined&&validParvatiDrawParent(s,ctx,suffix,round,historical,phaseAtUse);
   if(ctx.eventSource){
    if(!r||!p||(historical?phaseAtUse:s.round.activePhase)!=='action'||claim.operation!==undefined||claim.drawingPlayerId!==undefined||claim.parentTransactionId!==undefined||claim.baseRequested!==1||ctx.eventSource.definitionId!==TURNING_FORTUNE_EVENT||ctx.eventSource.ruleInstanceId!==ctx.sourceCardId||ctx.abilityId!==TURNING_FORTUNE_ACTION||ctx.event?.type!=='controller_action_window'||ctx.event.playerId!==p.id||!/^event-action-\d+$/.test(ctx.event.id)||ctx.branchTrace||ctx.bindings||Object.keys(ctx.variables).length||Object.keys(ctx.selections).length)return false;
    const a=r.pack.eventRules?.[TURNING_FORTUNE_EVENT]?.abilities.find(a=>a.id===TURNING_FORTUNE_ACTION);if(!acceptedTurningFortuneDefinition(a)||!exact(a.effects.slice(1),suffix))return false;
@@ -111,7 +114,7 @@ export function ordinaryDisputeParent(s:GameState,ctx:EffectContext,suffix:RuleN
   const e=ctx.event,draw=ability.effects[0];
   if(claim.operation==='restricted_pool'){
    const entry=r.restrictedActionTurnPlayByPlayer?.[p.id];
-   return (historical?phaseAtUse:s.round.activePhase)==='action'&&ability.kind==='forced_trigger'&&ability.execution.mode==='automatic'&&ability.activation.trigger==='on_controller_action_turn_start'&&e.type==='on_controller_action_turn_start'&&e.playerId===p.id&&e.id===`action-turn-start:${round}:${p.id}`&&ability.effects.length===1&&draw?.type==='draw_restricted_play_pool'&&Number.isSafeInteger(draw.count)&&draw.count===claim.baseRequested&&claim.baseRequested>0&&ability.targets.length===0&&suffix.length===0&&servantOrigin&&(historical||doHasProcessedEvent(r.processedEvents,e.id)&&isActiveAbilitySource(s,sourceId)&&entry?.round===round&&entry.sourceCardId===sourceId&&entry.abilityId===ability.id);
+   return (historical?phaseAtUse:s.round.activePhase)==='action'&&ability.kind==='forced_trigger'&&ability.execution.mode==='automatic'&&ability.activation.trigger==='on_controller_action_turn_start'&&e.type==='on_controller_action_turn_start'&&e.playerId===p.id&&(historical?isHistoricalNativeRoundAttemptEvent(s,e.id,'action-turn-start',p.id,round,historicalSettledIndex):isCurrentNativeRoundAttemptEvent(s,e.id,'action-turn-start',p.id))&&ability.effects.length===1&&draw?.type==='draw_restricted_play_pool'&&Number.isSafeInteger(draw.count)&&draw.count===claim.baseRequested&&claim.baseRequested>0&&ability.targets.length===0&&suffix.length===0&&servantOrigin&&(historical||doHasProcessedEvent(r.processedEvents,e.id)&&isActiveAbilitySource(s,sourceId)&&entry?.round===round&&entry.sourceCardId===sourceId&&entry.abilityId===ability.id);
   }
   // The real scoring winner and linked committed phase declaration establish the outstanding terminal draw.
   if(ability.kind==='forced_trigger'&&ability.execution.mode==='automatic'&&ability.activation.trigger==='after_controller_wins_battle'&&e.type==='after_controller_wins_battle'&&(historical?phaseAtUse:s.round.activePhase)==='battle'&&servantOrigin&&ability.targets.length===0&&!ability.bindings?.length){
@@ -122,7 +125,7 @@ export function ordinaryDisputeParent(s:GameState,ctx:EffectContext,suffix:RuleN
   if(historical&&phaseAtUse!=='action')return false;
   // Dynamic wheel count is established by the existing trusted action-turn-start producer and actual prior wheel claims.
   if(ability.kind==='forced_trigger'&&ability.execution.mode==='automatic'&&ability.activation.trigger==='on_controller_action_turn_start'&&e.type==='on_controller_action_turn_start'&&ability.effects.length===1&&draw?.type==='draw_cards'&&exact(draw.count,{var:'controller.wheel_count'})&&suffix.length===0&&ability.targets.length===0&&!ability.bindings?.length&&servantOrigin){
-   if(!e.playerId||!s.players.some(actor=>actor.id===e.playerId)||e.id!==`action-turn-start:${round}:${e.playerId}`||!Number.isSafeInteger(claim.baseRequested)||claim.baseRequested<1||claim.baseRequested>5)return false;
+   if(!e.playerId||!s.players.some(actor=>actor.id===e.playerId)||!(historical?isHistoricalNativeRoundAttemptEvent(s,e.id,'action-turn-start',e.playerId,round,historicalSettledIndex):isCurrentNativeRoundAttemptEvent(s,e.id,'action-turn-start',e.playerId))||!Number.isSafeInteger(claim.baseRequested)||claim.baseRequested<1||claim.baseRequested>5)return false;
    if(!historical)return voidWheelStart(s,sourceId,e)&&wheelCount(s,p.id)===claim.baseRequested;
    const priorClaims=Object.values(r.trustedBattleResultSnapshots??{}).filter(b=>{const match=/^battle-phase:(\d+)$/.exec(b.battlePhaseResolutionId);return !!match&&Number(match[1])<round&&b.resultId.startsWith(b.battlePhaseResolutionId+':battle:')&&b.resultId.endsWith(':result')&&r.abilityUsage['wheel-claimed:'+b.resultId+':'+p.id]===1&&b.battleParticipantIds.includes(p.id)&&(b.winners.includes(p.id)||doHasProcessedEvent(r.processedEvents,vajraWinKey(b.resultId,p.id)));});
    return hasWheel(s,p.id,'void')&&priorClaims.length===claim.baseRequested;

@@ -15,7 +15,7 @@ import type { GameState } from '../schema/game';
 import type { LocationId } from '../schema/location';
 import { ALICE_ASCENSION, ALICE_SACRIFICE, isAliceSecondaryAbility, alicePhantom } from './alice-play-and-loss';
 import { groupedAt } from './moon-merge';
-import { hasActiveRuleModifier } from './interpreter';
+import { hasActiveRuleModifier, observeEffectiveDefeatGrowth } from './interpreter';
 import { dissolvedTemporarySource } from './temporary-attacks';
 import { isAcceptedDefeatAllEngagedOpponentsAbility } from './joint-battlefield-attack-capability';
 import { isBeastPoolCard, BEAST_SHARK, validBeastEnvelope } from './chaos-beast-deck';
@@ -90,6 +90,7 @@ export function appendRoundEffectDefeat(state: GameState, input: Omit<EffectDefe
   if(!targetPlayerIds.length) return;
   const receiptTargetIds=targetPlayerIds.filter(id=>!repeated(id) && !immuneToEffectDefeat(state,id,input.battlefieldId));
   const ordinal=facts.push({...input,round,targetPlayerIds});
+  observeEffectiveDefeatGrowth(state,targetPlayerIds);
   return { ordinal, assignedTargetIds:targetPlayerIds, receiptTargetIds };
 }
 
