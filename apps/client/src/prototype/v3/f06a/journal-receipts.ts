@@ -130,6 +130,12 @@ export function automaticJournalRows(log: MatchSessionLogEntry, ctx: JournalCont
       const place = knownRefs([change.to], ctx.locationLabelById)[0];
       if (place) row = {...identity,type:'automatic_deployment',category:'action',message:'进驻 '+place.label,locations:[place],
         locationId:place.id,locationLabel:place.label};
+    } else if (change.kind==='board_departure') {
+      const place=knownRefs([change.from],ctx.locationLabelById)[0];
+      if(place&&f.audience==='public'&&['action','battle'].includes(String(f.stage))&&actor.id!=='board'&&source.kind==='rule'&&source.id==='player.offboard'&&
+        Object.keys(f).length===7&&Object.keys(source).length===2&&Object.keys(change).length===2&&
+        Array.isArray(f.affectedPlayerIds)&&f.affectedPlayerIds.length===1&&f.affectedPlayerIds[0]===actor.id)
+        row={...identity,type:'automatic_board_departure',category:'action',message:'\u79bb\u5f00'+place.label+'\uff0c\u6682\u79bb\u684c\u9762',locations:[place],locationId:place.id,locationLabel:place.label};
     } else if (change.kind==='deck_rebuild') {
       const n=change.count;
       if (typeof n==='number' && Number.isSafeInteger(n) && n>0)
