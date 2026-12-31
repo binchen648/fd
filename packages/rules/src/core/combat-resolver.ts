@@ -1,5 +1,6 @@
 import { qualifiesAsBattleAttack } from '../ability/battle-attack-eligibility';
 import { hasAshwatthamaAngerDouble } from '../ability/ashwatthama-abilities';
+import {artoiraRevisedClimaxSource} from '../ability/interpreter';
 import { tokiomiBurnPower } from '../ability/interpreter';
 import { TOKIOMI_BURN_KEY } from '../ability/tokiomi-burn-contracts';
 import { situationBenefitsSuppressed } from '../ability/situation-benefit-suppression';
@@ -720,6 +721,9 @@ export function getTotalPowerBreakdowns(
       });
     }
   }
+  const artoira=artoiraRevisedClimaxSource(state,participant.playerId);
+  if(artoira)out.push({source:'skill',label:`${artoira.instanceId}.total_power`,value:4,
+    payload:{kind:'modifier',sourceType:'skill',sourceId:`${artoira.instanceId}.total_power`,targetTag:'total_power'}});
   const burn=tokiomiBurnPower(state,participant.playerId);
   if(burn)out.push({source:'skill',label:'燃烧',value:burn,payload:{kind:'modifier',sourceType:'skill',sourceId:TOKIOMI_BURN_KEY,targetTag:'total_power'}});
   let currentPower = out.reduce((total, modifier) => total + modifier.value, powerBeforeTotalModifiers);
@@ -1138,7 +1142,13 @@ function buildBattleResultFromRanked(
   const situation = domestic ? situationById.get(state.currentSituationCardId ?? '') : undefined;
   if(domestic && !situation) throw new Error('Taiga workshop requires a current known situation');
   // C.C.C. shares one participant roster and score settlement, combining both printed pools.
-  const competitionVpPool = ranked.length>1 ? (domestic ? situation!.mana : printedCompetitionVp) : 0;
+  const garethWolfReductionMap = (state as GameState & { modeState?: { garethWolfContestVpReductionByBattlefield?: Record<string, { round: number; amount: number }> } }).modeState?.garethWolfContestVpReductionByBattlefield;
+  const garethWolfReduction = groupedBattlefieldMembers(state, battlefieldId).reduce((sum, field) => {
+    const entry = garethWolfReductionMap?.[field];
+    return sum + (entry && entry.round === state.round.roundNumber && Number.isSafeInteger(entry.amount) && entry.amount > 0 ? entry.amount : 0);
+  }, 0);
+  const rawCompetitionVpPool = ranked.length>1 ? (domestic ? situation!.mana : printedCompetitionVp) : 0;
+  const competitionVpPool = Math.max(0, rawCompetitionVpPool - garethWolfReduction);
   const hasLocationReward = location?.rewardHooks.includes("location_rewards") === true &&
     typeof location.vpRewardRules?.location === "number";
   const locationVpPool = hasLocationReward ? location!.vpRewardRules!.location! : 0;

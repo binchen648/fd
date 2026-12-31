@@ -1,4 +1,6 @@
 import {KIREI_INTEL_RECEIPT,validKireiIntel} from './ability/kirei-role';
+import {validArtoiraRevisedOpening} from './ability/artoira-revised';
+import {validMuramasaPairHistory} from './ability/artoira-muramasa-pair';
 import { recordTwelveLaborsAttackRetention, recordTwelveLaborsAttackExit } from './ability/attack-entry-facts';
 import { recordTwelveLaborsZoneLifecycle } from './ability/twelve-labors';
 import { ROMULUS_DISARM, ROMULUS_ROME, validRomulusStatusRow, validRomulusLedger } from './ability/romulus-state';
@@ -11,6 +13,7 @@ import {validatedParticipantDefeatAssignmentHistory} from './ability/effect-defe
 import {hasJinakoSkippedDeployment} from './ability/jinako-basic-conversion';
 import { isTokiomiBurnRemovalDecision } from './ability/tokiomi-burn';
 import { restartBoundaries } from './ability/round-restart-provenance';
+import { hasNativeRoundAttemptMarker, nativeRoundAttempt, nativeRoundAttemptEventId, setNativeRoundAttemptMarker } from './ability/round-attempt-event';
 import { projectTokiomiBurnOptions } from './ability/interpreter';
 import { PUBLIC_TOOL_TARGET, publicToolDecisionStage } from './ability/tokiomi-public-tools';
 import { armOpeningDeckMembership, finalizeOpeningDeckMembership, isOpeningDeckMembershipShape, validateOpeningDeckMembership,nativeStarterDeckMemberId } from './ability/opening-deck-members';
@@ -1307,6 +1310,7 @@ function isRestoreCardRuntimeState(value: unknown): boolean {
     (value.avalonGrantedAttribute === undefined || (typeof value.avalonGrantedAttribute === 'string' && isColorTokenReplaceableAttribute(value.avalonGrantedAttribute))) &&
     (value.colorTokenAttribute === undefined || (typeof value.colorTokenAttribute === 'string' && isColorTokenReplaceableAttribute(value.colorTokenAttribute))) &&
     (value.colorTokenExpiresAtRound === undefined || isRestoreSafeInteger(value.colorTokenExpiresAtRound, 1)) &&
+    (value.garethOverloadStrengthRound === undefined || isRestoreSafeInteger(value.garethOverloadStrengthRound, 1)) &&
     (value.sourceLocationBasicBasePowerMultiplier === undefined || isRestoreSourceLocationPower(value.sourceLocationBasicBasePowerMultiplier)) &&
     (value.reactionMovementBasePowerDoubled === undefined || value.reactionMovementBasePowerDoubled === true) &&
     (value.revealedByFaceUpPlay === undefined || value.revealedByFaceUpPlay === true) &&
@@ -2455,7 +2459,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
     : isRestoreRecord(membershipOpening) && membershipOpening.drawCursor === 0 && membershipOpening.nextEvent === 0 &&
       !!(restoredState.abilityRuntime?.pendingDecision || restoredState.abilityRuntime?.responseWindows.length ||
         restoredState.abilityRuntime?.hostRequests.length);
-  if (!validateOpeningDeckMembership(restoredState,unfinishedMembershipOpening)) return false;
+  if (!validateOpeningDeckMembership(restoredState,unfinishedMembershipOpening) || !validArtoiraRevisedOpening(restoredState) || !validMuramasaPairHistory(restoredState)) return false;
   if (!validSionMoonRestartForRestore(restoredState) || !validSionClassExTrainingForRestore(restoredState)) return false;
   try {
     normalizeTerrainState({
@@ -3341,6 +3345,12 @@ function formatFallbackChoiceOptionLabelZh(
 }
 
 function labelCandidate(state: GameState, id: string, targetId?: string, viewerId?: string): { id: string; label: string; kind: 'card' | 'player' | 'location' | 'option'; zone?: string; locationId?:string; groupKey?: string; groupLabel?: string } {
+  if (targetId === 'karna-vp-spend') {
+    const spent = Number(id);
+    if (Number.isSafeInteger(spent) && spent >= 1 && spent <= 5) {
+      return { id, kind: 'option', label: `花费 ${spent} 点战果（+${spent} 魔力，此牌 +${spent * 3} 威力）` };
+    }
+  }
   if(targetId==='moon-event-pair' && viewerId){
     const pending=state.abilityRuntime?.pendingDecision;
     // Project names only for the actual chooser of this offered native pair.
@@ -5216,10 +5226,10 @@ export class MatchSession {
     this.applyDeploymentLocationReward(playerId, locationId, workshopSlot);
     const deployedLocation = getEnabledLocations(this.state.map, this.state.locationConfig).find((location) => location.id === locationId);
     const eventScope=restart?`moon-restart:${moon.sourceId}:${moon.round}:`:'';
-    processAbilityEvent(this.state, { id: `${eventScope}deploy-location:${this.state.round.roundNumber}:${playerId}`, type: 'after_player_deployed_to_location', playerId, locationId, locationChanged: deploymentChangedLocation });
+    processAbilityEvent(this.state, { id: restart?`${eventScope}deploy-location:${this.state.round.roundNumber}:${playerId}`:nativeRoundAttemptEventId(this.state,'deploy-location',playerId), type: 'after_player_deployed_to_location', playerId, locationId, locationChanged: deploymentChangedLocation });
     if (deployedLocation?.tags.includes('battlefield')) {
       this.assignTerrainOnDeployment(playerId, locationId, slots.usableSlotIndexes);
-      processAbilityEvent(this.state, { id: `${eventScope}deploy:${this.state.round.roundNumber}:${playerId}`, type: 'after_player_deployed_to_battlefield', playerId, locationId });
+      processAbilityEvent(this.state, { id: restart?`${eventScope}deploy:${this.state.round.roundNumber}:${playerId}`:nativeRoundAttemptEventId(this.state,'deploy',playerId), type: 'after_player_deployed_to_battlefield', playerId, locationId });
     }
     this.publishAutomaticEvents(this.state,'deployment',eventStart);
     this.consumeAppliedDirectives();
@@ -7532,7 +7542,9 @@ export class MatchSession {
 
   private finishActionReveal(): void {
     const state = this.state;
-    if (this.logs.some(entry=>entry.round===state.round.roundNumber && entry.phase==='action' && entry.type==='phase_started')) return;
+    const restarted=nativeRoundAttempt(state)>0;
+    if (restarted?hasNativeRoundAttemptMarker(state,'session-action-reveal-complete'):
+        this.logs.some(entry=>entry.round===state.round.roundNumber && entry.phase==='action' && entry.type==='phase_started')) return;
     const revealStatus=continueActionReveals(state,{
       open:(id,target,borrowedId)=>this.openMatchReveal(state,id,target,borrowedId),
       reveal:(id,location,index,borrowedId)=>this.recordEventPlacement(state,id,location,'public',index,undefined,borrowedId),
@@ -7551,10 +7563,11 @@ export class MatchSession {
       finishShiftedRefill(state,claim);
     }
     this.resolveAutomatic(state,'action',()=>advanceAbilityPhase(state, 'action', state.round.roundNumber, undefined, 'action_reveal_settle'));
+    if(restarted)setNativeRoundAttemptMarker(state,'session-action-reveal-complete');
     this.record('phase_started', `round ${state.round.roundNumber} action phase`);
     const firstActionPlayer = this.priorityPlayer();
     if (firstActionPlayer) {
-      this.resolveAutomatic(state,'action',()=>processAbilityEvent(state, { id: `action-turn-start:${state.round.roundNumber}:${firstActionPlayer.id}`, type: 'on_controller_action_turn_start', playerId: firstActionPlayer.id }));
+      this.resolveAutomatic(state,'action',()=>processAbilityEvent(state, { id: nativeRoundAttemptEventId(state,'action-turn-start',firstActionPlayer.id), type: 'on_controller_action_turn_start', playerId: firstActionPlayer.id }));
     }
   }
 
@@ -7723,6 +7736,9 @@ export class MatchSession {
         delete cardState.colorTokenAttribute;
         delete cardState.colorTokenExpiresAtRound;
       }
+      if (cardState?.garethOverloadStrengthRound !== undefined && cardState.garethOverloadStrengthRound <= this.state.round.roundNumber) {
+        delete cardState.garethOverloadStrengthRound;
+      }
       const closedOrdinaryGolem = cardState?.active === false && cardState.faceDown === true &&
         (abilities.some(ability => isGolemCloseAbility(card.definitionId,ability)) ||
           (GOLEM_DEFS.includes(card.definitionId) && hasCrownComparison(this.state.abilityRuntime)));
@@ -7812,6 +7828,15 @@ export class MatchSession {
           playerId: previousControllerId,
           sourceCardId: card.instanceId,
         }));
+      }
+    }
+    const garethWolfMap = (this.state as GameState & { modeState?: { garethWolfContestVpReductionByBattlefield?: Record<string, { round: number; amount: number }> } }).modeState?.garethWolfContestVpReductionByBattlefield;
+    if (garethWolfMap) {
+      for (const [field, entry] of Object.entries(garethWolfMap)) {
+        if (!entry || entry.round <= this.state.round.roundNumber) delete garethWolfMap[field];
+      }
+      if (Object.keys(garethWolfMap).length === 0) {
+        delete (this.state as GameState & { modeState?: { garethWolfContestVpReductionByBattlefield?: unknown } }).modeState!.garethWolfContestVpReductionByBattlefield;
       }
     }
     for (const card of this.state.cards.filter((candidate) => candidate.zone === 'removed_from_game')) {
@@ -9582,7 +9607,7 @@ export class MatchSession {
     if (this.state.round.activePhase==='battle') this.resolveAutomatic(this.state,'battle',()=>settleReturnSilenceAtOwnerSeat(this.state));
     this.record('priority_changed', `priority seat ${next.seat}`);
     if (this.state.round.activePhase === 'action') {
-      this.resolveAutomatic(this.state,'action',()=>processAbilityEvent(this.state, { id: `action-turn-start:${this.state.round.roundNumber}:${next.id}`, type: 'on_controller_action_turn_start', playerId: next.id }));
+      this.resolveAutomatic(this.state,'action',()=>processAbilityEvent(this.state, { id: nativeRoundAttemptEventId(this.state,'action-turn-start',next.id), type: 'on_controller_action_turn_start', playerId: next.id }));
     }
     return true;
   }

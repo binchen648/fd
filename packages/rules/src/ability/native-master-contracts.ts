@@ -28,3 +28,10 @@ export function isInnateMasterAbilityAuthoringCard(definition:AuthoringCard|unde
     matchesDefinitionFields(definition,{cardType:'master_skill'}) &&
     exactKeys(definition.playTiming,['mode']) && matchesDefinitionFields(definition.playTiming,{mode:'ability_only'});
 }
+
+/** Static authored red-back master skill identity (not live play permission).
+ * Keep the common red-back classification and the exact master card type.
+ * Runtime callers must still use the shared active-source and play gates. */
+export function isRedMasterSkillAuthoringCard(definition:AuthoringCard|undefined):boolean {
+  return !!definition && isRedSkillCard(definition) && matchesDefinitionFields(definition,{cardType:'master_skill'});
+}

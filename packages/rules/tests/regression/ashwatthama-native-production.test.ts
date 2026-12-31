@@ -401,16 +401,39 @@ describe('Ashwatthama (Archer) native production admission', () => {
     omittedModsSnap.state.extraActiveSituationCardIds = ['situation.furious'];
     delete omittedModsSnap.state.extraSituationModifiers;
     expect(() => restoreMatchSession(omittedModsSnap, AUTH)).toThrow();
+
+    // Deferred Krishna Curse restore provenance: forged ashwatthamaDeferredCurses must be rejected
+    const forgedCurseSnap = structuredClone(session.serializeSession());
+    (forgedCurseSnap.state as unknown as { modeState?: Record<string, unknown> }).modeState = {
+      ...((forgedCurseSnap.state as unknown as { modeState?: Record<string, unknown> }).modeState ?? {}),
+      ashwatthamaDeferredCurses: [{ sourceCardId: s1.instanceId, controllerId: p1.id }],
+    };
+    expect(() => restoreMatchSession(forgedCurseSnap, AUTH)).toThrow();
   });
 
   it('S3 Dust to Dust does NOT double-count shared terrain when Master Alice ALICE_TERRAIN ascension spans two battlefields', () => {
-    const aliceMasters = ['master.alice', ...ASHWATTHAMA_MASTERS.slice(1)];
     const session = createMatchSession({
       seed: 20261319,
       preserveRosterOrder: true,
-      startingMasterIds: aliceMasters,
-      startingServantIds: [...ASHWATTHAMA_ROSTER],
-      humanPlayerIds: [...humans],
+      startingMasterIds: [
+        'master.alice',
+        'master.kiritsugu',
+        'master.kayneth',
+        'master.maiya',
+        'master.gatou',
+        'master.irisviel',
+        'master.waver',
+      ],
+      startingServantIds: [
+        'servant.ashwatthama',
+        'servant.billy',
+        'servant.medusa',
+        'servant.tomoe',
+        'servant.gilles',
+        'servant.brynhildr',
+        'servant.astolfo',
+      ],
+      humanPlayerIds: ['player-1', 'player-2', 'player-3', 'player-4', 'player-5', 'player-6', 'player-7'],
       persistenceSecret: AUTH.persistenceSecret,
       persistenceScope: AUTH.persistenceScope,
     });

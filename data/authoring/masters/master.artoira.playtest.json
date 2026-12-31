@@ -1,0 +1,331 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "master_skill_card_archive",
+  "id": "master.artoira",
+  "cards": [
+    {
+      "id": "master.artoira.skill.s1",
+      "cardFace": {
+        "attributes": [],
+        "typeLabel": "普通技能"
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "activation": {
+            "trigger": "game_start"
+          },
+          "kind": "forced_trigger",
+          "execution": {
+            "allowedOperations": [],
+            "mode": "automatic"
+          },
+          "id": "artoira.revised.opening-luck",
+          "effects": [
+            {
+              "cardId": "basic.luck",
+              "count": 1,
+              "to": {
+                "zone": "deck"
+              },
+              "type": "create_card"
+            },
+            {
+              "type": "shuffle_deck"
+            }
+          ],
+          "printedClause": "拉登世界—将一张【幸运】洗入牌堆。"
+        },
+        {
+          "activation": {
+            "trigger": "while_active"
+          },
+          "kind": "passive",
+          "execution": {
+            "allowedOperations": [],
+            "mode": "automatic"
+          },
+          "id": "artoira.revised.basic-power",
+          "effects": [
+            {
+              "type": "artoira_revised_basic_power"
+            }
+          ],
+          "printedClause": "辉白之剑—你的基础攻击威力+1。"
+        },
+        {
+          "activation": {
+            "trigger": "while_active"
+          },
+          "kind": "passive",
+          "conditions": [
+            {
+              "type": "round_is_climax"
+            }
+          ],
+          "execution": {
+            "allowedOperations": [],
+            "mode": "automatic"
+          },
+          "id": "artoira.revised.climax-power",
+          "effects": [
+            {
+              "type": "artoira_revised_climax_power"
+            }
+          ],
+          "printedClause": "花之旅途—高潮回合时，你的合计威力+4。"
+        }
+      ],
+      "owner": {
+        "id": "master.artoira",
+        "type": "master"
+      },
+      "printedText": "拉登世界—将一张【幸运】洗入牌堆。\n辉白之剑—你的基础攻击威力+1。\n花之旅途—高潮回合时，你的合计威力+4。",
+      "cardType": "master_skill",
+      "source": {
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-artoira/00.png",
+        "htmPath": "owner-supplied-20261230-revised-collages",
+        "imageSha256": "ff1bfa6d654d1068d9afcbe9be64606ccee77f24b8cb2c4184c4de4f5c06b1d2",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      },
+      "name": "阿尔托莉雅·潘德拉贡",
+      "evidence": [
+        {
+          "type": "original_card_image",
+          "path": "data/authoring/source-evidence/master.artoira/image(20261230-074554).png",
+          "imageIndex": 0
+        }
+      ]
+    },
+    {
+      "id": "master.artoira.command-spell",
+      "name": "令咒",
+      "cardType": "command_spell",
+      "printedText": "行动阶段：获得4魔力。\n行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。\n行动阶段：从新都或深山町移动至任意位置，无视交战状态。",
+      "cardFace": {
+        "cost": 0,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "command-spell.gain-mana",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：获得4魔力。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "effects": [
+            {
+              "type": "adjust_mana",
+              "amount": 4
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "command-spell.power-victory",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "creates": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "operation": "add",
+                "aggregate": "total",
+                "scope": {
+                  "subject": "controller"
+                },
+                "amount": 2,
+                "duration": "this_round"
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "record_master_directive",
+              "directive": "command_spell_victory_vp"
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "command-spell.free-move",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：从新都或深山町移动至任意位置，无视交战状态。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "targets": [
+            {
+              "id": "destination",
+              "type": "location",
+              "count": 1,
+              "constraints": [
+                {
+                  "type": "any_enabled_location"
+                },
+                {
+                  "type": "from_location_in",
+                  "locationIds": [
+                    "shinto",
+                    "miyama_town"
+                  ]
+                },
+                {
+                  "type": "ignore_engagement"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_player",
+              "to": "destination"
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "owner": {
+        "id": "master.artoira",
+        "type": "master"
+      },
+      "source": {
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-artoira/01.png",
+        "htmPath": "owner-supplied-20261230-revised-collages",
+        "imageSha256": "8731664767c66c343e6502f10e31a7f7abb17ae1f46a1f4fb69cc531c0b5a67c",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true
+      },
+      "evidence": [
+        {
+          "type": "original_card_image",
+          "path": "data/authoring/source-evidence/master.artoira/image(20261230-074554).png",
+          "imageIndex": 2
+        }
+      ]
+    },
+    {
+      "id": "master.artoira.skill.ascension",
+      "name": "都牟刈村正",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.artoira"
+      },
+      "ascensionSkill": true,
+      "initialPlacement": "outside_game",
+      "additionalPlay": true,
+      "printedText": "（将此牌加入你的技能区）\nX为你控制的其他攻击的印刷基础威力之和。\n无元剑制—此牌需追加打出。",
+      "cardFace": {
+        "cost": 4,
+        "basePower": {
+          "formula": {
+            "formulaRef": "card.artoiraMuramasaPrinted"
+          },
+          "printedExpression": "X"
+        },
+        "attributes": [
+          "力量",
+          "宝具"
+        ],
+        "typeLabel": "升华"
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "artoira.revised.muramasa-append-only",
+          "kind": "passive",
+          "printedClause": "无元剑制—此牌需追加打出。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "effects": [
+            {
+              "type": "append_only_rule"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-artoira/02.png",
+        "htmPath": "owner-supplied-20261230-revised-collages",
+        "imageSha256": "80ca4d16f4341ad2d534fc68139ddf523440b2b38d3c28e82b10569ec2674a20",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true
+      },
+      "evidence": [
+        {
+          "type": "original_card_image",
+          "path": "data/authoring/source-evidence/master.artoira/image(20261230-074554-65101786).png",
+          "imageIndex": 0
+        }
+      ]
+    }
+  ],
+  "publicInformation": {
+    "initialMana": 4,
+    "type": "master_package"
+  },
+  "sourcePolicy": {
+    "note": "Owner-supplied revised school-uniform prints (2026-12-30), not the earlier Charge/Wooden Sword version. Original collages and exact lossless crop provenance preserved in data/authoring/source-evidence/master.artoira."
+  },
+  "sources": [
+    {
+      "htmPath": "owner-supplied-20261230-revised-collages",
+      "overviewImage": "data/authoring/source-evidence/master.artoira/image(20261230-074554).png"
+    }
+  ],
+  "class": "Master",
+  "name": "阿尔托莉雅·潘德拉贡"
+}

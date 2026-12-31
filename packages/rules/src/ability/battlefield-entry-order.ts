@@ -1,5 +1,6 @@
 import type { GameState } from '../schema/game';
 import type { AbilityEvent } from './types';
+import { isCurrentNativeRoundAttemptEvent } from './round-attempt-event';
 import { getEnabledLocations } from '../core/map-engine';
 
 function activeBattlefield(s: GameState, playerId: string) {
@@ -12,7 +13,7 @@ export function opponentEnteredControllerBattlefield(s: GameState, controllerId:
   if (!e.playerId || e.playerId === controllerId || !e.locationId) return false;
   const isEntry = e.type === 'after_controller_enters_location' ? e.locationChanged === true :
     e.type === 'after_player_deployed_to_location' && e.locationChanged === true && (
-      e.id === 'deploy-location:' + s.round.roundNumber + ':' + e.playerId ||
+      isCurrentNativeRoundAttemptEvent(s,e.id,'deploy-location',e.playerId) ||
       e.id.startsWith('vlad-deploy-location:' + s.round.roundNumber + ':') && e.id.length > ('vlad-deploy-location:' + s.round.roundNumber + ':').length);
   return isEntry && activeBattlefield(s, controllerId) === e.locationId && activeBattlefield(s, e.playerId) === e.locationId;
 }

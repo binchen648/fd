@@ -1,3 +1,4 @@
+import { hasNativeRoundAttemptMarker, nativeRoundAttemptEventId, setNativeRoundAttemptMarker } from '../ability/round-attempt-event';
 import {observeCielRoundVpCredits,resetCielLegacyRoundVpLedger} from '../ability/ciel-doctrine';
 import { jinakoCommittedWorkshopDepartureSource } from '../ability/jinako-opening-power';
 import { appendDoNativeLog, pushDoNativeLog } from '../do-incremental-capture';
@@ -503,8 +504,7 @@ const coreActionRevealComplete = 'core-action-reveal-complete';
 const coreMovePending = 'core-action-move-pending';
 
 function coreActionRevealPending(state:GameState):boolean {
-  const usage=state.abilityRuntime?.abilityUsage, round=state.round.roundNumber;
-  return state.round.activePhase==='action'&&usage?.[coreActionReveal]===round&&usage[coreActionRevealComplete]!==round;
+  return state.round.activePhase==='action'&&hasNativeRoundAttemptMarker(state,coreActionReveal)&&!hasNativeRoundAttemptMarker(state,coreActionRevealComplete);
 }
 
 function finishCoreActionReveal(state:GameState):boolean {
@@ -537,8 +537,8 @@ function finishCoreActionReveal(state:GameState):boolean {
   advanceAbilityPhase(state,'action',round,undefined,'action_reveal_settle');
   if(hasPendingAbilityResolution(state))return false;
   const first=state.players.find(p=>p.status==='active'&&p.seat===state.round.prioritySeat);
-  if(first)processAbilityEvent(state,{id:`action-turn-start:${round}:${first.id}`,type:'on_controller_action_turn_start',playerId:first.id});
-  state.abilityRuntime!.abilityUsage[coreActionRevealComplete]=round;
+  if(first)processAbilityEvent(state,{id:nativeRoundAttemptEventId(state,'action-turn-start',first.id),type:'on_controller_action_turn_start',playerId:first.id});
+  setNativeRoundAttemptMarker(state,coreActionRevealComplete);
   return !hasPendingAbilityResolution(state);
 }
 
@@ -611,7 +611,7 @@ export function stepGameLoop(
     const entered=cloneGameStateSharingPack(nextState);
     copyLoopAuthorities(nextState,entered);
     advanceAbilityPhase(entered,'action',roundNumber,undefined,'action_reveal_entry');
-    entered.abilityRuntime!.abilityUsage[coreActionReveal]=roundNumber;
+    setNativeRoundAttemptMarker(entered,coreActionReveal);
     const complete=finishCoreActionReveal(entered);
     return {nextState:entered,transition,...(!complete?{pauseReason:'action_reveal' as const}:{})};
   }
