@@ -1,3 +1,4 @@
+import {PARVATI_DRAW,validParvatiDrawParent} from './parvati-draw';
 import { isCurrentNativeRoundAttemptEvent, isHistoricalNativeRoundAttemptEvent } from './round-attempt-event';
 import {isScheduledBattleEntryDraw,provenScheduledBattleEntryDraw} from './scheduled-battle-entry-draw';
 import {bajiRegularDrawKey,bajiActivationKey,isBajiRegularDrawAbility} from './baji-regular-draw';
@@ -65,6 +66,7 @@ function retiredMelusineDrawSource(s:GameState,owner:string,sourceId:string,befo
 /** Check the actual committed source and its exact authored draw suffix. */
 export function ordinaryDisputeParent(s:GameState,ctx:EffectContext,suffix:RuleNode[],claim:OrdinaryDrawChain,round:number,historical=false,phaseAtUse?:string,historicalSettledIndex?:number):boolean{
  const r=s.abilityRuntime,p=s.players.find(p=>p.id===ctx.controllerId),src=s.cards.find(c=>c.instanceId===ctx.sourceCardId),defs=r?.pack.cards as Record<string,ExecutableCardDefinition>|undefined;
+ if(ctx.abilityId===PARVATI_DRAW)return claim.baseRequested===1&&claim.operation===undefined&&claim.drawingPlayerId===undefined&&claim.parentTransactionId===undefined&&validParvatiDrawParent(s,ctx,suffix,round,historical,phaseAtUse);
   if(ctx.eventSource){
    if(!r||!p||(historical?phaseAtUse:s.round.activePhase)!=='action'||claim.operation!==undefined||claim.drawingPlayerId!==undefined||claim.parentTransactionId!==undefined||claim.baseRequested!==1||ctx.eventSource.definitionId!==TURNING_FORTUNE_EVENT||ctx.eventSource.ruleInstanceId!==ctx.sourceCardId||ctx.abilityId!==TURNING_FORTUNE_ACTION||ctx.event?.type!=='controller_action_window'||ctx.event.playerId!==p.id||!/^event-action-\d+$/.test(ctx.event.id)||ctx.branchTrace||ctx.bindings||Object.keys(ctx.variables).length||Object.keys(ctx.selections).length)return false;
    const a=r.pack.eventRules?.[TURNING_FORTUNE_EVENT]?.abilities.find(a=>a.id===TURNING_FORTUNE_ACTION);if(!acceptedTurningFortuneDefinition(a)||!exact(a.effects.slice(1),suffix))return false;

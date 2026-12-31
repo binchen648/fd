@@ -1,3 +1,4 @@
+import {PARVATI_DRAW,PARVATI_DRAW_EFFECT,PARVATI_DRAW_FINISH,beginParvatiDraw,pendingParvatiDrawnCard,finishParvatiDraw,validParvatiDrawParent,validParvatiDrawHistory} from './parvati-draw';
 import {PARVATI_PLAY,PARVATI_DEFEAT,liveParvatiPlaySource,recordParvatiMagicBatch,parvatiTrishulaArmed,validParvatiTrishulaHistory} from './parvati-trishula';
 import { hasCurrentAlteraOrbitalEntry, hasHistoricalAlteraOrbitalEntry, qualifiesAsBattleAttack, readAlteraPlacementAnchor, planAlteraTearRelocation, commitAlteraTearRelocation, validAlteraRelocationHistory } from './battle-attack-eligibility';
 import { isNonRecursivePrintedAttackPower } from './printed-attack-rank';
@@ -14802,35 +14803,22 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       }
       break;
     }
-    case 'parvati_imaginary_draw_optional_discard': {
-      const handBefore = new Set(s.cards.filter(c => c.controllerPlayerId === p.id && c.zone === 'hand').map(c => c.instanceId));
-      resolveEffect(s, ctx, { type: 'draw_cards', player: 'controller', count: 1 });
-      const drawn = s.cards.find(c => c.controllerPlayerId === p.id && c.zone === 'hand' && !handBefore.has(c.instanceId));
-      if (!drawn) break;
-      const drawnName = definition(s, drawn.instanceId)?.name ?? '刚抽的牌';
-      const decisionCtx: EffectContext = {
-        ...ctx,
-        selections: { ...ctx.selections, 'parvati-drawn-card': [drawn.instanceId] },
-      };
-      r.pendingDecision = {
-        id: nextId(s, 'parvati-imaginary-discard'),
-        controllerId: p.id,
-        context: decisionCtx,
-        target: {
-          id: 'parvati-imaginary-discard',
-          type: 'choice',
-          options: [
-            { id: 'keep', label: `保留《${drawnName}》` },
-            { id: 'discard', label: `弃置《${drawnName}》` },
-          ],
-          count: { min: 1, max: 1 },
-        },
-        candidates: ['keep', 'discard'],
-        min: 1,
-        max: 1,
-        remainingEffects: [],
-      };
-      break;
+    case PARVATI_DRAW_EFFECT: {
+      if(!beginParvatiDraw(s,ctx,a))reject('invalid_source','Parvati drawing requires its actual face-up play');
+      const suffix=[{type:PARVATI_DRAW_FINISH}];
+      if(!drawCardsWithAutomaticRecycle(s,ctx,1,suffix))executeEffects(s,ctx,suffix);
+      return;
+    }
+    case PARVATI_DRAW_FINISH: {
+      if(!validParvatiDrawParent(s,ctx,[effect],s.round.roundNumber))reject('invalid_source','Invalid Parvati draw continuation');
+      const drawnId=pendingParvatiDrawnCard(s,ctx);
+      if(!drawnId){
+        if(!finishParvatiDraw(s,ctx,'none'))reject('resolution_failed','Parvati draw continuation did not settle');
+        return;
+      }
+      const decision=parvatiImaginaryDiscardDecision(s,{...ctx,selections:{'parvati-drawn-card':[drawnId]}},nextId(s,'parvati-imaginary-discard'));
+      if(!decision||r.pendingDecision)reject('resolution_failed','Parvati draw choice could not be established');
+      r.pendingDecision=decision;return;
     }
     case 'parvati_imaginary_around': {
       const selected = ctx.selections[str(effect.target)] ?? [];
@@ -18278,7 +18266,7 @@ function exactNumberMap(left: Record<string, number>, right: Record<string, numb
 
 /** Restore-time semantic/provenance gate for executable deferred AbilityRuntime state. */
 export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState): boolean {
-  if(!validParvatiTrishulaHistory(s))return false;
+  if(!validParvatiTrishulaHistory(s)||!validParvatiDrawHistory(s))return false;
   if(!validNativeRoundAttemptStateForRestore(s)||!validSakuraCorrosionTransfersForRestore(s)||!validEmiyaUbwBuildHistoryForRestore(s))return false;
   if (!validTwelveLaborsForRestore(s)) return false;
   if(!validEventPoolLossForRestore(s))return false;
@@ -19070,6 +19058,18 @@ function finishSakuraCorrosion(s:GameState,d:PendingDecision,selected:string[]):
   r.events.push({type:'sakura_corrosion_committed',playerId:owner,sourceCardId:source.instanceId,abilityId:ctx.abilityId,movedCount:selected.length});
 }
 
+function parvatiImaginaryDiscardDecision(s:GameState,ctx:EffectContext,id:string):PendingDecision|undefined{
+  if(!/^parvati-imaginary-discard-[1-9][0-9]*$/.test(id)||ctx.abilityId!==PARVATI_DRAW||
+     Object.keys(ctx.selections).length!==1||ctx.selections['parvati-drawn-card']?.length!==1)return;
+  const plain={...ctx,selections:{}};
+  if(!validParvatiDrawParent(s,plain,[{type:PARVATI_DRAW_FINISH}],s.round.roundNumber))return;
+  const drawnId=pendingParvatiDrawnCard(s,plain);
+  if(!drawnId||ctx.selections['parvati-drawn-card'][0]!==drawnId)return;
+  const drawnName=definition(s,drawnId)?.name??'刚抽的牌';
+  return {id,controllerId:ctx.controllerId,context:ctx,target:{id:'parvati-imaginary-discard',type:'choice',
+    options:[{id:'keep',label:'保留《'+drawnName+'》'},{id:'discard',label:'弃置《'+drawnName+'》'}],count:{min:1,max:1}},
+    candidates:['keep','discard'],min:1,max:1,remainingEffects:[]};
+}
 function parvatiTrishulaHandDecision(s:GameState,ctx:EffectContext,id:string):PendingDecision|undefined{
   const source=s.cards.find(c=>c.instanceId===ctx.sourceCardId);
   if(!/^parvati-trishula-hand-[1-9][0-9]*$/.test(id)||ctx.abilityId!==PARVATI_PLAY||ctx.event||!source||
@@ -19207,12 +19207,9 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
   if (decision.target.id===GARETH_WOLF_PLAY) return validGarethWolfPlayDecision(s,decision);
   if (decision.target.id===SIEG_BALMUNG_COUNTER || decision.context.abilityId===SIEG_BALMUNG_COUNTER) return validSiegBalmungCounter(s,decision);
   if (decision.target.id===SIEG_BALMUNG_PAYMENT || decision.context.abilityId===SIEG_BALMUNG_PAYMENT) return validSiegBalmungPayment(s,decision);
-  if (decision.target.id === 'parvati-imaginary-discard') {
-    const drawnId = decision.context.selections['parvati-drawn-card']?.[0];
-    return decision.context.abilityId === 'sc-parvati-2.on-play-draw' &&
-      decision.remainingEffects.length === 0 && decision.min === 1 && decision.max === 1 &&
-      !!drawnId && s.cards.some(c => c.instanceId === drawnId && c.controllerPlayerId === decision.controllerId && c.zone === 'hand') &&
-      exactPlayerArray(decision.candidates, ['keep', 'discard']);
+  if(decision.target.id==='parvati-imaginary-discard'){
+    const expected=parvatiImaginaryDiscardDecision(s,decision.context,decision.id);
+    return !!expected&&exactRestoreValue(expected,decision);
   }
   if (decision.target.id === 'parvati-imaginary-move') {
     if (decision.context.abilityId !== 'sc-parvati-2.imaginary-around' ||
@@ -19255,6 +19252,7 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
         ability.effects[0]?.counterKey !== interaction.counterKey) return false;
     if (interaction.kind === 'automatic_recycle_keep_v1') {
       if (decision.context.abilityId===TURNING_FORTUNE_ACTION && !turningFortuneRecycleValid(s,decision)) return false;
+      if(decision.context.abilityId===PARVATI_DRAW&&!validParvatiDrawParent(s,decision.context,decision.remainingEffects,s.round.roundNumber))return false;
       if(interaction.drawChain ? !validOrdinaryDrawRecycle(s,decision) : ownerDeckGrantRecycleCandidate(s,decision) && !ownerDeckGrantRecycleValid(s,decision)) return false;
       if(!validShiftedRefillState(s)||hasShiftedRefillInProgress(s)&&!activeShiftedRefillPending(s,decision)) return false;
       const candidates = s.cards.filter(card => card.ownerPlayerId === interaction.controllerId && card.zone === 'discard').map(card => card.instanceId);
@@ -30265,14 +30263,14 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         }
         delete r.pendingDecision;break;
       }
-      if (d.target.id === 'parvati-imaginary-discard') {
-        if (!Array.isArray(selected) || selected.length !== 1 || !d.candidates.includes(selected[0]!))
-          reject('illegal_target', 'Select keep or discard');
-        const drawnId = d.context.selections['parvati-drawn-card']?.[0];
-        if (selected[0] === 'discard' && drawnId && s.cards.some(c => c.instanceId === drawnId && c.controllerPlayerId === playerId && c.zone === 'hand')) {
-          moveCard(s, drawnId, 'discard', { sourceCardId: d.context.sourceCardId, abilityId: d.context.abilityId });
-        }
-        delete r.pendingDecision; break;
+      if(d.target.id==='parvati-imaginary-discard'){
+        if(!isCanonicalGenericPendingDecisionForRestore(s,d)||!Array.isArray(selected)||selected.length!==1||!d.candidates.includes(selected[0]!))
+          reject('illegal_target','Choose whether to keep the actual drawn card');
+        const drawnId=d.context.selections['parvati-drawn-card']![0]!,outcome=selected[0] as 'keep'|'discard';
+        if(outcome==='discard'&&moveCard(s,drawnId,'discard',{sourceCardId:d.context.sourceCardId,abilityId:d.context.abilityId})!==1)
+          reject('resolution_failed','Parvati drawn card was not discarded');
+        if(!finishParvatiDraw(s,d.context,outcome))reject('resolution_failed','Parvati draw already settled');
+        delete r.pendingDecision;break;
       }
       if (d.target.id === 'parvati-imaginary-move') {
         if (goredolfOwnTurnMovementLocked(s, playerId) ||
