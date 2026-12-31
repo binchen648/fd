@@ -20,6 +20,7 @@ import { createAiRandom } from './prng';
 import { computeActionHabitBias, computeRouteHabitBias } from './habit-bias';
 import { deriveRecentOwnActionKeys } from './telemetry-codec';
 import type { AiDecisionInput, AiDecisionResult, AiPolicy } from './types';
+import { automationTargetCandidates, automationTargetMinimum } from './staged-play-continuation';
 
 function evaluate(ctx: Context, offer: LegalAction, compareRoutes: boolean): Choice | undefined {
   switch (offer.type) {
@@ -77,8 +78,10 @@ function feasible(ctx: Context, offer: LegalAction, { command }: Choice): boolea
   if (command.type === 'choose_target') {
     if (offer.type !== 'choose_target' || command.decisionId !== offer.decisionId) return false;
     const ids = command.selectedIds;
-    if (ids.length < offer.min || ids.length > offer.max || new Set(ids).size !== ids.length
-        || !ids.every(id => offer.candidates.includes(id))) return false;
+    const min = automationTargetMinimum(ctx.input.view, offer, ctx.input.playerId);
+    const candidates = automationTargetCandidates(ctx.input.view, offer, ctx.input.playerId);
+    if (ids.length < min || ids.length > offer.max || new Set(ids).size !== ids.length
+        || !ids.every(id => candidates.includes(id))) return false;
     const budget = ctx.input.view.pendingDecision?.playBudget;
     return !budget || ids.reduce((n,id) => n + (budget.costs[id] ?? Infinity), 0) <= budget.mana;
   }
