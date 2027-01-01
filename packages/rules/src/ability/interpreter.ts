@@ -24307,8 +24307,16 @@ function hasAvailableManaForFixedCosts(s: GameState, ctx: EffectContext, a: Auth
     try { printedPlayCost = cardManaCost(s, ctx.sourceCardId); } catch { return false; }
   }
   const total = abilityCost + printedPlayCost;
-  return Number.isSafeInteger(total) && (hasSakuraCorruptedChalice(s,ctx.controllerId)||
-    player(s, ctx.controllerId).mana+(total>0&&isVoluntaryAbilityUse(a)?availableManaPaymentCredit(s,ctx.controllerId):0) >= total);
+  if (!Number.isSafeInteger(total)) return false;
+  if (hasSakuraCorruptedChalice(s,ctx.controllerId)) return true;
+  if (!isVoluntaryAbilityUse(a)) return player(s,ctx.controllerId).mana>=total;
+  // Preserve the pre-existing quote for unproven generic source-play routes.
+  // Only the accepted typed source-play response actually calls playBatch
+  // after its fixed payment; ordinary abilities have no second payment leg.
+  if (sourcePlay && !isPlaySourceCardWithCostResponseRouteCandidate(a)) {
+    return player(s,ctx.controllerId).mana + availableManaPaymentCredit(s,ctx.controllerId) >= total;
+  }
+  return canAffordFixedFeeThenEffectPlay(s,ctx.controllerId,abilityCost,printedPlayCost);
 }
 
 function hasMandatoryTargetAvailability(s: GameState, ctx: EffectContext, a: AuthoringAbility): boolean {
@@ -27883,7 +27891,7 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
     }
     if (cost.type === 'pay_mana') {
       const value = abilityManaCost(s, ctx, cost);
-      const fixedQuoteCredit=typeof cost.amount==='number'&&value>0&&isVoluntaryAbilityUse(a)?availableManaPaymentCredit(s,p.id):0;
+      const fixedQuoteCredit=typeof cost.amount==='number'&&value>0&&isVoluntaryAbilityUse(a)?availableSingleAbilityManaPaymentCredit(s,p.id):0;
       if (!Number.isSafeInteger(value) || value < 0 || (value > p.mana+fixedQuoteCredit && !(typeof cost.amount === 'number' && hasSakuraCorruptedChalice(s,p.id)))) reject('invalid_cost', 'Variable cost must be an integer within available mana');
       for (const c of nodes(node(cost.amount).constraints)) {
         if (c.type === 'integer' && (value < Number(c.min ?? 0) || (c.max !== undefined && value > Number(c.max)))) reject('invalid_cost', 'Variable outside allowed range');
@@ -27905,7 +27913,7 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
   }
   const borrowableManaCost=isVoluntaryAbilityUse(a)&&manaCost>0;
   const allManaCostsFixed = a.cost.every(cost => cost.type !== 'pay_mana' || typeof cost.amount === 'number');
-  if (!(allManaCostsFixed && hasSakuraCorruptedChalice(s,p.id)) && manaCost > p.mana+(borrowableManaCost?availableManaPaymentCredit(s,p.id):0)) reject('insufficient_mana', 'Insufficient mana');
+  if (!(allManaCostsFixed && hasSakuraCorruptedChalice(s,p.id)) && manaCost > p.mana+(borrowableManaCost?availableSingleAbilityManaPaymentCredit(s,p.id):0)) reject('insufficient_mana', 'Insufficient mana');
   if (fixedControllerManaCost && isFixedControllerAdvanceDrawActionSemantic(a) &&
     !hasAvailableManaForFixedCosts(s, ctx, a)) reject('insufficient_mana', 'Insufficient mana');
   preflightFaceUpEffectPlaysAfterPreEffectMutations(s, ctx, a, manaCost, fixedControllerManaCost, names, limitType);
