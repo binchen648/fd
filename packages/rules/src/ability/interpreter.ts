@@ -22511,7 +22511,7 @@ function validIshtarCrownContinuation(s:GameState):boolean {
  const source=s.cards.find(c=>c.instanceId===q.sourceId&&c.ownerPlayerId===q.owner);
  if(source?.definitionId===MORIARTY_S3)return typeof q.copyReceiptId==='string'&&q.attempt===nativeRoundAttempt(s)&&
    currentMoriartyCrownClose(s,q.sourceId,q.owner,q.copyReceiptId,q.spent,q.picked)&&
-   (!q.played||currentMoriartyCrownPlayed(s,q.sourceId,q.owner,q.copyReceiptId,q.picked))&&
+   q.played===currentMoriartyCrownPlayed(s,q.sourceId,q.owner,q.copyReceiptId,q.picked)&&
    runtime(s).usedAbilities[phaseAbilityUseKey(s,q.sourceId,CROWN_PLAY)]===q.round;
  if(q.copyReceiptId!==undefined||source?.definitionId!==CROWN_CARD)return false;
  return !!source&&player(s,q.owner).servantCardId===namedServantForMeltCopy(s,source,ISHTAR) &&

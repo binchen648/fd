@@ -68,7 +68,12 @@ it('copied Crown uses actual special as Luck, real paid close/play and native ac
  expect(s.abilityRuntime!.events.filter(e=>e.type==='ishtar_luck_exchanged'&&e.sourceCardId===pen)).toHaveLength(1);
  room=restoreMatchSession(room.serializeSession(),auth);s=room.state;
  const receipt=s.abilityRuntime!.events.find(e=>e.type==='moriarty_pen_crown_closed'&&e.sourceCardId===pen)!;
- expect(receipt.cardInstanceId).toBe(prep);receipt.details!.picked='forged';
+ expect(receipt.cardInstanceId).toBe(prep);
+ const forged=restoreMatchSession(room.serializeSession(),auth);
+ forged.state.modeState!.ishtarCrownContinuation={round:2,owner:'p1',sourceId:pen,spent:prep,picked:target.instanceId,nextAction:0,played:false,
+   copyReceiptId:receipt.triggerEventId,attempt:0};
+ expect(()=>restoreMatchSession(forged.serializeSession(),auth)).toThrow();
+ receipt.details!.picked='forged';
  expect(()=>restoreMatchSession(room.serializeSession(),auth)).toThrow();
 },30000);
 it('closing copied Crown itself never grants a new Luck designation after loss',()=>{
