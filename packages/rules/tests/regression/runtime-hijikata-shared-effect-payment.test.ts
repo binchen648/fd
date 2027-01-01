@@ -182,4 +182,3 @@ describe('Native Fierce March shared payment uses the same offer and execution',
   },20000);
 
 });
-
