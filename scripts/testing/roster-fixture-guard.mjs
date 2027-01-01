@@ -100,7 +100,8 @@ export function scanFixtureSource(file, code) {
     if(ts.isBinaryExpression(node)&&node.operatorToken.kind>=ts.SyntaxKind.FirstAssignment&&node.operatorToken.kind<=ts.SyntaxKind.LastAssignment&&ts.isIdentifier(node.left))trustedRoster.delete(node.left.text);
     ts.forEachChild(node,invalidateShadowedRoster);
   }
-  invalidateShadowedRoster(sf);
+  // This pass only removes trusted imports. The empty set cannot change.
+  if (trustedRoster.size) invalidateShadowedRoster(sf);
   function report(node, category) {
     hits.push({file, scope:scope(node), category, expression:normalized(node, sf),
       line:sf.getLineAndCharacterOfPosition(node.getStart(sf)).line+1});
