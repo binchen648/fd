@@ -32548,9 +32548,6 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         if (!validMoriartyAmplifySkillDecision(s, d, (st, id) => Boolean(cardTextSuppressionSource(st, id))) || selected.length !== 1 || !d.candidates.includes(selected[0]!)) {
           reject('illegal_target', 'Select one skill of the revealed servant to Amplify');
         }
-        const revealedPlayerId = typeof d.target.revealedPlayerId === 'string'
-          ? d.target.revealedPlayerId
-          : d.context.selections.revealedPlayerId![0]!;
         const chosenBasicId = typeof d.target.chosenBasicId === 'string'
           ? d.target.chosenBasicId
           : d.context.selections.chosenBasicId![0]!;

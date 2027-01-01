@@ -1522,7 +1522,6 @@ export function validMoriartyModeStateForRestore(state: GameState,canQuote:Moria
   const mode = modeBag(state);
   const playerIds = new Set(state.players.map(p => p.id));
   const cardsById = new Map(state.cards.map(c => [c.instanceId, c]));
-  const roundNumber = state.round.roundNumber;
 
   // 1. moriartyRevealedServants
   if (mode.moriartyRevealedServants !== undefined) {
