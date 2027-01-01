@@ -1,8 +1,7 @@
 import type { GameState } from '../schema/game';
 import { doEventsOfType } from '../do-incremental-capture';
 import { exactKeys } from './native-master-contracts';
-import { exactNurseryRestartSource } from './nursery-restart-source';
-import { isHistoricalAmakusaCopiedSource } from './amakusa-linked-copy';
+import { exactVerifiedNurseryRestartReceipt } from './nursery-restart-source';
 const receiptRows=(s:GameState,type:string)=>s.abilityRuntime?doEventsOfType(s.abilityRuntime.events,type).filter(e=>e.type===type):[];
 const int=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0;
 /** A same-numbered Nursery restart clears the actual-play indexes, not the
@@ -17,8 +16,7 @@ export function restartBoundaries(s:GameState):Map<number,number[]>|undefined {
       !exactKeys(e,['type','roundNumber','playerId','sourceCardId','abilityId'])||sources.has(e.sourceCardId)||
       r.abilityUsage[e.sourceCardId+':'+e.abilityId]!==1)return;
     const index=r.events.indexOf(e);
-    if(index<0||(!exactNurseryRestartSource(s,e.playerId,e.sourceCardId)&&
-      !isHistoricalAmakusaCopiedSource(s,e.playerId,e.sourceCardId,'servant.nursery.skill.sc-nursery-1',e.roundNumber,index)))return;
+    if(index<0||!exactVerifiedNurseryRestartReceipt(s,e))return;
     const rows=result.get(e.roundNumber)??[];rows.push(index);result.set(e.roundNumber,rows);sources.add(e.sourceCardId);
   }
   return result;

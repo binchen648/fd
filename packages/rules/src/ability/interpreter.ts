@@ -1,3 +1,4 @@
+import {originalNurseryBookSlots} from './nursery-restart-source';
 import { readRefundedTerminalReceipt, readPendingRefundedTerminalReceipt, readProcessedTerminalResults } from './battle-terminal-evidence';
 import { GARETH_PAYMENT, DISCARD_PAYMENT, SIEG_PAYMENT, LIONKING_PAYMENT, BABYLON_PAYMENT, SHIROU_MEAL_PAYMENT } from './pre-stage-payment-contract';
 import {MEAL_MASTER,MEAL_PROCUREMENT,MEAL_MENU,MEAL_ASCENSION,MEAL_DISCARD,MEAL_PAYMENT,MEAL_FOODS,FOOD_LABELS,isMealFood,isMealAbility,isMealCandidate,mealSource,mealFoodPlay,isMealAttack,mealProcurementOptions,collectMealFood,mealMenuChoices,spendMealFood,protectMealRecycle,settleOrdinaryMealRecycle,foodCount,validMealHistory,type MealFood} from "./shirou-meal";
@@ -16922,6 +16923,8 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const ashwatthamaBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.ashwatthama';
       const arjunaBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.arjuna';
       const chloeBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.chloe';
+      const nurseryBookRetirement = ctx.abilityId===SHINJI_BOOK_ABILITY && previousServantDefinitionId==='servant.nursery';
+      const retiredNurserySkills = nurseryBookRetirement ? originalNurseryBookSlots(s,p.id) : undefined;
       const arashBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && (previousServantDefinitionId===ARASH || servantId===ARASH);
       const retiredFrankSkills = frankBookReplacement&&previousServantDefinitionId==='servant.frank' ?
         s.cards.filter(c=>c.ownerPlayerId===p.id&&!c.generatedBy&&
@@ -17006,10 +17009,11 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         sourceCardId: ctx.sourceCardId,
         abilityId: ctx.abilityId,
         movedCount: drawnCount,
-        ...((frankBookReplacement||emiyaBookReplacement||lionKingBookReplacement||ashwatthamaBookReplacement||arjunaBookReplacement||chloeBookReplacement||arashBookReplacement)?{roundNumber:s.round.roundNumber,visibility:p.id,details:{
+        ...((frankBookReplacement||emiyaBookReplacement||lionKingBookReplacement||ashwatthamaBookReplacement||arjunaBookReplacement||chloeBookReplacement||arashBookReplacement||nurseryBookRetirement)?{roundNumber:s.round.roundNumber,visibility:p.id,details:{
           servantDefinitionId:servantId,previousServantDefinitionId,
           skillInstances:JSON.stringify(provisionedSkillIds.map((id,i)=>[id,skillCardIds[i]])),
-          ...(retiredFrankSkills?{retiredFrankSkillInstances:JSON.stringify(retiredFrankSkills)}:{})
+          ...(retiredFrankSkills?{retiredFrankSkillInstances:JSON.stringify(retiredFrankSkills)}:{}),
+          ...(retiredNurserySkills?{retiredNurserySkillInstances:JSON.stringify(retiredNurserySkills)}:{})
         }}:servantId==='servant.herc'?{details:{servantDefinitionId:servantId,skillInstances:JSON.stringify(provisionedSkillIds.map((id,i)=>[id,skillCardIds[i]]))}}:{}),
       });
       // Replacement provenance exists only after this native receipt.
