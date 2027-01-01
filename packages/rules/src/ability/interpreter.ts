@@ -1,3 +1,5 @@
+import { SION_CAFETERIA_CARD, SION_FOREIGNER_EX, SION_ABYSS, SION_SABER_EX, SION_MAGIC_IMMUNITY, SION_BERSERKER_EX, SION_BERSERK, SION_LANCER_EX, SION_HUNT, SION_ARCHER_EX, SION_ASSASSIN_EX, SION_AVENGER_EX, SION_CASTER_EX, SION_RULER_EX, SION_TERRITORY_DEPLOY, SION_TERRITORY_VALUE, sionOrdinaryClassEx, isSionOrdinaryEx, trainedClassExSchoolOriginalName, trainedClassExOriginalName, retainedSionTerritoryValues } from './sion-class-ex-training-source';
+export { retainedSionTerritoryValues } from './sion-class-ex-training-source';
 import {originalNurseryBookSlots} from './nursery-restart-source';
 import { readRefundedTerminalReceipt, readPendingRefundedTerminalReceipt, readProcessedTerminalResults } from './battle-terminal-evidence';
 import { GARETH_PAYMENT, DISCARD_PAYMENT, SIEG_PAYMENT, LIONKING_PAYMENT, BABYLON_PAYMENT, SHIROU_MEAL_PAYMENT } from './pre-stage-payment-contract';
@@ -2872,7 +2874,6 @@ function sionGymPermanentPower(s: GameState, covered: CardInstance): number {
   return bonus;
 }
 
-const SION_CAFETERIA_CARD = 'master.sion.skill.s3';
 const SION_CAFETERIA_MANA = 'sion.s3.cafeteria';
 const SION_MOON_TRAIN = 'sion.s1.train-moon';
 const SION_MOON_EX = 'master.sion.skill.s15';
@@ -2976,47 +2977,10 @@ function sionMoonTraining(s: GameState, origin: CardInstance, preview = false) {
 const SION_CLASS_EX_TRAIN = 'sion.s1.train-class-ex';
 const SION_BLACK_BARREL = 'master.sion.skill.s17';
 const SION_AETHER = 'sion.s17.aether';
-const SION_FOREIGNER_EX = 'master.sion.skill.s16';
-const SION_ABYSS = 'sion.s16.abyss';
 const SION_ABYSS_SCOPE = 'abyss_scope';
-const SION_SABER_EX = 'master.sion.skill.s5';
-const SION_MAGIC_IMMUNITY = 'sion.s5.magic-immunity';
-const SION_BERSERKER_EX = 'master.sion.skill.s11';
-const SION_BERSERK = 'sion.s11.berserk';
 const SION_BERSERK_TARGET = 'berserk_count';
-const SION_LANCER_EX = 'master.sion.skill.s6';
-const SION_HUNT = 'sion.s6.hunt';
 const SION_HUNT_TARGET = 'hunt_destination';
-const SION_ARCHER_EX = 'master.sion.skill.s7';
-const SION_RIDER_EX = 'master.sion.skill.s8';
-const SION_ASSASSIN_EX = 'master.sion.skill.s10';
-const SION_AVENGER_EX = 'master.sion.skill.s13';
-const SION_ALTER_EGO_EX = 'master.sion.skill.s12';
-const SION_CASTER_EX = 'master.sion.skill.s9';
-const SION_RULER_EX = 'master.sion.skill.s14';
 const SION_TERRITORY_WIN = 'sion.s9.territory-win';
-const SION_TERRITORY_DEPLOY = 'sion.s9.territory-deploy';
-const SION_TERRITORY_VALUE = 'sionTerritoryWins';
-function sionOrdinaryClassEx(s:GameState,servantId:string) {
-  const cls=s.abilityRuntime?.pack.characters?.[servantId]?.class?.toLowerCase().replace(/[^a-z]/g,'');
-  if (cls==='avenger') return {id:SION_AVENGER_EX,abilityId:'sion.s13.avenger'};
-  if (cls==='alterego') return {id:SION_ALTER_EGO_EX,abilityId:'s12.alter-ego-transform'};
-  if (cls==='foreigner') return {id:SION_FOREIGNER_EX,abilityId:SION_ABYSS};
-  if (cls==='saber') return {id:SION_SABER_EX,abilityId:SION_MAGIC_IMMUNITY};
-  if (cls==='berserker') return {id:SION_BERSERKER_EX,abilityId:SION_BERSERK};
-  if (cls==='lancer') return {id:SION_LANCER_EX,abilityId:SION_HUNT};
-  if (cls==='archer') return {id:SION_ARCHER_EX,abilityId:'sion.s7.independent'};
-  if (cls==='rider') return {id:SION_RIDER_EX,abilityId:'sion.s8.riding'};
-  if (cls==='assassin') return {id:SION_ASSASSIN_EX,abilityId:'sion.s10.execution'};
-  if (cls==='caster') return {id:SION_CASTER_EX,abilityId:SION_TERRITORY_DEPLOY};
-  if (cls==='ruler') return {id:SION_RULER_EX,abilityId:SION_RULER_GRANT};
-  return undefined;
-}
-function isSionOrdinaryEx(id:string):boolean {
-  return id===SION_AVENGER_EX || id===SION_ALTER_EGO_EX || id===SION_CASTER_EX || id===SION_RULER_EX ||
-    id===SION_FOREIGNER_EX || id===SION_SABER_EX || id===SION_BERSERKER_EX || id===SION_LANCER_EX || id===SION_ARCHER_EX || id===SION_RIDER_EX || id===SION_ASSASSIN_EX;
-}
-
 function sionClassExTraining(s:GameState, origin:CardInstance, preview=false) {
   const r=runtime(s), owner=player(s,origin.controllerPlayerId);
   const liveServantId=currentEffectiveServantId(s,owner.id);
@@ -3074,42 +3038,6 @@ export function resumeMandatoryMatchOpening(s:GameState):boolean {
     if (runtime(s).pendingDecision || runtime(s).responseWindows.length || runtime(s).hostRequests.length) return true;
   }
   return false;
-}
-
-function trainedClassExSchoolOriginalName(s:GameState,school:CardInstance,target:CardInstance):string|undefined {
-  const r=s.abilityRuntime;
-  if (!r || !isSionOrdinaryEx(target.definitionId)) return;
-  const link=r.cardState[school.instanceId]?.trainingCover;
-  const owner=s.players.find(p=>p.id===link?.controllerId && p.id===target.ownerPlayerId);
-  const origin=s.cards.find(c=>c.instanceId===link?.sourceInstanceId);
-  const original=link?.trainedOriginalDefinitionId && r.pack.cards[link.trainedOriginalDefinitionId];
-  if (owner?.masterCardId!=='master.sion' ||
-      school.definitionId!==SION_CAFETERIA_CARD || school.zone!=='removed_from_game' ||
-      school.ownerPlayerId!==owner.id || school.controllerPlayerId!==owner.id ||
-      link?.coveredInstanceId!==target.instanceId || school.generatedBy!==origin?.instanceId ||
-      origin?.definitionId!=='master.sion.skill.s1' || origin.ownerPlayerId!==owner.id ||
-      sionOrdinaryClassEx(s,owner.servantCardId)?.id!==target.definitionId ||
-      !original || original.cardType!=='servant_skill' || !('ownerId' in original) || original.ownerId!==owner.servantCardId ||
-      !('initialZone' in original) || original.initialZone!=='skill' || target.instanceId!==owner.id+'-'+original.id) return;
-  return original.name;
-}
-
-function trainedClassExOriginalName(s:GameState,target:CardInstance):string|undefined {
-  if (!isSionOrdinaryEx(target.definitionId)) return;
-  for (const school of s.cards) {
-    const name=trainedClassExSchoolOriginalName(s,school,target);
-    if (name) return name;
-  }
-}
-
-/** Only the original trained physical card keeps its permanent wins on leaving play. */
-export function retainedSionTerritoryValues(s: GameState, instanceId: string): Record<string, number> | undefined {
-  const source = s.cards.find(c => c.instanceId === instanceId);
-  if (source?.definitionId !== SION_CASTER_EX || !trainedClassExOriginalName(s, source)) return;
-  const value = s.abilityRuntime?.cardState[instanceId]?.values?.[SION_TERRITORY_VALUE];
-  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) {
-    return { [SION_TERRITORY_VALUE]: value };
-  }
 }
 
 /** Check a new training link against its exact retired school and native original instance. */
