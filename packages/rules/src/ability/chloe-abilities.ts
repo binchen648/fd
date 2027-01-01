@@ -1,4 +1,4 @@
-import { isActiveCardSource } from '../core/card-source-state';
+import { isActiveCardSource, physicalCardFaceStateMatches } from '../core/card-source-state';
 import { getEnabledLocations } from '../core/map-engine';
 import type { CardInstance } from '../schema/card';
 import type { GameState } from '../schema/game';
@@ -85,7 +85,7 @@ export function recordChloeCraneWingBattlefieldPlay(s:GameState,event:AbilityEve
     workshopActive(s,field)?s.cards.find(c=>c.definitionId==='master.taiga.skill.ascension'&&
       c.ownerPlayerId===c.controllerPlayerId&&(c.zone==='attack_area'||c.zone==='field')&&
       s.players.some(p=>p.status==='active'&&p.id===c.controllerPlayerId&&p.masterCardId==='master.taiga')&&
-      r.cardState[c.instanceId]?.active===true&&r.cardState[c.instanceId]?.faceDown===false&&
+      isActiveCardSource(s,c.instanceId)&&physicalCardFaceStateMatches(s,c.instanceId,false)&&
       r.pack.cards[c.definitionId]?.abilities.some(a=>workshopSource(c.definitionId,a)))?.instanceId:undefined;
   if(taiga===undefined)return;
   const row:CranePlayProof=[s.round.roundNumber,attempt,src.instanceId,actor,event.id,index,location,field,taiga,r.events.length];
