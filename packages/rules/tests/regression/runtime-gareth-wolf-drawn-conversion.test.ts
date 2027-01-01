@@ -94,6 +94,8 @@ it('authenticates the exact old dark-only menu without offering a newly enabled 
  let {room,top}=setup(true);const d=pending(room);
  // Exact historical old shape from the unmodified native test: only face_down, its original label unchanged.
  d.candidates=['face_down'];d.target.options=(d.target.options as Array<{id:string}>).filter(option=>option.id==='face_down');
+ delete d.context.selections['gareth-wolf-draw-occurrence'];
+ room.state.abilityRuntime!.events=room.state.abilityRuntime!.events.filter(e=>e.type!=='gareth_wolf_draw_choice_opened');
  room=restoreMatchSession(room.serializeSession(),auth);
  expect(room.getPlayerView('p1').pendingDecision?.candidates).toEqual(['face_down']);
  rejectAtomically(room,'p1',{type:'choose_target',decisionId:pending(room).id,selectedIds:['face_up']});
@@ -137,4 +139,34 @@ it('keeps the actual drawn face and conversion receipt across a real Amakusa pay
  expect(room.state.abilityRuntime!.cardState[top]?.paidManaOnPlay).toBe(0);expect(effectiveCardDefinition(room.state,top)?.id).toBe('basic.preparation');
  rejectAtomically(room,'p1',{type:'choose_target',decisionId:payment,selectedIds:['p7']});
  room=restoreMatchSession(room.serializeSession(),auth);expect(room.state.abilityRuntime!.events.filter(e=>e.type==='visual_deck_draw_committed'&&e.sourceCardId===wolf)).toHaveLength(1);
+},20000);
+it('does not add conversion permission to an authentic old ordinary face menu without a draw occurrence receipt',()=>{
+ let {room,top}=setup(false);const d=pending(room);
+ delete d.context.selections['gareth-wolf-draw-occurrence'];
+ room.state.abilityRuntime!.events=room.state.abilityRuntime!.events.filter(e=>e.type!=='gareth_wolf_draw_choice_opened');
+ room=restoreMatchSession(room.serializeSession(),auth);
+ expect(room.getPlayerView('p1').pendingDecision?.candidates).toEqual(['face_up','face_down']);
+ expect(choose(room,['face_up']).ok).toBe(true);expect(pending(room)).toBeUndefined();
+ expect(effectiveCardDefinition(room.state,top)?.id).toBe('card.carda1');
+},20000);
+it('rejects a previous genuine Wolf-step drawn instance even if it is back in hand at a later identical draw menu',()=>{
+ const {room,top,second,wolf}=setup(false,true);
+ expect(choose(room,['face_down']).ok).toBe(true);
+ expect(pending(room).context.selections['gareth-wolf-card']).toEqual([second]);
+ const r=room.state.abilityRuntime!,original=structuredClone(pending(room));
+ expect(r.events.filter(e=>e.type==='visual_deck_draw_committed'&&e.sourceCardId===wolf).map(e=>e.cardInstanceId)).toEqual([top,second]);
+ // Bounded returned-inventory state: both draw facts are real. This does not assert a natural concurrent return command in Wolf's window.
+ const old=room.state.cards.find(c=>c.instanceId===top)!;old.zone='hand';old.visibility={scope:'owner_only',ownerPlayerId:'p1'};
+ const forged=structuredClone(original);forged.context.selections['gareth-wolf-card']=[top];r.pendingDecision=forged;
+ expect(isCanonicalGenericPendingDecisionForRestore(room.state,forged)).toBe(false);
+ rejectAtomically(room,'p1',{type:'choose_target',decisionId:forged.id,selectedIds:['face_up']});
+ const prior=r.events.find(e=>e.type==='gareth_wolf_draw_choice_opened'&&e.cardInstanceId===top)!;
+ expect(prior.details?.decisionId).toBeDefined();
+ const fullOldOccurrence=structuredClone(forged);fullOldOccurrence.id=prior.details!.decisionId!;
+ fullOldOccurrence.context.selections['gareth-wolf-draw-occurrence']=[fullOldOccurrence.id];
+ fullOldOccurrence.context.variables.remaining=Number(prior.details!.step);
+ r.pendingDecision=fullOldOccurrence;
+ expect(isCanonicalGenericPendingDecisionForRestore(room.state,fullOldOccurrence)).toBe(false);
+ rejectAtomically(room,'p1',{type:'choose_target',decisionId:fullOldOccurrence.id,selectedIds:['face_up']});
+ r.pendingDecision=original;expect(isCanonicalGenericPendingDecisionForRestore(room.state,original)).toBe(true);
 },20000);

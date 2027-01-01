@@ -9584,14 +9584,33 @@ function validGarethLanceStagingForRestore(s: GameState, stagedByPlayer: Record<
   }
   return true;
 }
-function garethWolfHasDrawEvidence(s:GameState,playerId:string,drawnId:string,sourceId:string):boolean {
-  return runtime(s).events.some(e=>e.type==='visual_deck_draw_committed' && e.playerId===playerId &&
-    e.sourceCardId===sourceId && e.abilityId==='sc-gareth-2.wolf-sleepless' && e.cardInstanceId===drawnId);
+function garethWolfVisualDrawMatches(e:SafeEvent|undefined,playerId:string,sourceId:string,drawnId:string):boolean {
+  return e?.type==='visual_deck_draw_committed' && e.playerId===playerId && e.visibility===playerId &&
+    e.sourceCardId===sourceId && e.abilityId==='sc-gareth-2.wolf-sleepless' && e.cardInstanceId===drawnId;
 }
-function garethWolfPlayOptions(s: GameState, playerId: string, drawnId: string, sourceId:string, legacy=false): Array<{ id: string; label: string }> {
+function garethWolfHasDrawEvidence(s:GameState,d:PendingDecision):boolean {
+  const drawnId=d.context.selections['gareth-wolf-card']?.[0];
+  const occurrence=d.context.selections['gareth-wolf-draw-occurrence'];
+  if (!drawnId || !exactPlayerArray(occurrence??[],[d.id])) return false;
+  const r=runtime(s), round=String(s.round.roundNumber),attempt=String(nativeRoundAttempt(s));
+  let event:SafeEvent|undefined,eventIndex=-1;
+  for(let i=r.events.length-1;i>=0;i--){
+    const e=r.events[i]!;
+    if(e.type==='gareth_wolf_draw_choice_opened' && e.playerId===d.controllerId && e.sourceCardId===d.context.sourceCardId &&
+        e.abilityId===d.context.abilityId && e.details?.round===round && e.details?.attempt===attempt){event=e;eventIndex=i;break;}
+  }
+  const details=event?.details;
+  if (!event || event.visibility!==d.controllerId || event.cardInstanceId!==drawnId || details?.decisionId!==d.id ||
+      details.step!==String(d.context.variables.remaining)) return false;
+  const drawIndex=Number(details.drawIndex),start=Number(details.start);
+  return String(drawIndex)===details.drawIndex && String(start)===details.start && Number.isSafeInteger(drawIndex) &&
+    Number.isSafeInteger(start) && start>=0 && drawIndex>=start && drawIndex<eventIndex &&
+    garethWolfVisualDrawMatches(r.events[drawIndex],d.controllerId,d.context.sourceCardId,drawnId);
+}
+function garethWolfPlayOptions(s: GameState, playerId: string, drawnId: string, allowConversion:boolean): Array<{ id: string; label: string }> {
   const drawnName = definition(s, drawnId)?.name ?? '刚抽的牌';
   const originalFaceUp = !playFailure(s, playerId, drawnId, false, true, true, true, false, false, false, ['hand'], true, true);
-  const converted = !legacy && garethWolfHasDrawEvidence(s,playerId,drawnId,sourceId) ? basicConversionChoice(s,playerId,drawnId) : undefined;
+  const converted = allowConversion ? basicConversionChoice(s,playerId,drawnId) : undefined;
   const convertedCost = converted ? effectPlayBatchQuote(s,playerId,[converted],effectPlayPolicyFor(['hand'])) : undefined;
   const canFaceUp = originalFaceUp || convertedCost!==undefined;
   const canFaceDown = !faceDownEffectPlayFailure(s, playerId, drawnId);
@@ -9606,15 +9625,30 @@ function openGarethWolfPlayDecision(s: GameState, ctx: EffectContext, remainingA
   const handBefore = new Set(ctx.selections['gareth-wolf-hand-before'] ?? []);
   const drawn = s.cards.find(c => c.controllerPlayerId === p.id && c.zone === 'hand' && !handBefore.has(c.instanceId));
   if (!drawn) return;
-  const options = garethWolfPlayOptions(s,p.id,drawn.instanceId,ctx.sourceCardId);
-  const decisionCtx: EffectContext = {
-    ...ctx,
-    selections: { ...ctx.selections, 'gareth-wolf-card': [drawn.instanceId], 'gareth-wolf-field': [p.locationId ?? ''] },
-    variables: { ...ctx.variables, remaining: remainingAfterThis },
-  };
+  const id=nextId(s,GARETH_WOLF_PLAY),r=runtime(s);
+  const decisionCtx:EffectContext={...ctx,
+    selections:{...ctx.selections,'gareth-wolf-card':[drawn.instanceId],'gareth-wolf-field':[p.locationId??'']},
+    variables:{...ctx.variables,remaining:remainingAfterThis}};
+  const startFact=ctx.selections['gareth-wolf-draw-start'], round=String(s.round.roundNumber),attempt=String(nativeRoundAttempt(s));
+  const start=Number(startFact?.[0]);
   delete decisionCtx.selections['gareth-wolf-hand-before'];
-  runtime(s).pendingDecision = {
-    id: nextId(s, GARETH_WOLF_PLAY),
+  delete decisionCtx.selections['gareth-wolf-draw-start'];
+  delete decisionCtx.selections['gareth-wolf-draw-occurrence'];
+  let allowConversion=false;
+  if (startFact?.length===3 && startFact[1]===round && startFact[2]===attempt && Number.isSafeInteger(start) && start>=0 && String(start)===startFact[0]) {
+    let drawIndex=-1;
+    for(let index=start;index<r.events.length;index++){
+      if(garethWolfVisualDrawMatches(r.events[index],p.id,ctx.sourceCardId,drawn.instanceId)){drawIndex=index;break;}
+    }
+    if (drawIndex>=0) {
+      r.events.push({type:'gareth_wolf_draw_choice_opened',playerId:p.id,visibility:p.id,sourceCardId:ctx.sourceCardId,
+        abilityId:ctx.abilityId,cardInstanceId:drawn.instanceId,details:{decisionId:id,round,attempt,step:String(remainingAfterThis),start:String(start),drawIndex:String(drawIndex)}});
+      decisionCtx.selections['gareth-wolf-draw-occurrence']=[id];allowConversion=true;
+    }
+  }
+  const options=garethWolfPlayOptions(s,p.id,drawn.instanceId,allowConversion);
+  r.pendingDecision = {
+    id,
     controllerId: p.id,
     context: decisionCtx,
     target: { id: GARETH_WOLF_PLAY, type: 'choice', options, count: { min: 1, max: 1 } },
@@ -9630,7 +9664,7 @@ function advanceGarethWolfStep(s: GameState, ctx: EffectContext, remaining: numb
   const handBefore = s.cards.filter(c => c.controllerPlayerId === p.id && c.zone === 'hand').map(c => c.instanceId);
   const stepCtx: EffectContext = {
     ...ctx,
-    selections: { ...ctx.selections, 'gareth-wolf-hand-before': handBefore },
+    selections: { ...ctx.selections, 'gareth-wolf-hand-before': handBefore, 'gareth-wolf-draw-start':[String(runtime(s).events.length),String(s.round.roundNumber),String(nativeRoundAttempt(s))] },
   };
   const paused = drawCardsWithAutomaticRecycle(s, stepCtx, 1, [{ type: 'gareth_wolf_after_draw', remaining: remaining - 1 }]);
   if (paused) return;
@@ -9655,8 +9689,9 @@ function validGarethWolfPlayDecision(s: GameState, d: PendingDecision): boolean 
   }
   const matches=(options:Array<{id:string;label:string}>)=>exactPlayerArray(d.candidates,options.map(o=>o.id)) &&
     exactRestoreValue(d.target,{id:GARETH_WOLF_PLAY,type:'choice',options,count:{min:1,max:1}});
-  return matches(garethWolfPlayOptions(s,d.controllerId,drawnId,d.context.sourceCardId)) ||
-    matches(garethWolfPlayOptions(s,d.controllerId,drawnId,d.context.sourceCardId,true));
+  const hasOccurrence=d.context.selections['gareth-wolf-draw-occurrence']!==undefined;
+  if (hasOccurrence && !garethWolfHasDrawEvidence(s,d)) return false;
+  return matches(garethWolfPlayOptions(s,d.controllerId,drawnId,hasOccurrence));
 }
 const DISCARD_PLAY_PAYMENT = DISCARD_PAYMENT.id;
 function requiresDiscardPlayPayment(s: GameState, id: string): boolean {
@@ -9733,7 +9768,7 @@ function hasSelectedConversionChoice(s:GameState,actor:string,command:AbilityCom
   if(pending?.controllerId!==actor||command.type!=='choose_target'||pending.id!==command.decisionId||jinakoConversionGrant(s,actor)===undefined)return false;
   if(pending.target.id===BITEN_MOVE_FACE&&!validBitenMovementDecision(s,pending)||pending.target.id===SKADI_HURRICANE_FACE.id&&!validSkadiHurricaneDecision(s,pending))return false;
   if(pending.target.id===GARETH_WOLF_PLAY && (!validGarethWolfPlayDecision(s,pending) ||
-      !garethWolfHasDrawEvidence(s,actor,pending.context.selections['gareth-wolf-card']?.[0]??'',pending.context.sourceCardId)))return false;
+      !garethWolfHasDrawEvidence(s,pending)))return false;
   return effectSelectedHandIds(command,pending).some(id=>s.cards.some(c=>c.instanceId===id&&c.zone==='hand'&&c.ownerPlayerId===actor&&c.controllerPlayerId===actor)&&!!basicConversionChoice(s,actor,id));
 }
 function selectedNativeBalmungIds(s:GameState,actor:string,command:AbilityCommand,pending?:PendingDecision):readonly string[] {
@@ -32847,7 +32882,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         delete r.pendingDecision;
         if (choice === 'face_up') {
           if (bitenPaymentTransactions.get(s)?.effectPlay?.selectedIds.includes(drawnId) &&
-              !garethWolfHasDrawEvidence(s,playerId,drawnId,d.context.sourceCardId))
+              !garethWolfHasDrawEvidence(s,d))
             reject('illegal_target','Wolf conversion requires its actual drawn card');
           playBatch(s, playerId, [{ type: 'play_card', cardInstanceId: drawnId }], 'effect');
         } else if (choice === 'face_down') {
