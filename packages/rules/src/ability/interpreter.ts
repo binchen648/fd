@@ -11330,6 +11330,9 @@ function optionalEffectPlaySpec(pending: PendingDecision): OptionalEffectPlaySpe
   const targetId=pending.target.id;
   if (targetId === CHLOE_UBW_PLAY_TARGET) return CHLOE_UBW_PLAY_SPEC;
   if (targetId === 'parvati-trishula-hand') return parvatiEffectPlaySpec;
+  if (targetId===RYOUMA_EXTRA_PLAY && [RYOUMA_BLADE_READY,RYOUMA_DRAGON_READY].includes(pending.context.abilityId) &&
+      pending.target.type==='card_instance' && !pending.interaction && pending.min===0 && pending.max===1 && !pending.remainingEffects.length)
+    return {sourceZones:['hand','skill'],max:1,allowsFace:(s,id)=>ryoumaExtraPlayFaceAllowed(s,pending.context,id)};
   if (targetId==='drawn_card_optional_play' && pending.interaction?.kind==='battle_drawn_card_optional_play_v1')
     return {sourceZones:['hand'],max:1};
   if (pending.context.abilityId==='sc-boudica-3.summon-mount' && targetId==='mount_cards' &&

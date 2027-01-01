@@ -260,7 +260,7 @@ describe('Ryouma native Sieg Balmung: same shared payment, original attribute gu
       const f=ryoumaSetup(mana);let room=restore(f.room);
       expect(room.getPlayerView('p1').pendingDecision!.candidates).toContain(f.sword);
       const budget=room.getPlayerView('p1').pendingDecision!.playBudget;
-      if(budget)expect(budget.costs[f.sword]).toBe(0);
+      expect(budget?.costs[f.sword]).toBe(0);
       pick(room,f.sword);room=restore(room);
       expect(room.state.abilityRuntime!.pendingDecision!.target.id).toBe(EFFECT_BALMUNG_PAYMENT);
       expect(room.getPlayerView('p1').pendingDecision!.candidates).toEqual(mana?['paid','free',EFFECT_PLAY_CANCEL]:['free',EFFECT_PLAY_CANCEL]);
