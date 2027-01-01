@@ -1,3 +1,4 @@
+import { currentMoriartyNativeDeclaration,liveMoriartyNativeCopy,MORIARTY_S3 } from './moriarty-abilities';
 import {isHistoricalServantSource} from './servant-source-provenance';
 import { isActiveCardSource } from '../core/card-source-state';
 import { doHasProcessedEvent } from '../do-incremental-capture';
@@ -78,6 +79,10 @@ export function isNativeArjunaS2Source(
   );
 }
 
+export function isArjunaS2AbilitySource(s:GameState,sourceId:string,actor:string,abilityId:string,suppressed?:(s:GameState,id:string)=>boolean):boolean {
+  return isNativeArjunaS2Source(s,sourceId,actor,abilityId)||
+    !!liveMoriartyNativeCopy(s,sourceId,actor,ARJUNA_S2,abilityId,suppressed);
+}
 /** Exact authenticated S3 source, active in attack_area/field. */
 export function isNativeArjunaS3Source(
   state: GameState,
@@ -153,6 +158,11 @@ function legacyArjunaProphecyMarker(state:GameState,sourceId:string,actor:string
   return state.abilityRuntime?.abilityUsage[arjunaProphecyArmedKey(sourceId,actor)]===state.round.roundNumber;
 }
 export function isArjunaProphecyArmed(state: GameState, sourceCardId: string, controllerId: string): boolean {
+  const copy=liveMoriartyNativeCopy(state,sourceCardId,controllerId,ARJUNA_S2,ARJUNA_PROPHECY_ABILITY);
+  if(copy)return !!currentMoriartyNativeDeclaration(state,sourceCardId,controllerId,ARJUNA_PROPHECY_ABILITY,copy.receiptId)&&
+    !state.abilityRuntime!.events.some(e=>e.type===ARJUNA_PROPHECY_DEFEAT_EVENT&&e.sourceCardId===sourceCardId&&
+      e.playerId===controllerId&&e.details?.copyReceiptId===copy.receiptId);
+  if(state.cards.some(c=>c.instanceId===sourceCardId&&c.definitionId===MORIARTY_S3))return false;
   return hasNativeRoundAttemptMarker(state,arjunaProphecyArmedKey(sourceCardId,controllerId))||
     (nativeRoundAttempt(state)>0&&legacyArjunaProphecyMarker(state,sourceCardId,controllerId)&&
       hasCurrentProphecyDeclaration(state,sourceCardId,controllerId));
@@ -163,9 +173,10 @@ export function validArjunaAttemptMarkersForRestore(s:GameState):boolean {
 }
 
 /** Enumerate committed physical sources rather than deriving a native ID from the current owner. */
-export function arjunaArmedSources(s:GameState,actor:string,legacyRestore=false):CardInstance[] {
+export function arjunaArmedSources(s:GameState,actor:string,legacyRestore=false,suppressed?:(s:GameState,id:string)=>boolean):CardInstance[] {
   return s.cards.filter(c=>c.definitionId===ARJUNA_S2&&(isArjunaProphecyArmed(s,c.instanceId,actor)||
-    legacyRestore&&legacyArjunaProphecyMarker(s,c.instanceId,actor))&&hasCurrentArjunaSource(s,c,actor,ARJUNA_S2));
+    legacyRestore&&legacyArjunaProphecyMarker(s,c.instanceId,actor))&&hasCurrentArjunaSource(s,c,actor,ARJUNA_S2)||
+    c.definitionId===MORIARTY_S3&&!!liveMoriartyNativeCopy(s,c.instanceId,actor,ARJUNA_S2,ARJUNA_PROPHECY_ABILITY,suppressed)&&isArjunaProphecyArmed(s,c.instanceId,actor));
 }
 
 /** Builds optional follow-up decision for S1 Blessed Hero: pay 2 extra mana + card cost to play picked card, or keep in hand. */
@@ -245,9 +256,9 @@ export function buildArjunaProphecyDiscardDecision(
   };
 }
 
-export function validArjunaProphecyDiscardDecision(state: GameState, decision: PendingDecision): boolean {
+export function validArjunaProphecyDiscardDecision(state: GameState, decision: PendingDecision,suppressed?:(s:GameState,id:string)=>boolean): boolean {
   if (state.round.activePhase !== 'action' || decision.remainingEffects.length !== 0) return false;
-  if (!isNativeArjunaS2Source(state, decision.context.sourceCardId, decision.controllerId, decision.context.abilityId)) {
+  if (!isArjunaS2AbilitySource(state, decision.context.sourceCardId, decision.controllerId, decision.context.abilityId,suppressed)) {
     return false;
   }
   const handIds = state.cards
@@ -273,6 +284,7 @@ export function validArjunaProphecyWindow(
   requireLiveMatch: boolean,
   isTargetDefeated?: (playerId: string) => boolean,
   printedPower?: (state: GameState, card: CardInstance) => number | undefined,
+  suppressed?:(s:GameState,id:string)=>boolean,
 ): boolean {
   const r = state.abilityRuntime;
   const choice = window.choices[0];
@@ -293,17 +305,24 @@ export function validArjunaProphecyWindow(
   ) {
     return false;
   }
-  if (!isArjunaProphecyArmed(state, choice.cardInstanceId, window.controllerId)&&
-      (requireLiveMatch||!legacyArjunaProphecyMarker(state,choice.cardInstanceId,window.controllerId))) return false;
   const src = state.cards.find(c => c.instanceId === choice.cardInstanceId);
+  if (!isArjunaProphecyArmed(state, choice.cardInstanceId, window.controllerId)&&
+      (requireLiveMatch||src?.definitionId!==ARJUNA_S2||!legacyArjunaProphecyMarker(state,choice.cardInstanceId,window.controllerId))) return false;
   if (
     !src ||
-    !hasCurrentArjunaSource(state, src, window.controllerId, ARJUNA_S2)
+    !hasCurrentArjunaSource(state, src, window.controllerId, ARJUNA_S2)&&
+    !liveMoriartyNativeCopy(state,src.instanceId,window.controllerId,ARJUNA_S2,ARJUNA_PROPHECY_ABILITY,suppressed)
   ) {
     return false;
   }
   const played = state.cards.find(c => c.instanceId === ev.sourceCardId);
-  if (!played || committedFaceUpAttackPlayIndex(state, played, ev.playerId) === undefined) return false;
+  if (!played) return false;
+  const playIndex=committedFaceUpAttackPlayIndex(state, played, ev.playerId);if(playIndex===undefined)return false;
+  if(src.definitionId===MORIARTY_S3){
+    const copy=liveMoriartyNativeCopy(state,src.instanceId,window.controllerId,ARJUNA_S2,ARJUNA_PROPHECY_ABILITY,suppressed);
+    const declaration=copy&&currentMoriartyNativeDeclaration(state,src.instanceId,window.controllerId,ARJUNA_PROPHECY_ABILITY,copy.receiptId);
+    if(!declaration||playIndex<Number(declaration.details?.attackFactCount))return false;
+  }
   if (!doHasProcessedEvent(r.processedEvents, ev.id)) return false;
   const resolvedPower = printedPower
     ? printedPower(state, played)

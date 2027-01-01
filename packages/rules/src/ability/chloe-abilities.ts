@@ -1,3 +1,4 @@
+import { currentMoriartyNativeDeclaration,liveMoriartyNativeCopy } from './moriarty-abilities';
 import { isActiveCardSource, physicalCardFaceStateMatches } from '../core/card-source-state';
 import { getEnabledLocations } from '../core/map-engine';
 import type { CardInstance } from '../schema/card';
@@ -41,7 +42,8 @@ export function chloeProjectionMagicKey(playerId: string): string {
 }
 
 export function hasChloeProjectionMagicActive(state: GameState, playerId: string): boolean {
-  return state.abilityRuntime?.abilityUsage[chloeProjectionMagicKey(playerId)] === state.round.roundNumber;
+  return state.abilityRuntime?.abilityUsage[chloeProjectionMagicKey(playerId)] === state.round.roundNumber||
+    !!currentMoriartyNativeDeclaration(state,undefined,playerId,CHLOE_PROJECTION_ABILITY);
 }
 
 export function chloeCraneWingDueKey(sourceCardId: string, playerId: string): string {
@@ -178,6 +180,11 @@ export function isNativeChloeS2Source(
     ['attack_area', 'field'].includes(src.zone) &&
     isActiveCardSource(state, sourceCardId),
   );
+}
+
+export function isChloeS2AbilitySource(s:GameState,sourceId:string,actor:string,abilityId:string,suppressed?:(s:GameState,id:string)=>boolean):boolean {
+  return isNativeChloeS2Source(s,sourceId,actor,abilityId)||
+    !!liveMoriartyNativeCopy(s,sourceId,actor,CHLOE_S2,abilityId,suppressed);
 }
 
 export function isNativeChloeS3PassiveSource(

@@ -787,6 +787,125 @@ function validMoriartyPenHistory(s:GameState):{copies:Record<string,MoriartyPenC
   return {copies,locks};
 }
 
+
+// Native semantic clauses which have completed the explicit physical-Pen adapter.
+// Other donors retain their own native identity checks until their contracts are implemented.
+const PEN_NATIVE_CLAUSES: Readonly<Record<string,string>> = {
+  'sc-arjuna-2.prophecy-shot':'servant.arjuna.skill.sc-arjuna-2',
+  'sc-chloe-2.projection-magic':'servant.chloe.skill.sc-chloe-2',
+};
+export const MORIARTY_NATIVE_DECLARED='moriarty_pen_native_declared';
+const PEN_NATIVE_PROOF='moriarty-pen-native-proof:';
+type PenTextSuppression=(s:GameState,id:string)=>boolean;
+export function liveMoriartyNativeCopy(s:GameState,sourceId:string,actor:string,definitionId:string,abilityId:string,
+  suppressed?:PenTextSuppression):MoriartyPenCopy|undefined {
+  if(PEN_NATIVE_CLAUSES[abilityId]!==definitionId)return;
+  const r=s.abilityRuntime,src=s.cards.find(c=>c.instanceId===sourceId);
+  if(!r||src?.definitionId!==MORIARTY_S3||src.ownerPlayerId!==actor||src.controllerPlayerId!==actor||
+    !['attack_area','field'].includes(src.zone)||!isHistoricalMoriartySource(s,sourceId,MORIARTY_S3,actor))return;
+  const copy=isEffectiveMoriartyPenCopy(s,sourceId,suppressed);
+  if(!copy||copy.controllerId!==actor||copy.originalDefinitionId!==definitionId||
+    !r.pack.cards[definitionId]?.abilities.some(a=>a.id===abilityId))return;
+  const row=doEventsOfType(r.events,MORIARTY_PEN_COMMITTED).find(e=>e.type===MORIARTY_PEN_COMMITTED&&
+    e.sourceCardId===sourceId&&e.triggerEventId===copy.receiptId&&e.playerId===actor);
+  return row&&doHasProcessedEvent(r.processedEvents,penProofKey(row))&&
+    Object.entries(penCopyFromEvent(row)).every(([k,v])=>copy[k as keyof MoriartyPenCopy]===v)?copy:undefined;
+}
+function nativeDeclarationProof(e:SafeEvent):string{
+  return PEN_NATIVE_PROOF+JSON.stringify([e.type,e.roundNumber,e.playerId,e.sourceCardId,e.abilityId,e.triggerEventId,
+    e.details?.donor,e.details?.attempt,e.details?.attackFactCount]);
+}
+export function recordMoriartyNativeDeclaration(s:GameState,sourceId:string,actor:string,abilityId:string,
+  suppressed:PenTextSuppression):boolean {
+  const r=s.abilityRuntime,def=PEN_NATIVE_CLAUSES[abilityId];
+  if(!r||!def)return false;
+  const copy=liveMoriartyNativeCopy(s,sourceId,actor,def,abilityId,suppressed);
+  if(!copy||r.usedAbilities[sourceId+':'+abilityId]!==s.round.roundNumber||
+    (r.abilityUsage[`phase_action:${s.round.roundNumber}:${sourceId}:${abilityId}`]??0)!==1)return false;
+  const e:SafeEvent={type:MORIARTY_NATIVE_DECLARED,roundNumber:copy.round,playerId:actor,sourceCardId:sourceId,
+    abilityId,triggerEventId:copy.receiptId,details:{donor:def,attempt:String(copy.attempt),attackFactCount:String(r.attackPlayFacts?.length??0)}};
+  if(doHasProcessedEvent(r.processedEvents,nativeDeclarationProof(e)))return false;
+  r.events.push(e);appendProcessedKey(r.processedEvents,nativeDeclarationProof(e));return true;
+}
+export function currentMoriartyNativeDeclaration(s:GameState,sourceId:string|undefined,actor:string,abilityId:string,
+  receiptId?:string):SafeEvent|undefined {
+  const r=s.abilityRuntime;if(!r||!modeBag(s).moriartyPenCopies)return;
+  const rows=doEventsOfType(r.events,MORIARTY_NATIVE_DECLARED);if(!rows.length)return;
+  const attempt=String(nativeRoundAttempt(s));
+  return rows.find(e=>e.type===MORIARTY_NATIVE_DECLARED&&
+    (!sourceId||e.sourceCardId===sourceId)&&e.playerId===actor&&e.abilityId===abilityId&&e.roundNumber===s.round.roundNumber&&
+    e.details?.attempt===attempt&&(!receiptId||e.triggerEventId===receiptId)&&
+    doHasProcessedEvent(r.processedEvents,nativeDeclarationProof(e)));
+}
+export function historicalMoriartyNativeDeclaration(s:GameState,sourceId:string,actor:string,abilityId:string,
+  round:number,receiptId:string,beforeIndex:number):SafeEvent|undefined {
+  const r=s.abilityRuntime;if(!r)return;
+  const declaration=doEventsOfType(r.events,MORIARTY_NATIVE_DECLARED).find(e=>e.type===MORIARTY_NATIVE_DECLARED&&
+    e.sourceCardId===sourceId&&e.playerId===actor&&e.abilityId===abilityId&&e.roundNumber===round&&e.triggerEventId===receiptId);
+  if(!declaration||r.events.indexOf(declaration)>=beforeIndex||
+    declaration.details?.attempt!==String(nativeRoundAttempt(s,round,beforeIndex))||
+    !doHasProcessedEvent(r.processedEvents,nativeDeclarationProof(declaration)))return;
+  return declaration;
+}
+
+const PEN_PROPHECY_PROOF='moriarty-pen-prophecy-proof:';
+function prophecyResolutionProof(e:SafeEvent):string {
+  return PEN_PROPHECY_PROOF+JSON.stringify([e.type,e.playerId,e.sourceCardId,e.abilityId,e.battlefieldId,e.details?.round,
+    e.details?.targetId,e.details?.usedCardId,e.details?.copyReceiptId,e.triggerEventId]);
+}
+export function recordMoriartyProphecyResolution(s:GameState,e:SafeEvent):boolean{
+  const r=s.abilityRuntime;if(!r||!e.sourceCardId||!e.playerId||!e.details?.copyReceiptId||!e.abilityId||!e.triggerEventId||!doHasProcessedEvent(r.processedEvents,e.triggerEventId)||
+    !historicalMoriartyNativeDeclaration(s,e.sourceCardId,e.playerId,e.abilityId,s.round.roundNumber,e.details.copyReceiptId,r.events.length)||
+    doHasProcessedEvent(r.processedEvents,prophecyResolutionProof(e)))return false;
+  appendProcessedKey(r.processedEvents,prophecyResolutionProof(e));return true;
+}
+export function provenMoriartyProphecyResolution(s:GameState,e:SafeEvent):boolean {
+  const r=s.abilityRuntime,at=r?.events.indexOf(e)??-1,round=Number(e.details?.round);
+  if(!r||at<0||e.type!=='arjuna_prophecy_defeat'||e.abilityId!=='sc-arjuna-2.prophecy-shot'||
+    !e.sourceCardId||!e.playerId||!e.details?.copyReceiptId||!e.details.targetId||e.details.targetId===e.playerId||
+    !e.details.usedCardId||!e.battlefieldId||!e.triggerEventId||!Number.isSafeInteger(round)||
+    !doHasProcessedEvent(r.processedEvents,prophecyResolutionProof(e)))return false;
+  const declaration=historicalMoriartyNativeDeclaration(s,e.sourceCardId,e.playerId,e.abilityId,round,e.details.copyReceiptId,at);
+  if(!declaration)return false;
+  // Only current-attempt attack facts remain authoritative after a restart.
+  if(round!==s.round.roundNumber||declaration.details?.attempt!==String(nativeRoundAttempt(s)))return true;
+  return doHasProcessedEvent(r.processedEvents,e.triggerEventId)&&
+    !!r.attackPlayFacts?.slice(Number(declaration.details?.attackFactCount)).some(f=>f.instanceId===e.details!.usedCardId&&
+      f.playerId===e.details!.targetId&&f.round===round&&!f.faceDown)&&
+    !!r.effectDefeats?.some(f=>f.sourceCardId===e.sourceCardId&&f.sourceDefinitionId===MORIARTY_S3&&
+      f.abilityId===e.abilityId&&f.controllerId===e.playerId&&f.round===round&&f.battlefieldId===e.battlefieldId&&
+      f.targetPlayerIds.length===1&&f.targetPlayerIds[0]===e.details!.targetId);
+}
+function validMoriartyNativeDeclarations(s:GameState):boolean {
+  const r=s.abilityRuntime;if(!r)return true;
+  const declarations=doEventsOfType(r.events,MORIARTY_NATIVE_DECLARED).filter(e=>e.type===MORIARTY_NATIVE_DECLARED);
+  const keys=declarations.map(nativeDeclarationProof),registered=processedKeysWithPrefix(r.processedEvents,PEN_NATIVE_PROOF);
+  if(keys.length!==registered.length||new Set(keys).size!==keys.length||keys.some(k=>!doHasProcessedEvent(r.processedEvents,k)))return false;
+  const seen=new Set<string>();
+  for(const e of declarations){
+    const at=r.events.indexOf(e),def=e.abilityId&&PEN_NATIVE_CLAUSES[e.abilityId];
+    if(!def||!e.sourceCardId||!e.playerId||!e.triggerEventId||!e.roundNumber||at<0||
+      !hasExactKeys(e as unknown as Record<string,unknown>,['type','roundNumber','playerId','sourceCardId','abilityId','triggerEventId','details'])||
+      !e.details||!hasExactKeys(e.details,['donor','attempt','attackFactCount'])||e.details.donor!==def||
+      !/^(0|[1-9][0-9]*)$/.test(e.details.attackFactCount??'')||!Number.isSafeInteger(Number(e.details.attackFactCount))||
+      e.details.attempt!==String(nativeRoundAttempt(s,e.roundNumber,at))||
+      !isHistoricalMoriartySource(s,e.sourceCardId,MORIARTY_S3,e.playerId,e.roundNumber,at))return false;
+    const row=doEventsOfType(r.events,MORIARTY_PEN_COMMITTED).find(x=>x.type===MORIARTY_PEN_COMMITTED&&x.triggerEventId===e.triggerEventId&&
+      x.sourceCardId===e.sourceCardId&&x.playerId===e.playerId&&x.roundNumber===e.roundNumber&&
+      x.details?.originalDefinitionId===def&&x.details.attempt===e.details!.attempt);
+    if(!row||r.events.indexOf(row)>=at)return false;
+    const key=JSON.stringify([e.triggerEventId,e.abilityId]);if(seen.has(key))return false;seen.add(key);
+    if(e.roundNumber===s.round.roundNumber&&e.details.attempt===String(nativeRoundAttempt(s))&&
+      (Number(e.details.attackFactCount)>(r.attackPlayFacts?.length??0)||r.usedAbilities[e.sourceCardId+':'+e.abilityId]!==e.roundNumber||
+       r.abilityUsage[`phase_action:${e.roundNumber}:${e.sourceCardId}:${e.abilityId}`]!==1))return false;
+  }
+  const resolutions=doEventsOfType(r.events,'arjuna_prophecy_defeat').filter(e=>e.type==='arjuna_prophecy_defeat'&&e.details?.copyReceiptId!==undefined);
+  const resolvedKeys=resolutions.map(prophecyResolutionProof),registeredResolutions=processedKeysWithPrefix(r.processedEvents,PEN_PROPHECY_PROOF);
+  if(resolvedKeys.length!==registeredResolutions.length||new Set(resolutions.map(e=>e.details!.copyReceiptId)).size!==resolutions.length||
+    resolutions.some(e=>!provenMoriartyProphecyResolution(s,e)))return false;
+  return true;
+}
+
 /**
  * Authoritative restore verification for all 5 Moriarty modeState ledgers:
  * 1. moriartyRevealedServants
@@ -856,7 +975,7 @@ export function validMoriartyModeStateForRestore(state: GameState,canQuote:Moria
 
   // 4 & 5. Both must agree with independently committed Pen history,
   // including historical attempts whose attachment/lock obligations remain.
-  const history=validMoriartyPenHistory(state);if(!history)return false;
+  const history=validMoriartyPenHistory(state);if(!history||!validMoriartyNativeDeclarations(state))return false;
   const rawCopies=mode.moriartyPenCopies??{},rawLocks=mode.moriartyPenLockedSkills??{};
   if(!isPlainRecord(rawCopies)||!isPlainRecord(rawLocks)||
     Object.keys(rawCopies).length!==Object.keys(history.copies).length||

@@ -360,6 +360,9 @@ import {
   getMoriartyAmplifyForSkill,
   isEffectiveMoriartyAmplifiedSkill,
   isEffectiveMoriartyPenCopy,
+  liveMoriartyNativeCopy,
+  recordMoriartyNativeDeclaration,
+  recordMoriartyProphecyResolution,
   isNativeMoriartyS1Source,
   isNativeMoriartyS2Source,
   isNativeMoriartyS3Source,
@@ -469,7 +472,7 @@ import {
   buildArjunaProphecyDiscardDecision,
   arjunaArmedSources,
   isNativeArjunaS1Source,
-  isNativeArjunaS2Source,
+  isArjunaS2AbilitySource,
   isNativeArjunaS3Source,
   validArjunaBlessedHeroPlayDecision,
   validArjunaProphecyDiscardDecision,
@@ -506,7 +509,7 @@ import {
   hasChloeProjectionMagicActive,
   hasChloeSourceIdentity,
   isNativeChloeS1Source,
-  isNativeChloeS2Source,
+  isChloeS2AbilitySource,
   isNativeChloeS3CraneWingSource,
   isNativeChloeS3PassiveSource,
   validChloeUbwPlayDecision,
@@ -1033,7 +1036,7 @@ function phaseActivationDenied(s: GameState, actor: string, phase: string | unde
 function chloeProjectionUnpreventable(s: GameState, sourceId: string, abilityId: string, controllerId?: string): boolean {
   if (abilityId !== CHLOE_PROJECTION_ABILITY || s.round.activePhase !== 'action') return false;
   const actor = controllerId ?? s.cards.find(c=>c.instanceId===sourceId)?.controllerPlayerId;
-  return !!actor && isNativeChloeS2Source(s,sourceId,actor,abilityId);
+  return !!actor && isChloeS2AbilitySource(s,sourceId,actor,abilityId, (st,id)=>Boolean(cardTextSuppressionSource(st,id)));
 }
 
 function sasakiSilenceDenies(s: GameState, controllerId: string, sourceId: string, ability: AuthoringAbility): boolean {
@@ -5427,7 +5430,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
     return arjunaBasicCardCandidates(s, ctx.controllerId);
   }
   if (ctx.abilityId === ARJUNA_PROPHECY_ABILITY && target.id === ARJUNA_PROPHECY_DISCARD_TARGET) {
-    if (!isNativeArjunaS2Source(s, ctx.sourceCardId, ctx.controllerId, ctx.abilityId)) return [];
+    if (!isArjunaS2AbilitySource(s, ctx.sourceCardId, ctx.controllerId, ctx.abilityId, (st,id)=>Boolean(cardTextSuppressionSource(st,id)))) return [];
     return s.cards.filter(c => c.ownerPlayerId === ctx.controllerId && c.zone === 'hand').map(c => c.instanceId);
   }
   if (ctx.abilityId === EMIYA_UBW_BUILD_ABILITY && target.id === EMIYA_UBW_HAND_TARGET) {
@@ -7584,7 +7587,7 @@ function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbilit
    }
  }
  if (a.id === ARJUNA_PROPHECY_ABILITY || a.effects.some(e => e.type === ARJUNA_PROPHECY_EFFECT)) {
-   if (!isNativeArjunaS2Source(s, sourceId, ctx.controllerId, a.id)) {
+   if (!isArjunaS2AbilitySource(s, sourceId, ctx.controllerId, a.id, (st,id)=>Boolean(cardTextSuppressionSource(st,id)))) {
      return {code:'invalid_source',message:'Prophecy Shot requires active native Agni Gandiva'};
    }
  }
@@ -7621,7 +7624,7 @@ function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbilit
    }
  }
  if (a.id === CHLOE_PROJECTION_ABILITY || a.effects.some(e => e.type === CHLOE_PROJECTION_EFFECT)) {
-   if (!isNativeChloeS2Source(s, sourceId, ctx.controllerId, a.id)) {
+   if (!isChloeS2AbilitySource(s, sourceId, ctx.controllerId, a.id, (st,id)=>Boolean(cardTextSuppressionSource(st,id)))) {
      return {code:'invalid_source',message:'Projection Magic requires active native source'};
    }
  }
@@ -11421,7 +11424,7 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
     {type:'decline_this_window',windowId:window.id},
   ];
   if (window?.opens === ARJUNA_PROPHECY_WINDOW) return window.controllerId !== playerId ? [] : [
-    ...(validArjunaProphecyWindow(s, window, true, id => hasEffectDefeat(s, id), unmodifiedPrintedAttackRank) &&
+    ...(validArjunaProphecyWindow(s, window, true, id => hasEffectDefeat(s, id), unmodifiedPrintedAttackRank, (st,id)=>Boolean(cardTextSuppressionSource(st,id))) &&
         !isProtectedFromEffectContext(s, context(s, window.choices[0]!.cardInstanceId, ARJUNA_PROPHECY_ABILITY, window.event), window.event.playerId!)
       ? [{ type: 'resolve_response' as const, windowId: window.id, cardInstanceId: window.choices[0]!.cardInstanceId, abilityId: ARJUNA_PROPHECY_ABILITY }]
       : []),
@@ -18481,12 +18484,15 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       break;
     }
     case ARJUNA_PROPHECY_EFFECT: {
-      if (!isNativeArjunaS2Source(s, ctx.sourceCardId, p.id, ctx.abilityId)) {
+      if (!isArjunaS2AbilitySource(s, ctx.sourceCardId, p.id, ctx.abilityId, (st,id)=>Boolean(cardTextSuppressionSource(st,id)))) {
         reject('invalid_source', 'Prophecy Shot requires active native Agni Gandiva');
       }
       const handCount = s.cards.filter(c => c.ownerPlayerId === p.id && c.zone === 'hand').length;
       if (handCount === 0) {
-        setNativeRoundAttemptMarker(s,arjunaProphecyArmedKey(ctx.sourceCardId,p.id));
+        if(card(s,ctx.sourceCardId).definitionId===MORIARTY_S3){
+          if(!recordMoriartyNativeDeclaration(s,ctx.sourceCardId,p.id,ARJUNA_PROPHECY_ABILITY,(st,id)=>Boolean(cardTextSuppressionSource(st,id))))
+            reject('invalid_source','Copied Prophecy Shot declaration is not committed');
+        }else setNativeRoundAttemptMarker(s,arjunaProphecyArmedKey(ctx.sourceCardId,p.id));
       } else if (!r.pendingDecision) {
         r.pendingDecision = buildArjunaProphecyDiscardDecision(s, ctx, nextId(s, 'arjuna-prophecy-discard'));
       }
@@ -18614,10 +18620,13 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       break;
     }
     case CHLOE_PROJECTION_EFFECT: {
-      if (!isNativeChloeS2Source(s, ctx.sourceCardId, p.id, ctx.abilityId)) {
+      if (!isChloeS2AbilitySource(s, ctx.sourceCardId, p.id, ctx.abilityId, (st,id)=>Boolean(cardTextSuppressionSource(st,id)))) {
         reject('invalid_source', 'Projection Magic requires active native source');
       }
-      r.abilityUsage[chloeProjectionMagicKey(p.id)] = s.round.roundNumber;
+      if(card(s,ctx.sourceCardId).definitionId===MORIARTY_S3){
+        if(!recordMoriartyNativeDeclaration(s,ctx.sourceCardId,p.id,CHLOE_PROJECTION_ABILITY,(st,id)=>Boolean(cardTextSuppressionSource(st,id))))
+          reject('invalid_source','Copied Projection Magic declaration is not committed');
+      }else r.abilityUsage[chloeProjectionMagicKey(p.id)] = s.round.roundNumber;
       break;
     }
     case CHLOE_PASSIVE_PLAY_EFFECT: {
@@ -19836,7 +19845,7 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
     if (!isRoundSkillProfileRuntimeProvenanceValidForRestore(s)) return false;
     const r = runtime(s);
     if(r.responseWindows.some(w=>w.opens===BLUE_MAGIC_REWARD&&!blueMagicWindowValid(s,w,false))) return false;
-    if (r.responseWindows.some(w => w.opens === ARJUNA_PROPHECY_WINDOW && !validArjunaProphecyWindow(s, w, false, undefined, unmodifiedPrintedAttackRank))) return false;
+    if (r.responseWindows.some(w => w.opens === ARJUNA_PROPHECY_WINDOW && !validArjunaProphecyWindow(s, w, false, undefined, unmodifiedPrintedAttackRank, (st,id)=>Boolean(cardTextSuppressionSource(st,id))))) return false;
     if (!validArjunaDeferredProphecyEvents(s)) return false;
     if(r.responseWindows.some(w=>w.opens===WHITEOUT_RESPONSE&&!whiteoutWindowSource(s,w))) return false;
     if(r.responseWindows.some(w=>(w.opens===CORE_RETAIN||w.opens===LAST_REWARD||w.opens===ANGEL_GRANT)&&!eventWinnerWindowValid(s,w)))return false;
@@ -20909,7 +20918,7 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
   if (decision.target.id===HIJIKATA_LAW_ORDER) return validHijikataLawOrder(s,decision);
   if(decision.target.id==='zouken-siphon-loser') return exactRestoreValue(decision,zoukenSiphonDecision(s,decision.context,decision.id));
   if (decision.target.id === ARJUNA_BLESSED_HERO_PLAY_TARGET) return validArjunaBlessedHeroPlayDecision(s, decision);
-  if (decision.target.id === ARJUNA_PROPHECY_DISCARD_TARGET) return validArjunaProphecyDiscardDecision(s, decision);
+  if (decision.target.id === ARJUNA_PROPHECY_DISCARD_TARGET) return validArjunaProphecyDiscardDecision(s, decision, (st,id)=>Boolean(cardTextSuppressionSource(st,id)));
   if (decision.target.id === CHLOE_UBW_PLAY_TARGET) return validChloeUbwPlayDecision(s, decision, unmodifiedPrintedAttackRank, canPlayEffectFromHandOrDeck);
     if (decision.context.abilityId===CARMILLA_TORTURE) return validCarmillaTortureDecision(s,decision);
   if (decision.context.abilityId === ALBION_STARFALL_ABILITY) return validStarfallDecision(s, decision);
@@ -27870,7 +27879,7 @@ function enqueueArjunaProphecyWindows(s: GameState, event: AbilityEvent): void {
   if (printedPower === undefined) {
     // Variable X printed power is not yet determined (e.g. awaiting on-play pending decision): defer until X settles.
     const anyArmed = s.players.some(
-      owner => owner.id !== target.id && owner.status === 'active' && arjunaArmedSources(s, owner.id).length>0,
+      owner => owner.id !== target.id && owner.status === 'active' && arjunaArmedSources(s, owner.id,false,(st,id)=>Boolean(cardTextSuppressionSource(st,id))).length>0,
     );
     if (anyArmed && r.pendingDecision) {
       const deferred = (modeState(s).arjunaDeferredProphecyEvents ??= []) as AbilityEvent[];
@@ -27880,7 +27889,7 @@ function enqueueArjunaProphecyWindows(s: GameState, event: AbilityEvent): void {
   }
   for (const owner of s.players) {
     if (owner.id === target.id || owner.status !== 'active') continue;
-    for (const src of arjunaArmedSources(s, owner.id)) {
+    for (const src of arjunaArmedSources(s, owner.id,false,(st,id)=>Boolean(cardTextSuppressionSource(st,id)))) {
       const hand = arjunaHandPrintedPowerSum(s, owner.id, unmodifiedPrintedAttackRank);
       if (hand.count < 1 || hand.sum !== printedPower) continue;
       const ctx = context(s, src.instanceId, ARJUNA_PROPHECY_ABILITY, event);
@@ -27923,7 +27932,7 @@ function validArjunaDeferredProphecyEvents(s: GameState): boolean {
     if (!played || unmodifiedPrintedAttackRank(s, played) !== undefined) return false;
     if (r.pendingDecision.context.sourceCardId !== ev.sourceCardId && r.pendingDecision.controllerId !== ev.playerId) return false;
     const hasArmedOpponent = s.players.some(
-      owner => owner.id !== ev.playerId && owner.status === 'active' && arjunaArmedSources(s, owner.id,true).length>0,
+      owner => owner.id !== ev.playerId && owner.status === 'active' && arjunaArmedSources(s, owner.id,true,(st,id)=>Boolean(cardTextSuppressionSource(st,id))).length>0,
     );
     if (!hasArmedOpponent) return false;
   }
@@ -31898,7 +31907,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         break;
       }
       if (d.target.id === ARJUNA_PROPHECY_DISCARD_TARGET) {
-        if (!validArjunaProphecyDiscardDecision(s, d) || selected.length > 3 || new Set(selected).size !== selected.length ||
+        if (!validArjunaProphecyDiscardDecision(s, d, (st,id)=>Boolean(cardTextSuppressionSource(st,id))) || selected.length > 3 || new Set(selected).size !== selected.length ||
             !selected.every(cid => d.candidates.includes(cid))) {
           reject('illegal_target', 'Select 0 to 3 distinct hand cards to discard for Prophecy Shot');
         }
@@ -31907,7 +31916,10 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           moveCard(s, cid, 'discard');
           card(s, cid).visibility = { scope: 'public' };
         }
-        setNativeRoundAttemptMarker(s,arjunaProphecyArmedKey(d.context.sourceCardId,playerId));
+        if(card(s,d.context.sourceCardId).definitionId===MORIARTY_S3){
+          if(!recordMoriartyNativeDeclaration(s,d.context.sourceCardId,playerId,ARJUNA_PROPHECY_ABILITY,(st,id)=>Boolean(cardTextSuppressionSource(st,id))))
+            reject('invalid_source','Copied Prophecy Shot declaration is not committed');
+        }else setNativeRoundAttemptMarker(s,arjunaProphecyArmedKey(d.context.sourceCardId,playerId));
         break;
       }
       if (d.target.id === ASHWATTHAMA_CURSE_TARGET) {
@@ -33402,27 +33414,31 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         const ctx = context(s, command.cardInstanceId, ARJUNA_PROPHECY_ABILITY, w.event);
         const targetPlayerId = w.event.playerId!;
         const usedCardId = w.event.sourceCardId!;
-        if (!validArjunaProphecyWindow(s, w, true, id => hasEffectDefeat(s, id), unmodifiedPrintedAttackRank) || isProtectedFromEffectContext(s, ctx, targetPlayerId)) {
+        if (!validArjunaProphecyWindow(s, w, true, id => hasEffectDefeat(s, id), unmodifiedPrintedAttackRank, (st,id)=>Boolean(cardTextSuppressionSource(st,id))) || isProtectedFromEffectContext(s, ctx, targetPlayerId)) {
           reject('illegal_response', 'Prophecy Shot trigger window is no longer valid');
         }
         const handCards = s.cards.filter(c => c.ownerPlayerId === playerId && c.zone === 'hand');
         if (handCards.length < 1) reject('invalid_state', 'Prophecy Shot requires at least 1 hand card to discard');
         r.responseWindows.shift();
-        clearNativeRoundAttemptMarker(s,arjunaProphecyArmedKey(command.cardInstanceId,playerId));
+        const penNative=liveMoriartyNativeCopy(s,command.cardInstanceId,playerId,'servant.arjuna.skill.sc-arjuna-2',ARJUNA_PROPHECY_ABILITY,(st,id)=>Boolean(cardTextSuppressionSource(st,id)));
+        if(!penNative) clearNativeRoundAttemptMarker(s,arjunaProphecyArmedKey(command.cardInstanceId,playerId));
         for (const hc of handCards) {
           moveCard(s, hc.instanceId, 'discard');
           hc.visibility = { scope: 'public' };
         }
         const opp = player(s, targetPlayerId);
         const defeatLoc = (opp.locationId && groupLocation(s, opp.locationId)) ?? opp.locationId ?? 'miyama_town';
-        r.events.push({
+        const prophecyResolution:SafeEvent={
           type: ARJUNA_PROPHECY_DEFEAT_EVENT,
           playerId,
           sourceCardId: command.cardInstanceId,
           abilityId: ARJUNA_PROPHECY_ABILITY,
           battlefieldId: defeatLoc,
-          details: { round: String(s.round.roundNumber), targetId: targetPlayerId, usedCardId },
-        });
+          ...(penNative?{triggerEventId:w.event.id}:{}),
+          details: { round: String(s.round.roundNumber), targetId: targetPlayerId, usedCardId, ...(penNative?{copyReceiptId:penNative.receiptId}:{}) },
+        };
+        if(penNative&&!recordMoriartyProphecyResolution(s,prophecyResolution))reject('invalid_source','Copied Prophecy resolution is not committed');
+        r.events.push(prophecyResolution);
         recordDirectEffectDefeat(s, ctx, defeatLoc, [targetPlayerId]);
         break;
       }
