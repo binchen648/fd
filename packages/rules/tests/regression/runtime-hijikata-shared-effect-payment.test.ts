@@ -14,11 +14,16 @@ const send=(room:Room,command:Action)=>{const result=room.dispatchPlayerAction('
 const choose=(room:Room,selectedIds:string[])=>send(room,{type:'choose_target',decisionId:room.getPlayerView('p1').pendingDecision!.id,selectedIds});
 const restore=(room:Room)=>restoreMatchSession(room.serializeSession(),auth);
 const byDef=(room:Room,definitionId:string)=>room.state.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===definitionId)!;
-function setup(master='master.sieg'){
- const room=createMatchSession({...auth,seed:20261231,preserveRosterOrder:true,randomizeInitialSeats:false,
-   humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],
-   startingMasterIds:[master,'master.kiritsugu','master.kayneth','master.maiya','master.gatou','master.irisviel','master.amakusa'],
-   startingServantIds:['servant.hijikata','servant.billy','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo']});
+function setup(master:'master.sieg'|'master.jinako'='master.sieg'){
+ const room=master==='master.jinako'
+   ? createMatchSession({...auth,seed:20261231,preserveRosterOrder:true,randomizeInitialSeats:false,
+       humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],
+       startingMasterIds:['master.jinako','master.kiritsugu','master.kayneth','master.maiya','master.gatou','master.irisviel','master.amakusa'],
+       startingServantIds:['servant.hijikata','servant.billy','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo']})
+   : createMatchSession({...auth,seed:20261231,preserveRosterOrder:true,randomizeInitialSeats:false,
+       humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],
+       startingMasterIds:['master.sieg','master.kiritsugu','master.kayneth','master.maiya','master.gatou','master.irisviel','master.amakusa'],
+       startingServantIds:['servant.hijikata','servant.billy','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo']});
  finishOpeningSession(room);
  const s=room.state;
  s.eventPlacements=[];s.currentSituationModifiers=[];delete s.currentSituationCardId;
