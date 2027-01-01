@@ -147,4 +147,3 @@ describe('Moriarty exact Pen commitment and Nursery attempt',()=>{
    console.info(`Moriarty fixture=${Math.round(fixtureMs)}ms restore=${Math.round(restoreMs)}ms total=${Math.round(fixtureMs+restoreMs)}ms`);
  },30000);
 });
-
