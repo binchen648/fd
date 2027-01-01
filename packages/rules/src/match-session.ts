@@ -3569,7 +3569,24 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
             : undefined)
       : undefined;
     const burnChoice=ownSkillChoice&&isTokiomiBurnRemovalDecision(lawOrder);
-    const options = burnChoice?projectTokiomiBurnOptions(state,lawOrder!):ownSkillChoice && Array.isArray(lawOrder?.target.options) ? lawOrder.target.options : [];
+    let options = burnChoice?projectTokiomiBurnOptions(state,lawOrder!):ownSkillChoice && Array.isArray(lawOrder?.target.options) ? lawOrder.target.options : [];
+    // A shared payment may suspend before a blind deck-top play is committed.
+    // Keep the authenticated historical menu unchanged, but never expose the
+    // physical deck face in the client's payment option labels.
+    const paymentSubject=lawOrder?.target.cardInstanceId;
+    if(ownSkillChoice && lawOrder?.target.id==='akiha-mana-payment' && lawOrder.sharedAttackPayment &&
+       typeof paymentSubject==='string' && state.cards.some(c=>{
+         const prefix='akiha-mana:play:'+c.instanceId+':';
+         return c.zone==='deck' && paymentSubject.startsWith(prefix) && /^[0-9]+$/.test(paymentSubject.slice(prefix.length));
+       })) {
+      options=options.map(option=>{
+        if(!option || typeof option.id!=='string')return option;
+        const label=option.id==='akiha-cancel-payment'?'取消这次支付':
+          option.id==='akiha-pay-own-mana'?'本次费用自己支付剩余 '+lawOrder.target.cost+' 点':
+          '本次费用由 '+(state.players.find(p=>p.id===option.id)?.seat??'')+' 号支付 1 点';
+        return {...option,label};
+      });
+    }
     const decisionTargetId = ownSkillChoice ? String(lawOrder?.target.id ?? '') : undefined;
     windows.push({
       id: view.pendingDecision.id,
