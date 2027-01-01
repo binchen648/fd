@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 import { advanceAbilityPhase, calculateCardPower, cardManaCost, initializeActionTurns, moriartyPenHasPrintedPower } from '../../src/ability/interpreter';
 import { refreshDerivedCardPlayForbids } from '../../src/ability/color-token';
@@ -107,7 +107,9 @@ describe('native Hokusai temporary source departure with real production lifecyc
     expect(restored.state.abilityRuntime!.events.filter(e=>e.type==='romulus_disarm_released'&&e.details?.receipt===release)).toHaveLength(1);
   });
 
-  it('restores a physically attached Moriarty Amplify through temporary exile and actual return without making it permanent',()=>{
+  describe('Moriarty attached skill temporary removal',()=>{
+    let fixture:{before:ReturnType<Session['serializeSession']>;signed:ReturnType<Session['serializeSession']>;target:string;attachment:string;power:number;cost:number};
+    beforeAll(()=>{
     const room=createMatchSession({...auth,seed:202709,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
       startingMasterIds:['master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie','master.kayneth','master.waver'],
       startingServantIds:['servant.moriarty','servant.romulus','servant.hokusai','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne']});
@@ -127,24 +129,55 @@ describe('native Hokusai temporary source departure with real production lifecyc
     expect(room.state.cards.find(c=>c.instanceId===attachment)?.zone).toBe('attached');
     expect(room.state.abilityRuntime!.attackPlayFacts).toContainEqual(expect.objectContaining({instanceId:target,playerId:'p2',faceDown:false}));
     const power=calculateCardPower(room.state,target).value, cost=cardManaCost(room.state,target);
-    expect(restoreMatchSession(room.serializeSession(),auth).state.cards.find(c=>c.instanceId===attachment)?.zone).toBe('attached');
+    const before=room.serializeSession();
     hokusaiSwap(room,'p3',target,foreigner);
     expect(getMoriartyAmplifyForSkill(room.state,target)?.amplifyCardId).toBe(attachment);
     expect(room.state.cards.find(c=>c.instanceId===attachment)?.zone).toBe('attached');
-    // Verify the exact live restoration validator and inspect its independently recorded replay checkpoint.
-    // No mutation or alteration precedes the genuine positive signed restore.
-    const signed=room.serializeSession();
-    expect.soft(validMoriartyModeStateForRestore(signed.state,moriartyPenHasPrintedPower)).toBe(true);
-    const recorded=signed.replaySnapshots.filter(row=>row.state.cards.find(c=>c.instanceId===target)?.zone==='removed_from_game'&&row.state.abilityRuntime?.cardState[target]?.temporaryRemovedUntilRoundEnd?.round===2);
-    expect(recorded.length).toBeGreaterThan(0);
-    for(const row of recorded)expect.soft(validMoriartyModeStateForRestore(row.state,moriartyPenHasPrintedPower),row.checkpointId).toBe(true);
-    const restored=restoreMatchSession(signed,auth);
-    // A separate independently restored session ensures the negative cannot poison the genuine replay history.
-    const negative=restoreMatchSession(signed,auth);
-    delete negative.state.abilityRuntime!.cardState[target]!.temporaryRemovedUntilRoundEnd;
-    expect(validMoriartyModeStateForRestore(negative.state,moriartyPenHasPrintedPower)).toBe(false);
-    expect(()=>restoreMatchSession(negative.serializeSession(),auth)).toThrow();
-    expect(getMoriartyAmplifyForSkill(restored.state,target)?.amplifyCardId).toBe(attachment);
+      fixture={before,signed:room.serializeSession(),target,attachment,power,cost};
+    });
+    it('retains the original attached state before temporary departure',()=>{
+      const {before,attachment}=fixture;
+      expect(restoreMatchSession(before,auth).state.cards.find(c=>c.instanceId===attachment)?.zone).toBe('attached');
+    });
+    it('restores a physically attached Moriarty Amplify through temporary exile',()=>{
+      const {signed,target,attachment}=fixture;
+      // Verify both the live validator and independently recorded replay checkpoint.
+      // No mutation precedes the genuine positive signed restore.
+      expect.soft(validMoriartyModeStateForRestore(signed.state,moriartyPenHasPrintedPower)).toBe(true);
+      const recorded=signed.replaySnapshots.filter(row=>row.state.cards.find(c=>c.instanceId===target)?.zone==='removed_from_game'&&row.state.abilityRuntime?.cardState[target]?.temporaryRemovedUntilRoundEnd?.round===2);
+      expect(recorded.length).toBeGreaterThan(0);
+      for(const row of recorded)expect.soft(validMoriartyModeStateForRestore(row.state,moriartyPenHasPrintedPower),row.checkpointId).toBe(true);
+      const restored=restoreMatchSession(signed,auth);
+      expect(getMoriartyAmplifyForSkill(restored.state,target)?.amplifyCardId).toBe(attachment);
+    });
+    it('rejects a permanently removed amplified skill without the authentic temporary return marker',()=>{
+      const {signed,target}=fixture;
+      const negative=restoreMatchSession(signed,auth);
+      delete negative.state.abilityRuntime!.cardState[target]!.temporaryRemovedUntilRoundEnd;
+      expect(validMoriartyModeStateForRestore(negative.state,moriartyPenHasPrintedPower)).toBe(false);
+      expect(()=>restoreMatchSession(negative.serializeSession(),auth)).toThrow();
+    });
+    it('rejects missing, duplicate, wrong-round, wrong-attempt and wrong-source temporary occurrence proof',()=>{
+      const {signed,target}=fixture;
+      const variants=['receipt','duplicate','round','attempt','source','receiver','return'] as const;
+      for(const variant of variants){
+        const state=structuredClone(signed.state),r=state.abilityRuntime!;
+        const event=r.events.find(e=>e.type==='card_temporarily_removed_and_replaced'&&e.details?.removedCardId===target)!;
+        expect(event).toBeDefined();
+        if(variant==='receipt')r.processedEvents=r.processedEvents.filter(key=>!key.startsWith('hokusai:temporary-removal:'));
+        if(variant==='duplicate')r.events.push(structuredClone(event));
+        if(variant==='round')event.roundNumber=1;
+        if(variant==='attempt')event.details!.attempt='99';
+        if(variant==='source')event.sourceCardId=target;
+        if(variant==='receiver')event.cardInstanceId=target;
+        if(variant==='return')event.details!.returnZone='discard';
+        expect(validMoriartyModeStateForRestore(state,moriartyPenHasPrintedPower),variant).toBe(false);
+      }
+    });
+    it('returns the original attached skill and legally replays it without treating temporary exile as permanent',()=>{
+      const {signed,target,attachment,power,cost}=fixture;
+      const restored=restoreMatchSession(signed,auth);
+      expect(getMoriartyAmplifyForSkill(restored.state,target)?.amplifyCardId).toBe(attachment);
     (restored as unknown as {discardRoundAttackAreaCards():void}).discardRoundAttackAreaCards();
     expect(restored.state.cards.find(c=>c.instanceId===target)?.zone).toBe('skill');
     expect(restored.state.cards.find(c=>c.instanceId===attachment)?.zone).toBe('attached');
@@ -157,5 +190,6 @@ describe('native Hokusai temporary source departure with real production lifecyc
     expect(calculateCardPower(restored.state,target).value).toBe(power);
     expect(cardManaCost(restored.state,target)).toBe(cost);
     expect(getMoriartyAmplifyForSkill(restoreMatchSession(restored.serializeSession(),auth).state,target)?.amplifyCardId).toBe(attachment);
+    });
   });
 });
