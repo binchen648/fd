@@ -127,6 +127,11 @@ it('rejects unauthenticated active S2/S3 lookalikes while recognizing native car
     s.cards.pop();delete r.cardState[fake.instanceId];
     real.zone='attack_area';r.cardState[real.instanceId]={active:true,faceDown:false,playedRound:s.round.roundNumber};
     expect(active()).toBe(true);
+    // An unproven controller change must not grant the passive to another player.
+    real.controllerPlayerId=s.players[1]!.id;
+    if(defId===SEI_S2)expect(hasActiveSeiFullMoonAura(s)).toBe(false);
+    else expect(hasActiveSeiPillowBookCap(s,s.players[1]!.id)).toBe(false);
+    real.controllerPlayerId=p.id;
     r.cardState[real.instanceId]!.active=false;expect(active()).toBe(false);
   }
 });

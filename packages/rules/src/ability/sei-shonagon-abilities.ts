@@ -657,7 +657,7 @@ export function hasActiveSeiFullMoonAura(
     ['attack_area', 'field'].includes(c.zone) &&
     isActiveCardSource(state, c.instanceId) &&
     !isTextSuppressed?.(state, c.instanceId) &&
-    isHistoricalSeiSource(state, c.instanceId, c.definitionId, c.ownerPlayerId, state.round.roundNumber, r.events.length),
+    isHistoricalSeiSource(state, c.instanceId, c.definitionId, c.controllerPlayerId, state.round.roundNumber, r.events.length),
   );
 }
 
@@ -675,7 +675,7 @@ export function hasActiveSeiPillowBookCap(
     ['attack_area', 'field'].includes(c.zone) &&
     isActiveCardSource(state, c.instanceId) &&
     !isTextSuppressed?.(state, c.instanceId) &&
-    isHistoricalSeiSource(state, c.instanceId, c.definitionId, c.ownerPlayerId, state.round.roundNumber, r.events.length),
+    isHistoricalSeiSource(state, c.instanceId, c.definitionId, c.controllerPlayerId, state.round.roundNumber, r.events.length),
   );
 }
 
