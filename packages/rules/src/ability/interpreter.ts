@@ -10,7 +10,7 @@ import {canJuliusDelay,establishJuliusDelay,recordJuliusDelayPayment} from './ju
 import {PARVATI_AROUND,normalizeParvatiAroundAttributes,recordParvatiAroundRecycle,validCurrentParvatiMovement,validParvatiAroundHistory} from './parvati-around';
 import {parvatiAtEliminationRisk} from './parvati-elimination';
 import {PARVATI_DRAW_SOURCE,PARVATI_DRAW,PARVATI_DRAW_EFFECT,PARVATI_DRAW_FINISH,beginParvatiDraw,pendingParvatiDrawnCard,finishParvatiDraw,validParvatiDrawParent,validParvatiDrawHistory,recordParvatiFormalDrawPlay} from './parvati-draw';
-import {PARVATI_PLAY,PARVATI_HAND_PLAY_SPEC,liveParvatiPlaySource,recordParvatiTrishulaDeclaration,recordParvatiTrishulaSelection,recordParvatiCommittedAttacks,recordParvatiMagicBatch,parvatiTrishulaArmed,validParvatiTrishulaHistory} from './parvati-trishula';
+import {PARVATI_PLAY,PARVATI_DEFEAT,recordCopiedParvatiDefeat,PARVATI_HAND_PLAY_SPEC,liveParvatiPlaySource,recordParvatiTrishulaDeclaration,recordParvatiTrishulaSelection,recordParvatiCommittedAttacks,recordParvatiMagicBatch,parvatiTrishulaArmed,validParvatiTrishulaHistory} from './parvati-trishula';
 import {recordLionKingActualPlay,lionKingCurrentPlay,recordLionKingRetiredBatch,validLionKingRemovalHistory,recordLionKingBlessing,validLionKingBlessingHistory,type LionKingRetiredEvent} from './lionking-removal-history';
 import { hasCurrentAlteraOrbitalEntry, hasHistoricalAlteraOrbitalEntry, qualifiesAsBattleAttack, readAlteraPlacementAnchor, planAlteraTearRelocation, commitAlteraTearRelocation, validAlteraRelocationHistory } from './battle-attack-eligibility';
 import { isNonRecursivePrintedAttackPower } from './printed-attack-rank';
@@ -6366,7 +6366,7 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
     }
     case 'parvati_at_elimination_risk': return parvatiAtEliminationRisk(s,ctx.controllerId);
     case 'parvati_trishula_armed':
-      return parvatiTrishulaArmed(s,ctx.sourceCardId,ctx.controllerId);
+      return parvatiTrishulaArmed(s,ctx.sourceCardId,ctx.controllerId,(st,id)=>Boolean(cardTextSuppressionSource(st,id)));
     case 'romulus_all_battle_opponents_are_rome':
       return phase(s)==='combat' && isBattlefield(s,p.locationId) && !isClosedBattlefield(s,p.locationId) &&
         allOpponentsAreRome(s,p.id,[p.id,...(selectorPlayerIds(s,ctx,'engaged_opponents_same_battlefield')??[])]);
@@ -8848,7 +8848,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
   if(a.id===ASC_CAST){const provider=shishigouAscensionProvider(s,sourceId);if(!provider||event||cardTextSuppressionSource(s,provider.instanceId)||!coldSpellOptions(getEffectiveCardAttributes(s,sourceId)).length)return false;}
   if(a.id===COLD_REVEAL||a.effects.some(e=>e.type===COLD_REVEAL_EFFECT)){const physical=s.cards.find(c=>c.instanceId===sourceId);if(!physical||event||!isColdStorageAbility(a,physical.definitionId)||!coldRevealCandidates(s,sourceId,physical.controllerPlayerId).length)return false;}
   if(a.id===COLD_STORE||a.effects.some(e=>e.type===COLD_EFFECT)){const physical=s.cards.find(c=>c.instanceId===sourceId);if(!physical||event||!isColdStorageAbility(a,physical.definitionId)||!coldStorageTargets(s,sourceId,physical.controllerPlayerId).length)return false;}
-  if(a.id===PARVATI_PLAY&&(event||!liveParvatiPlaySource(s,card(s,sourceId),card(s,sourceId).controllerPlayerId)))return false;
+  if(a.id===PARVATI_PLAY&&(event||!liveParvatiPlaySource(s,card(s,sourceId),card(s,sourceId).controllerPlayerId,(st,id)=>Boolean(cardTextSuppressionSource(st,id)))))return false;
   const phaseSource = a.id === DEATH_CLAW_VP || a.id === RIN_ASCENSION_REMOVE
     ? s.cards.find(c=>c.instanceId===sourceId) : undefined;
   const committedPhaseTerminal = !!phaseSource && committedPhaseClauseTerminal(s,phaseSource,a,event);
@@ -14415,6 +14415,9 @@ function recordDirectEffectDefeat(s: GameState, ctx: EffectContext, battlefieldI
     sourceDefinitionId: card(s, ctx.sourceCardId).definitionId, abilityId: ctx.abilityId, targetPlayerIds,
   }, 'authored_application');
   if (!committed) return;
+  if(ctx.abilityId===PARVATI_DEFEAT&&card(s,ctx.sourceCardId).definitionId===MORIARTY_S3&&
+    !recordCopiedParvatiDefeat(s,ctx.sourceCardId,ctx.controllerId,battlefieldId,committed.assignedTargetIds,(st,id)=>Boolean(cardTextSuppressionSource(st,id))))
+    reject('invalid_source','Missing copied Trishula defeat receipt');
   const { ordinal, receiptTargetIds: newlyDefeated } = committed;
   for (const playerId of newlyDefeated) r.events.push({type:'effect_defeat_applied',
     playerId,controllerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,battlefieldId});
@@ -15896,7 +15899,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       break;
     }
     case 'parvati_trishula_play': {
-      if(!recordParvatiTrishulaDeclaration(s,ctx.sourceCardId,p.id))reject('invalid_source','Trishula requires the actual action source');
+      if(!recordParvatiTrishulaDeclaration(s,ctx.sourceCardId,p.id,(st,id)=>Boolean(cardTextSuppressionSource(st,id))))reject('invalid_source','Trishula requires the actual action source');
       const hand=parvatiTrishulaHandDecision(s,ctx,nextId(s,'parvati-trishula-hand'));
       if(hand)r.pendingDecision=hand;
       else if(!recordParvatiTrishulaSelection(s,ctx.sourceCardId,p.id,[]))reject('resolution_failed','Trishula empty selection did not settle');
@@ -20957,7 +20960,7 @@ function parvatiImaginaryDiscardDecision(s:GameState,ctx:EffectContext,id:string
 function parvatiTrishulaHandDecision(s:GameState,ctx:EffectContext,id:string,legacyUnfiltered=false):PendingDecision|undefined{
   const source=s.cards.find(c=>c.instanceId===ctx.sourceCardId);
   if(!/^parvati-trishula-hand-[1-9][0-9]*$/.test(id)||ctx.abilityId!==PARVATI_PLAY||ctx.event||!source||
-     !liveParvatiPlaySource(s,source,ctx.controllerId)||runtime(s).usedAbilities[source.instanceId+':'+PARVATI_PLAY]!==s.round.roundNumber||
+     !liveParvatiPlaySource(s,source,ctx.controllerId,(st,id)=>Boolean(cardTextSuppressionSource(st,id)))||runtime(s).usedAbilities[source.instanceId+':'+PARVATI_PLAY]!==s.round.roundNumber||
      Object.keys(ctx.selections).length||Object.keys(ctx.variables).length||ctx.bindings&&Object.keys(ctx.bindings).length)return;
   const hand = legacyUnfiltered
     ? s.cards.filter(c=>c.controllerPlayerId===ctx.controllerId&&parvatiEffectPlaySpec.sourceZones.includes(c.zone)&&isParvatiBasicAttackFace(s,c.instanceId)).map(c=>c.instanceId)
@@ -32632,7 +32635,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         delete r.pendingDecision;
         if(!recordParvatiTrishulaSelection(s,d.context.sourceCardId,playerId,selected))reject('invalid_source','Trishula selection requires a real declaration');
         if (selected.length) {
-          if(!liveParvatiPlaySource(s,card(s,d.context.sourceCardId),playerId)||r.usedAbilities[d.context.sourceCardId+':'+PARVATI_PLAY]!==s.round.roundNumber)
+          if(!liveParvatiPlaySource(s,card(s,d.context.sourceCardId),playerId,(st,id)=>Boolean(cardTextSuppressionSource(st,id)))||r.usedAbilities[d.context.sourceCardId+':'+PARVATI_PLAY]!==s.round.roundNumber)
             reject('invalid_source','Trishula requires its own committed action source');
           playBatch(s,playerId,selected.map(id=>({type:'play_card' as const,cardInstanceId:id})),'effect',false,false,parvatiEffectPlaySpec.sourceZones,false,0,undefined,undefined,false,false,
             parvatiEffectPlaySpec.allowsFace,d.context.sourceCardId);

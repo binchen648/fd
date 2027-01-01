@@ -797,12 +797,16 @@ const PEN_NATIVE_CLAUSES: Readonly<Record<string,string>> = {
 const PEN_LIVE_RESIDUALS:Readonly<Record<string,string>>={
   'sc-emiya-1.ubw-residual':'servant.emiya.skill.sc-emiya-1',
 };
+const PEN_DELEGATED_CLAUSES:Readonly<Record<string,string>>={
+  'sc-parvati-3.trishula-play':'servant.parvati.skill.sc-parvati-3',
+  'sc-parvati-3.trishula-defeat':'servant.parvati.skill.sc-parvati-3',
+};
 export const MORIARTY_NATIVE_DECLARED='moriarty_pen_native_declared';
 const PEN_NATIVE_PROOF='moriarty-pen-native-proof:';
 type PenTextSuppression=(s:GameState,id:string)=>boolean;
 export function liveMoriartyNativeCopy(s:GameState,sourceId:string,actor:string,definitionId:string,abilityId:string,
   suppressed?:PenTextSuppression):MoriartyPenCopy|undefined {
-  if((PEN_NATIVE_CLAUSES[abilityId]??PEN_LIVE_RESIDUALS[abilityId])!==definitionId)return;
+  if((PEN_NATIVE_CLAUSES[abilityId]??PEN_LIVE_RESIDUALS[abilityId]??PEN_DELEGATED_CLAUSES[abilityId])!==definitionId)return;
   const r=s.abilityRuntime,src=s.cards.find(c=>c.instanceId===sourceId);
   if(!r||src?.definitionId!==MORIARTY_S3||src.ownerPlayerId!==actor||src.controllerPlayerId!==actor||
     !['attack_area','field'].includes(src.zone)||!isHistoricalMoriartySource(s,sourceId,MORIARTY_S3,actor))return;
@@ -813,6 +817,17 @@ export function liveMoriartyNativeCopy(s:GameState,sourceId:string,actor:string,
     e.sourceCardId===sourceId&&e.triggerEventId===copy.receiptId&&e.playerId===actor);
   return row&&doHasProcessedEvent(r.processedEvents,penProofKey(row))&&
     Object.entries(penCopyFromEvent(row)).every(([k,v])=>copy[k as keyof MoriartyPenCopy]===v)?copy:undefined;
+}
+
+/** Prior actual copy identity, solely for consumers which themselves prove a real native declaration/settlement. */
+export function historicalMoriartyDelegatedCopy(s:GameState,sourceId:string,actor:string,abilityId:string,receiptId:string,
+  round:number,beforeIndex:number):boolean{
+  const r=s.abilityRuntime,definitionId=PEN_DELEGATED_CLAUSES[abilityId];
+  if(!r||!definitionId||!isHistoricalMoriartySource(s,sourceId,MORIARTY_S3,actor,round,beforeIndex))return false;
+  const row=doEventsOfType(r.events,MORIARTY_PEN_COMMITTED).find(e=>e.type===MORIARTY_PEN_COMMITTED&&e.sourceCardId===sourceId&&
+    e.playerId===actor&&e.triggerEventId===receiptId&&e.roundNumber===round&&e.details?.originalDefinitionId===definitionId&&
+    e.details?.attempt===String(nativeRoundAttempt(s,round,beforeIndex)));
+  return !!row&&r.events.indexOf(row)<beforeIndex&&doHasProcessedEvent(r.processedEvents,penProofKey(row));
 }
 function nativeDeclarationProof(e:SafeEvent):string{
   return PEN_NATIVE_PROOF+JSON.stringify([e.type,e.roundNumber,e.playerId,e.sourceCardId,e.abilityId,e.triggerEventId,
