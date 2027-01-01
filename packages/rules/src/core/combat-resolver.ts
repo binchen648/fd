@@ -438,7 +438,9 @@ function getTerrainBreakdowns(
         groupedAt(state,moonEventEffectLocation(state,placement.locationId),battlefieldId) &&
         eventAffectsPlayer(state,placement,participant.playerId) && neutralEventOmitsTerrainPower(state,placement))) return [];
   const terrainField = participant.aliceTerrainField ?? participant.physicalTerrainField ?? battlefieldId;
-  const contribution = terrainContributionAt(state, terrainField, participant.playerId, participant.terrainSlotIndex ?? -1, !!participant.aliceTerrainField);
+  // A grouped Alice candidate uses one physical token but still receives the native
+  // shared terrain authority. The final grouped participant selection counts it once.
+  const contribution = terrainContributionAt(state, terrainField, participant.playerId, participant.terrainSlotIndex ?? -1, !!participant.aliceTerrainField, true);
   if (!contribution) return [];
   if (contribution.slotIndex === -1) {
     const sourceId = terrainField + '.base_terrain_bonus';
