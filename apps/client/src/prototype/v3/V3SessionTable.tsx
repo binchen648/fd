@@ -24,7 +24,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import type { MatchRoom, MatchRoomProjection, MatchRoomSnapshot } from '@fd/rules/match-room';
 import { decodeLocalRoomSnapshot, encodeLocalRoomSnapshot } from '../../state/local-room-snapshot';
-import { projectRemoteRoomFixture, deckEntryLabel } from '../../state/remote-room-fixture';
+import { projectRemoteRoomFixture, projectOwnServantOverviewInspection, OWN_SERVANT_OVERVIEW_PREFIX, deckEntryLabel } from '../../state/remote-room-fixture';
 import type { RemoteMatchRoomClient } from '../../state/match-room-client';
 import type { LocalAiSpeed, RoomAiCue, RoomSession } from '../../session/room-session';
 import { deriveArcaneTableViewModel } from '../../state/arcane-table-adapter';
@@ -645,6 +645,7 @@ function V3SessionTableInner({
     if (remoteClient && remoteProjection) return remoteProjection;
     return room!.getProjection(activeClientId);
   }, [activeClientId, remoteClient, remoteProjection, revision, room, roomSession, sessionProjection]);
+  const ownServantOverview = useMemo(() => projectOwnServantOverviewInspection(projection), [projection]);
 
   useEffect(() => {
     if (roomSession?.mode === 'local') {
@@ -4210,6 +4211,7 @@ function V3SessionTableInner({
                 key={panelScope}
                 interactionScope={interactionScope}
                 sionExperience={sionExperience}
+                servantOverviewCard={ownServantOverview}
                 servantCard={Array.from(vm.cardsById.values()).find(
                   (c) => c.cardType === '从者牌库说明' && c.instanceId.startsWith(`self-${selfPlayer.id}-`),
                 )}
@@ -5035,7 +5037,9 @@ function V3SessionTableInner({
         fromIntel={!!intelSeatPlayerId}
         cardId={inspectedCard?.instanceId}
         previewCard={
-          inspectedCard &&
+          inspectedCard?.instanceId.startsWith(OWN_SERVANT_OVERVIEW_PREFIX)
+            ? (ownServantOverview?.instanceId === inspectedCard.instanceId ? ownServantOverview : undefined)
+            : inspectedCard &&
           !isHiddenSecretCard(inspectedCard) &&
           ((vm.cardsById.get(inspectedCard.instanceId)?.definitionId === 'hidden-event' &&
             fixture.peekedHiddenEvents?.some(
