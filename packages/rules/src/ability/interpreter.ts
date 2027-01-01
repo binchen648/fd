@@ -23226,6 +23226,7 @@ function closeOpponentCardForCloseToOne(s: GameState, decisionPlayerId: string, 
     target.visibility = { scope: 'owner_only', ownerPlayerId: target.ownerPlayerId };
   }
   retireClosedMysticEyesObligation(s, instanceId);
+  if (target.definitionId === ROMULUS_S1) pruneRomulusDisarm(s);
 }
 
 const directResourcePrimitiveTypes = new Set(['adjust_mana', 'adjust_victory_points']);
