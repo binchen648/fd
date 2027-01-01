@@ -794,12 +794,15 @@ const PEN_NATIVE_CLAUSES: Readonly<Record<string,string>> = {
   'sc-arjuna-2.prophecy-shot':'servant.arjuna.skill.sc-arjuna-2',
   'sc-chloe-2.projection-magic':'servant.chloe.skill.sc-chloe-2',
 };
+const PEN_LIVE_RESIDUALS:Readonly<Record<string,string>>={
+  'sc-emiya-1.ubw-residual':'servant.emiya.skill.sc-emiya-1',
+};
 export const MORIARTY_NATIVE_DECLARED='moriarty_pen_native_declared';
 const PEN_NATIVE_PROOF='moriarty-pen-native-proof:';
 type PenTextSuppression=(s:GameState,id:string)=>boolean;
 export function liveMoriartyNativeCopy(s:GameState,sourceId:string,actor:string,definitionId:string,abilityId:string,
   suppressed?:PenTextSuppression):MoriartyPenCopy|undefined {
-  if(PEN_NATIVE_CLAUSES[abilityId]!==definitionId)return;
+  if((PEN_NATIVE_CLAUSES[abilityId]??PEN_LIVE_RESIDUALS[abilityId])!==definitionId)return;
   const r=s.abilityRuntime,src=s.cards.find(c=>c.instanceId===sourceId);
   if(!r||src?.definitionId!==MORIARTY_S3||src.ownerPlayerId!==actor||src.controllerPlayerId!==actor||
     !['attack_area','field'].includes(src.zone)||!isHistoricalMoriartySource(s,sourceId,MORIARTY_S3,actor))return;

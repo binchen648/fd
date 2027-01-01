@@ -22289,7 +22289,10 @@ function closeOwnAttack(s: GameState, controllerId:string, instanceId:string, ru
 function closeEmiyaUbwIfEmptyHand(s: GameState, playerId: string): void {
   const ubw = emiyaUbwActiveSource(s, playerId, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
   if (!ubw || isEmiyaUbwBuildPending(s, playerId)) return;
-  if (!hasCompletedEmiyaUbwBuild(s,ubw)) return;
+  // A Pen copy enters after its own real play callback.  Its residual starts now,
+  // but it did not perform the donor's earlier on-play construction.
+  if (!hasCompletedEmiyaUbwBuild(s,ubw)&&!liveMoriartyNativeCopy(s,ubw.instanceId,playerId,
+    'servant.emiya.skill.sc-emiya-1',EMIYA_UBW_RESIDUAL_ABILITY,(st,id)=>Boolean(cardTextSuppressionSource(st,id)))) return;
   const handCount = s.cards.filter(c => c.ownerPlayerId === playerId && c.zone === 'hand').length;
   if (handCount === 0) {
     closeOwnAttack(s, playerId, ubw.instanceId, true, EMIYA_UBW_RESIDUAL_ABILITY);
@@ -32375,6 +32378,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         copies[d.context.sourceCardId]=commitment;
         const locks = (modeState(s).moriartyPenLockedSkills ??= {}) as Record<string, number>;
         locks[targetSkillId] = s.round.roundNumber;
+        if(commitment.originalDefinitionId==='servant.emiya.skill.sc-emiya-1')closeEmiyaUbwIfEmptyHand(s,d.controllerId);
         break;
       }
       if(d.target.id==='zouken-siphon-loser'){
