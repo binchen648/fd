@@ -9,7 +9,7 @@ import { groupedAt } from './moon-merge';
 import { isHistoricalServantSource } from './servant-source-provenance';
 import { isRedSkillCard, isWholeCardCopyDefinition } from './skill-copy-stance';
 import { isRulerSealBindingSemantic } from './ruler-seal';
-import type { AuthoringCard, EffectContext, PendingDecision, RuleNode, SafeEvent, AbilityEvent } from './types';
+import type { AuthoringCard, EffectContext, PendingDecision, RuleNode, SafeEvent, AbilityEvent, OngoingEffect } from './types';
 
 export const MORIARTY = 'servant.moriarty';
 export const MORIARTY_S1 = `${MORIARTY}.skill.sc-moriarty-1`;
@@ -808,6 +808,7 @@ const PEN_NATIVE_CLAUSES: Readonly<Record<string,string>> = {
   'sc-ishtar-1.exchange-luck':'servant.ishtar.skill.sc-ishtar-1',
   'sc-enkidu-1.stack':'servant.enkidu.skill.sc-enkidu-1',
   'sc-enkidu-1.discard-top':'servant.enkidu.skill.sc-enkidu-1',
+  'sc-enkidu-2.enuma-choice':'servant.enkidu.skill.sc-enkidu-2',
 };
 const PEN_LIVE_RESIDUALS:Readonly<Record<string,string>>={
   'sc-emiya-1.ubw-residual':'servant.emiya.skill.sc-emiya-1',
@@ -1301,11 +1302,93 @@ function validMoriartyArmamentHistory(s:GameState,declarations:SafeEvent[]):bool
  }
  return declarations.filter(e=>e.abilityId===ARMAMENT_STACK).every(d=>stacks.filter(e=>e.triggerEventId===d.triggerEventId&&e.sourceCardId===d.sourceCardId).length===1);
 }
+const ENUMA_PEN='sc-enkidu-2.enuma-choice',ENUMA_PEN_CARD='servant.enkidu.skill.sc-enkidu-2';
+const ENUMA_PAIR='moriarty_pen_regular_pair',ENUMA_GRANT='moriarty_pen_enuma_committed',ENUMA_PROOF='moriarty-pen-enuma-proof:';
+function enumaPenProof(e:SafeEvent):string {
+  return ENUMA_PROOF+JSON.stringify([e.type,e.roundNumber,e.playerId,e.sourceCardId,e.abilityId??null,e.triggerEventId??null,e.cardInstanceId??null,e.visibility,e.details]);
+}
+export function recordMoriartyEnumaPair(s:GameState,actor:string,sourceId:string,companionId:string):boolean{
+  const r=s.abilityRuntime!,facts=r.attackPlayFacts??[],round=s.round.roundNumber;
+  let sourceIndex=-1,partnerIndex=-1;
+  for(let i=facts.length-1;i>=0;i--){const f=facts[i]!;if(f.playerId!==actor||f.round!==round)continue;
+    if(sourceIndex<0&&f.instanceId===sourceId&&f.definitionId===MORIARTY_S3&&!f.faceDown)sourceIndex=i;
+    if(partnerIndex<0&&f.instanceId===companionId)partnerIndex=i;}
+  const src=r.cardState[sourceId],other=r.cardState[companionId];
+  if(sourceIndex<0||partnerIndex<0||sourceIndex===partnerIndex||!Number.isSafeInteger(src?.playedAtSequence)||!Number.isSafeInteger(other?.playedAtSequence)||
+    !isHistoricalMoriartySource(s,sourceId,MORIARTY_S3,actor,round,r.events.length))return false;
+  const e:SafeEvent={type:ENUMA_PAIR,roundNumber:round,playerId:actor,sourceCardId:sourceId,cardInstanceId:companionId,visibility:actor,
+    details:{attempt:String(nativeRoundAttempt(s)),sourceIndex:String(sourceIndex),companionIndex:String(partnerIndex),
+      sourceSequence:String(src!.playedAtSequence),companionSequence:String(other!.playedAtSequence)}};
+  if(doHasProcessedEvent(r.processedEvents,enumaPenProof(e)))return false;
+  r.events.push(e);appendProcessedKey(r.processedEvents,enumaPenProof(e));return true;
+}
+function provenMoriartyEnumaPair(s:GameState,e:SafeEvent):boolean{
+  const r=s.abilityRuntime!,at=r.events.indexOf(e),d=e.details;
+  if(at<0||e.type!==ENUMA_PAIR||!e.sourceCardId||!e.cardInstanceId||e.sourceCardId===e.cardInstanceId||!e.playerId||e.visibility!==e.playerId||
+    !e.roundNumber||e.roundNumber>s.round.roundNumber||!hasExactKeys(e as unknown as Record<string,unknown>,['type','roundNumber','playerId','sourceCardId','cardInstanceId','visibility','details'])||
+    !d||!hasExactKeys(d,['attempt','sourceIndex','companionIndex','sourceSequence','companionSequence'])||
+    d.attempt!==String(nativeRoundAttempt(s,e.roundNumber,at))||
+    [d.sourceIndex,d.companionIndex,d.sourceSequence,d.companionSequence].some(v=>!(/^(0|[1-9][0-9]*)$/).test(v??'')||!Number.isSafeInteger(Number(v)))||
+    d.sourceIndex===d.companionIndex||!doHasProcessedEvent(r.processedEvents,enumaPenProof(e))||
+    !isHistoricalMoriartySource(s,e.sourceCardId,MORIARTY_S3,e.playerId,e.roundNumber,at))return false;
+  if(e.roundNumber===s.round.roundNumber&&d.attempt===String(nativeRoundAttempt(s))){
+    const a=r.attackPlayFacts?.[Number(d.sourceIndex)],b=r.attackPlayFacts?.[Number(d.companionIndex)];
+    if(a?.instanceId!==e.sourceCardId||a.definitionId!==MORIARTY_S3||a.playerId!==e.playerId||a.round!==e.roundNumber||a.faceDown||
+      b?.instanceId!==e.cardInstanceId||b.playerId!==e.playerId||b.round!==e.roundNumber)return false;
+  }
+  return true;
+}
+export function currentMoriartyEnumaPair(s:GameState,sourceId:string,actor:string,companionId:string):boolean{
+ return !!s.abilityRuntime&&doEventsOfType(s.abilityRuntime.events,ENUMA_PAIR).some(e=>e.type===ENUMA_PAIR&&e.sourceCardId===sourceId&&
+   e.playerId===actor&&e.cardInstanceId===companionId&&e.roundNumber===s.round.roundNumber&&e.details?.attempt===String(nativeRoundAttempt(s))&&
+   e.details.sourceSequence===String(s.abilityRuntime!.cardState[sourceId]?.playedAtSequence)&&
+   e.details.companionSequence===String(s.abilityRuntime!.cardState[companionId]?.playedAtSequence)&&provenMoriartyEnumaPair(s,e));
+}
+export function recordMoriartyEnumaGrant(s:GameState,o:OngoingEffect):boolean{
+ const r=s.abilityRuntime!,copy=liveMoriartyNativeCopy(s,o.sourceCardId,o.controllerId,ENUMA_PEN_CARD,ENUMA_PEN);
+ if(!copy||!currentMoriartyNativeDeclaration(s,o.sourceCardId,o.controllerId,ENUMA_PEN,copy.receiptId)||o.ruleModifiers.length!==1)return false;
+ const e:SafeEvent={type:ENUMA_GRANT,roundNumber:copy.round,sourceCardId:o.sourceCardId,playerId:o.controllerId,abilityId:ENUMA_PEN,
+   triggerEventId:copy.receiptId,visibility:o.controllerId,details:{attempt:String(copy.attempt),grantId:o.id,modifier:JSON.stringify(o.ruleModifiers[0])}};
+ if(doHasProcessedEvent(r.processedEvents,enumaPenProof(e)))return false;
+ r.events.push(e);appendProcessedKey(r.processedEvents,enumaPenProof(e));return true;
+}
+function validMoriartyEnumaHistory(s:GameState,declarations:SafeEvent[]):boolean{
+ const r=s.abilityRuntime!,pairs=doEventsOfType(r.events,ENUMA_PAIR).filter(e=>e.type===ENUMA_PAIR),grants=doEventsOfType(r.events,ENUMA_GRANT).filter(e=>e.type===ENUMA_GRANT);
+ const all=[...pairs,...grants],keys=processedKeysWithPrefix(r.processedEvents,ENUMA_PROOF);
+ if(all.length!==keys.length||new Set(all.map(enumaPenProof)).size!==all.length||all.some(e=>!keys.includes(enumaPenProof(e)))||
+   pairs.some(e=>!provenMoriartyEnumaPair(s,e))||new Set(pairs.map(e=>JSON.stringify([e.roundNumber,e.details?.attempt,e.sourceCardId]))).size!==pairs.length||
+   new Set(grants.map(e=>e.triggerEventId)).size!==grants.length||new Set(grants.map(e=>e.details?.grantId)).size!==grants.length)return false;
+ for(const e of grants){
+   const d=e.details,at=r.events.indexOf(e);
+   if(!d||!e.sourceCardId||!e.playerId||e.visibility!==e.playerId||e.abilityId!==ENUMA_PEN||!e.triggerEventId||!e.roundNumber||
+     !hasExactKeys(d,['attempt','grantId','modifier'])||!hasExactKeys(e as unknown as Record<string,unknown>,['type','roundNumber','sourceCardId','playerId','abilityId','triggerEventId','visibility','details'])||
+     d.attempt!==String(nativeRoundAttempt(s,e.roundNumber,at))||
+     !historicalMoriartyNativeDeclaration(s,e.sourceCardId,e.playerId,ENUMA_PEN,e.roundNumber,e.triggerEventId,at))return false;
+   try{
+     const m=JSON.parse(d.modifier??'null');
+     if(!m||m.controllerId!==e.playerId||typeof m.sourceCardId!=='string'||!m.definition||
+       (m.definition.rule==='attack.currentPower'?
+         m.definition.operation!=='multiply'||m.definition.value!==2||!pairs.some(p=>p.sourceCardId===e.sourceCardId&&p.cardInstanceId===m.sourceCardId&&
+           p.playerId===e.playerId&&p.roundNumber===e.roundNumber&&p.details?.attempt===d.attempt&&p.details?.sourceSequence===String(m.definition.scope?.enumaPlaySequence)&&
+           p.details?.companionSequence===String(m.definition.scope?.companionPlaySequence)&&r.events.indexOf(p)<at):
+         m.definition.rule!=='enkidu_enuma_lock_battlefield'||m.sourceCardId!==e.sourceCardId||!s.map.locations.some(l=>l.id===m.definition.scope?.locationId)))return false;
+   }catch{return false;}
+ }
+ const live=new Set<string>();
+ for(const o of r.ongoingEffects.filter(o=>o.abilityId===ENUMA_PEN&&s.cards.some(c=>c.instanceId===o.sourceCardId&&c.definitionId===MORIARTY_S3))){
+   const copy=liveMoriartyNativeCopy(s,o.sourceCardId,o.controllerId,ENUMA_PEN_CARD,ENUMA_PEN),e=copy&&grants.find(e=>e.triggerEventId===copy.receiptId&&e.details?.grantId===o.id);
+   if(!e||live.has(o.id)||o.starts!=='immediate'||o.duration!=='this_round'||o.startRound!==s.round.roundNumber||
+     o.expiresAtRound!==o.startRound+1||o.cleanup!=='expire_after_duration'||o.sourceMustRemainActive!==true||o.publicZones.length||
+     o.ruleModifiers.length!==1||JSON.stringify(o.ruleModifiers[0])!==e.details?.modifier)return false;
+   live.add(o.id);
+ }
+ return declarations.filter(e=>e.abilityId===ENUMA_PEN).every(d=>grants.filter(e=>e.triggerEventId===d.triggerEventId&&e.sourceCardId===d.sourceCardId).length===1);
+}
 function validMoriartyNativeDeclarations(s:GameState):boolean {
   const r=s.abilityRuntime;if(!r)return true;
   const declarations=doEventsOfType(r.events,MORIARTY_NATIVE_DECLARED).filter(e=>e.type===MORIARTY_NATIVE_DECLARED);
   const keys=declarations.map(nativeDeclarationProof),registered=processedKeysWithPrefix(r.processedEvents,PEN_NATIVE_PROOF);
-  if(!validMoriartyCarmillaHistory(s,declarations)||!validMoriartyCrownHistory(s,declarations)||!validMoriartyArmamentHistory(s,declarations))return false;
+  if(!validMoriartyCarmillaHistory(s,declarations)||!validMoriartyCrownHistory(s,declarations)||!validMoriartyArmamentHistory(s,declarations)||!validMoriartyEnumaHistory(s,declarations))return false;
   if(keys.length!==registered.length||new Set(keys).size!==keys.length||keys.some(k=>!doHasProcessedEvent(r.processedEvents,k)))return false;
   const seen=new Set<string>();
   for(const e of declarations){

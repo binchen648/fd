@@ -367,6 +367,9 @@ import {
   moriartyPenArmamentTop,
   recordMoriartyArmamentStack,
   recordMoriartyArmamentExit,
+  recordMoriartyEnumaPair,
+  currentMoriartyEnumaPair,
+  recordMoriartyEnumaGrant,
   getActiveMoriartyPenCopy,
   historicalMoriartyDelegatedCopy,
   isEffectiveMoriartyAmplifiedSkill,
@@ -2623,6 +2626,10 @@ function sourceBoundOngoingIsLive(s: GameState, ongoing: OngoingEffect): boolean
 }
 function enumaOngoingLive(s:GameState,o:OngoingEffect):boolean {
  if(o.abilityId!==ENKIDU_ENUMA)return true;
+ if(s.cards.some(c=>c.instanceId===o.sourceCardId&&c.definitionId===MORIARTY_S3)){
+   const copy=liveMoriartyNativeCopy(s,o.sourceCardId,o.controllerId,ENKIDU_CHAINS_CARD,ENKIDU_ENUMA);
+   if(!copy||!currentMoriartyNativeDeclaration(s,o.sourceCardId,o.controllerId,ENKIDU_ENUMA,copy.receiptId))return false;
+ }
  const states=runtime(s).cardState, src=states[o.sourceCardId], m=o.ruleModifiers[0], scope=node(m?.definition.scope);
  if(o.ruleModifiers.length!==1 || !src || !Number.isSafeInteger(src.playedAtSequence) || scope.enumaPlaySequence!==src.playedAtSequence)return false;
  if(m?.definition.rule===ENKIDU_ENUMA_LOCK)return player(s,o.controllerId).locationId===scope.locationId && isBattlefield(s,str(scope.locationId)) && !isClosedBattlefield(s,str(scope.locationId));
@@ -5624,7 +5631,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
   if (target.id===MEDUSA_BELLEROPHON_TARGET) return ctx.abilityId===MEDUSA_BELLEROPHON_ABILITY
     ? bellerophonOptions(s,ctx,abilityDefinition(s,ctx.sourceCardId,ctx.abilityId)).map(o=>o.id) : [];
   if (target.id===ENKIDU_ENUMA_OPTION || target.id===ENKIDU_ENUMA_COMPANION) {
-    const a=definition(s,ctx.sourceCardId)?.abilities.find(a=>a.id===ctx.abilityId);
+    const a=(card(s,ctx.sourceCardId).definitionId===MORIARTY_S3?availableCardAbilities(s,ctx.sourceCardId):definition(s,ctx.sourceCardId)?.abilities)?.find(a=>a.id===ctx.abilityId);
     if (!a || !enumaReady(s,ctx.sourceCardId,a)) return [];
     const pairs=enumaCompanions(s,ctx.sourceCardId,ctx.controllerId);
     if (target.id===ENKIDU_ENUMA_COMPANION) return pairs;
@@ -6935,7 +6942,8 @@ function noblePhantasmBound(s:GameState, playerId:string, cardId:string):boolean
   const receiver=player(s,playerId);
   if (getEffectiveCardAttributes(s,cardId).includes('宝具') && liveOngoing(s).some(o=>{
     if(o.abilityId!==ENKIDU_ENUMA || o.controllerId===playerId || o.startRound!==s.round.roundNumber || !o.sourceMustRemainActive) return false;
-    const source=s.cards.find(c=>c.instanceId===o.sourceCardId && c.definitionId===ENKIDU_CHAINS_CARD && c.controllerPlayerId===o.controllerId);
+    const source=s.cards.find(c=>c.instanceId===o.sourceCardId && (c.definitionId===ENKIDU_CHAINS_CARD||c.definitionId===MORIARTY_S3&&
+      !!liveMoriartyNativeCopy(s,c.instanceId,o.controllerId,ENKIDU_CHAINS_CARD,ENKIDU_ENUMA)) && c.controllerPlayerId===o.controllerId);
     const issuer=player(s,o.controllerId);
     return !!source && issuer.status==='active' && isBattlefield(s,issuer.locationId) && receiver.locationId===issuer.locationId &&
       o.ruleModifiers.some(m=>m.definition.rule===ENKIDU_ENUMA_LOCK && node(m.definition.scope).locationId===issuer.locationId);
@@ -8225,8 +8233,9 @@ function enumaBatchFlag(s:GameState,sourceId:string,companionId:string):string|n
 }
 function enumaReady(s:GameState,sourceId:string,a:AuthoringAbility):boolean {
  const c=card(s,sourceId), p=player(s,c.controllerPlayerId);
- return isEnkiduEnuma(a,c.definitionId) && c.ownerPlayerId===p.id &&
-   p.servantCardId===namedServantForMeltCopy(s,c,'servant.enkidu') &&
+ const copied=c.definitionId===MORIARTY_S3&&!!liveMoriartyNativeCopy(s,sourceId,p.id,ENKIDU_CHAINS_CARD,ENKIDU_ENUMA,(st,id)=>Boolean(cardTextSuppressionSource(st,id)));
+ return isEnkiduEnuma(a,copied?ENKIDU_CHAINS_CARD:c.definitionId) && c.ownerPlayerId===p.id &&
+   (copied?committedFaceUpAttackPlayIndex(s,c,p.id)!==undefined:p.servantCardId===namedServantForMeltCopy(s,c,'servant.enkidu')) &&
    p.status==='active' && c.zone==='attack_area' && active(s,sourceId) && !runtime(s).cardState[sourceId]?.faceDown &&
    runtime(s).cardState[sourceId]?.playedRound===s.round.roundNumber && Number.isSafeInteger(runtime(s).cardState[sourceId]?.playedAtSequence) &&
    phase(s)==='action' && !runtime(s).preventEffects;
@@ -8239,7 +8248,8 @@ function enumaCompanions(s:GameState,sourceId:string,controllerId:string):string
  return s.cards.filter(c=>{
    if(c.instanceId===sourceId || c.zone!=='attack_area' || c.controllerPlayerId!==controllerId || !hasEnumaCompanionPower(s,c.instanceId)) return false;
    const key=enumaBatchFlag(s,sourceId,c.instanceId);
-   return !!key && runtime(s).usedAbilities[key]===s.round.roundNumber;
+   return !!key && runtime(s).usedAbilities[key]===s.round.roundNumber&&
+     (card(s,sourceId).definitionId!==MORIARTY_S3||currentMoriartyEnumaPair(s,sourceId,controllerId,c.instanceId));
  }).map(c=>c.instanceId);
 }
 function bradamanteRingQuotes(s: GameState, ctx: EffectContext, ability: AuthoringAbility): Record<string,number> {
@@ -19236,7 +19246,9 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     case ENKIDU_ENUMA_DOUBLE:
     case ENKIDU_ENUMA_LOCK: {
       if(!enumaReady(s,ctx.sourceCardId,a))reject('illegal_action','Enuma Elish requires a live paid attack in the action phase');
-      const r=runtime(s);
+      const r=runtime(s),isPen=card(s,ctx.sourceCardId).definitionId===MORIARTY_S3;
+      if(isPen&&!recordMoriartyNativeDeclaration(s,ctx.sourceCardId,p.id,a.id,(st,id)=>Boolean(cardTextSuppressionSource(st,id))))
+        reject('invalid_source','Copied Enuma requires a real native declaration');
       if (effect.type===ENKIDU_ENUMA_DOUBLE) {
         const ids=ctx.selections[ENKIDU_ENUMA_COMPANION]??[];
         if ((ctx.selections[ENKIDU_ENUMA_OPTION]??[])[0]!=='double' ||
@@ -19256,6 +19268,8 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           cleanup:'expire_after_duration',sourceMustRemainActive:true,publicZones:[],
           ruleModifiers:[{sourceCardId:ctx.sourceCardId,controllerId:p.id,definition:{rule:ENKIDU_ENUMA_LOCK,scope:{locationId:loc,enumaPlaySequence:r.cardState[ctx.sourceCardId]?.playedAtSequence}}}]});
       }
+      if(isPen&&!recordMoriartyEnumaGrant(s,r.ongoingEffects[r.ongoingEffects.length-1]!))
+        reject('invalid_state','Copied Enuma requires actual settled grant');
       break;
     }
     case ENKIDU_CHAINS_EFFECT: {
@@ -34821,11 +34835,15 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
   if(quota==='regular' && turn?.regularPlay==='pending')recordWheelRegularAttack(s,playerId,regularAttacks.map(c=>c.cardInstanceId));
   if (quota==='regular' && turn?.regularPlay==='pending' && regularAttacks.length===2) {
     for (const own of regularAttacks) {
-      if (own.faceDown || !definition(s,own.cardInstanceId)?.abilities.some(a=>isEnkiduEnuma(a,definition(s,own.cardInstanceId)!.id))) continue;
+      const pen=card(s,own.cardInstanceId).definitionId===MORIARTY_S3;
+      if (own.faceDown || !pen&&!definition(s,own.cardInstanceId)?.abilities.some(a=>isEnkiduEnuma(a,definition(s,own.cardInstanceId)!.id))) continue;
       const partner=regularAttacks.find(other=>other.cardInstanceId!==own.cardInstanceId)!;
       if (!hasEnumaCompanionPower(s,partner.cardInstanceId)) continue;
       const key=enumaBatchFlag(s,own.cardInstanceId,partner.cardInstanceId);
-      if(key)runtime(s).usedAbilities[key]=s.round.roundNumber;
+      if(key){
+        runtime(s).usedAbilities[key]=s.round.roundNumber;
+        if(pen&&!recordMoriartyEnumaPair(s,playerId,own.cardInstanceId,partner.cardInstanceId))reject('invalid_state','Copied Enuma pair requires actual regular play');
+      }
     }
   }
   if (sasakiSource) settleSasakiTripleBlade(s, playerId, sasakiSource.cardInstanceId);
