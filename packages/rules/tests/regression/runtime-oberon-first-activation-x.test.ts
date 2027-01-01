@@ -6,6 +6,7 @@ import {validateOpeningDeckMembership} from '../../src/ability/opening-deck-memb
 import {compileExecutableCardPack,assertExecutableCardPack} from '../../src/ability/executable-card-pack';
 import {loadAuthoringJson} from '../../src/ability/loader';
 import {dissolveTemporaryAttacks} from '../../src/ability/temporary-attacks';
+import {rotateSeiBasicHistory} from '../../src/ability/sei-shonagon-abilities';
 import {calculateCardPower,initializeActionTurns,resolveEffect,processAbilityEvent,evaluateFormula} from '../../src/ability/interpreter';
 const S1='servant.oberon.skill.sc-oberon-1',S2='servant.oberon.skill.sc-oberon-2';
 const X={formulaRef:'card.storedValue',id:'first_activation_round'};
@@ -21,7 +22,11 @@ function input(withPower=true,nested=false){
  return input;
 }
 function actionRound(session:ReturnType<typeof createMatchSession>,round:number,playerId:string){
- const s=session.state,p=s.players.find(p=>p.id===playerId)!;s.round={roundNumber:round,activePhase:'action',prioritySeat:p.seat};s.modeState={};
+ const s=session.state,p=s.players.find(p=>p.id===playerId)!;
+ // Emulate the production round transition for real recorded basic plays before resetting fixture-local state.
+ if(round!==s.round.roundNumber)rotateSeiBasicHistory(s,round);
+ const seiBasicHistory=s.modeState?.seiBasicHistory;
+ s.round={roundNumber:round,activePhase:'action',prioritySeat:p.seat};s.modeState=seiBasicHistory===undefined?{}:{seiBasicHistory};
  const r=s.abilityRuntime!;r.hostRequests=[];r.responseWindows=[];delete r.pendingDecision;r.attackPlayFacts=[];r.playCounters={round,cardsPlayedByPlayer:{},faceUpCardsPlayedByPlayer:{},attacksDeclaredByPlayer:{}};
  initializeActionTurns(s);expect(session.dispatchPlayerAction(playerId,{type:'skip_normal_move'}).ok).toBe(true);
 }
@@ -64,7 +69,11 @@ describe('native first activation fixes permanent round X',()=>{
  });
  it('pays printed3mana, fixes actual power2, and keeps2 after round3 and restore',async()=>{
   const {session,s,source,actor,restoreMatchSession}=await setup(true,2,3);expect(play(session,actor.id,source.instanceId).ok).toBe(true);expect(s.players.find(p=>p.id===actor.id)!.mana).toBe(0);
-  expect(calculateCardPower(s,source.instanceId).value).toBe(2);actionRound(session,3,actor.id);expect(calculateCardPower(s,source.instanceId).value).toBe(2);
+  expect(calculateCardPower(s,source.instanceId).value).toBe(2);
+  const playedHistory=structuredClone(s.modeState!.seiBasicHistory as {current:{round:number;rows:unknown[]}});
+  expect(playedHistory.current.round).toBe(2);expect(playedHistory.current.rows).toHaveLength(1);
+  actionRound(session,3,actor.id);expect(calculateCardPower(s,source.instanceId).value).toBe(2);
+  expect(s.modeState!.seiBasicHistory).toEqual({previous:playedHistory.current});
   const snapshot=JSON.parse(JSON.stringify(session.serializeSession()));
   expect(()=>assertExecutableCardPack(snapshot.state.abilityRuntime.pack,JSON.parse(readFileSync('data/generated/fd-playtest-v1.content-library.json','utf8')))).not.toThrow();
   expect(snapshot.replaySnapshots.length).toBeGreaterThan(0);
@@ -77,6 +86,7 @@ describe('native first activation fixes permanent round X',()=>{
   }
   const restored=restoreMatchSession(snapshot);
   expect(calculateCardPower(restored.state,source.instanceId).value).toBe(2);
+  expect(restored.state.modeState!.seiBasicHistory).toEqual({previous:playedHistory.current});
   expect(restored.state.abilityRuntime!.openingDeckMembership).toEqual(snapshot.state.abilityRuntime.openingDeckMembership);
   expect(validateOpeningDeckMembership(restored.state)).toBe(true);
  });
