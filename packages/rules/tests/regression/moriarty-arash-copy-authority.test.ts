@@ -62,4 +62,10 @@ it.each([true,false])('copied Clairvoyance uses actual basic target, common prin
  expect(settled()).toHaveLength(match?1:0);
  if(match)expect(settled()[0]?.ruleModifiers[0]?.definition.value).toBe(3);
  room=restoreMatchSession(room.serializeSession(),auth);s=room.state;expect(settled()).toHaveLength(match?1:0);
+ if(match){
+   const actual=settled()[0]!;
+   expect(s.abilityRuntime!.events.find(e=>e.type==='arash_clairvoyance_discarded'&&e.sourceCardId===pen)?.details?.grantId).toBe(actual.id);
+   s.abilityRuntime!.ongoingEffects.push({...structuredClone(actual),id:'arash-clairvoyance-power-999999'});
+   expect(()=>restoreMatchSession(room.serializeSession(),auth)).toThrow();
+ }
 },30000);

@@ -362,6 +362,8 @@ import {
   isEffectiveMoriartyPenCopy,
   liveMoriartyNativeCopy,
   recordMoriartyNativeDeclaration,
+  recordMoriartyBlessedHeroPick,
+  recordMoriartyJudgmentResolution,
   recordCopiedArashDiscard,
   currentMoriartyNativeDeclaration,
   recordMoriartyProphecyResolution,
@@ -470,6 +472,7 @@ import {
   ARJUNA_BLESSED_HERO_EFFECT,
   ARJUNA_BLESSED_HERO_PLAY_TARGET,
   ARJUNA_BLESSED_HERO_TARGET,
+  ARJUNA_S3,
   ARJUNA_JUDGMENT_ABILITY,
   ARJUNA_JUDGMENT_DEFEAT_EVENT,
   ARJUNA_JUDGMENT_EFFECT,
@@ -487,9 +490,9 @@ import {
   buildArjunaBlessedHeroPlayDecision,
   buildArjunaProphecyDiscardDecision,
   arjunaArmedSources,
-  isNativeArjunaS1Source,
+  isArjunaS1AbilitySource,
   isArjunaS2AbilitySource,
-  isNativeArjunaS3Source,
+  isArjunaS3AbilitySource,
   validArjunaBlessedHeroPlayDecision,
   validArjunaProphecyDiscardDecision,
   validArjunaProphecyWindow,
@@ -5485,7 +5488,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
       .sort();
   }
   if (ctx.abilityId === ARJUNA_BLESSED_HERO_ABILITY && target.id === ARJUNA_BLESSED_HERO_TARGET) {
-    if (!isNativeArjunaS1Source(s, ctx.sourceCardId, ctx.controllerId, ctx.abilityId)) return [];
+    if (!isArjunaS1AbilitySource(s, ctx.sourceCardId, ctx.controllerId, ctx.abilityId,(st,id)=>Boolean(cardTextSuppressionSource(st,id)))) return [];
     return arjunaBasicCardCandidates(s, ctx.controllerId);
   }
   if (ctx.abilityId === ARJUNA_PROPHECY_ABILITY && target.id === ARJUNA_PROPHECY_DISCARD_TARGET) {
@@ -7638,7 +7641,7 @@ function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbilit
    }
  }
  if (a.id === ARJUNA_BLESSED_HERO_ABILITY || a.effects.some(e => e.type === ARJUNA_BLESSED_HERO_EFFECT)) {
-   if (!isNativeArjunaS1Source(s, sourceId, ctx.controllerId, a.id)) {
+   if (!isArjunaS1AbilitySource(s, sourceId, ctx.controllerId, a.id,(st,id)=>Boolean(cardTextSuppressionSource(st,id)))) {
      return {code:'invalid_source',message:'Blessed Hero requires Arjuna native passive skill'};
    }
    if (arjunaBasicCardCandidates(s, ctx.controllerId).length === 0) {
@@ -7669,7 +7672,7 @@ function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbilit
    }
  }
  if (a.id === ARJUNA_JUDGMENT_ABILITY || a.effects.some(e => e.type === ARJUNA_JUDGMENT_EFFECT)) {
-   if (!isNativeArjunaS3Source(s, sourceId, ctx.controllerId, a.id)) {
+   if (!isArjunaS3AbilitySource(s, sourceId, ctx.controllerId, a.id,(st,id)=>Boolean(cardTextSuppressionSource(st,id)))) {
      return {code:'invalid_source',message:'Judgment requires active native Pashupata'};
    }
    const bf = player(s, ctx.controllerId).locationId && groupLocation(s, player(s, ctx.controllerId).locationId!);
@@ -11303,7 +11306,7 @@ function canPlayEffectFromHandOrDeck(s: GameState, playerId: string, cardInstanc
   return canPlayEffectCardCandidate(s, playerId, cardInstanceId, CHLOE_UBW_PLAY_SPEC.sourceZones);
 }
 function arjunaBlessedHeroProjectedCandidates(s: GameState, pending: PendingDecision): string[] {
-  if (!validArjunaBlessedHeroPlayDecision(s, pending)) return [];
+  if (!validArjunaBlessedHeroPlayDecision(s, pending,(st,id)=>Boolean(cardTextSuppressionSource(st,id)))) return [];
   const pickedCardId = typeof pending.target.pickedCardId === 'string'
     ? pending.target.pickedCardId
     : pending.context.selections.arjunaPickedCard?.[0];
@@ -14423,7 +14426,7 @@ export function settleHalfPowerDefeats(s:GameState,battlefield:LocationId,powers
     recordDirectEffectDefeat(s,ctx,battlefield,targets);
   }
 }
-function recordDirectEffectDefeat(s: GameState, ctx: EffectContext, battlefieldId: LocationId, targetPlayerIds: string[]): void {
+function recordDirectEffectDefeat(s: GameState, ctx: EffectContext, battlefieldId: LocationId, targetPlayerIds: string[],penJudgmentReceiptId?:string): void {
   const r = runtime(s);
   const committed = appendRoundEffectDefeat(s, {
     battlefieldId, controllerId: ctx.controllerId, sourceCardId: ctx.sourceCardId,
@@ -14433,6 +14436,9 @@ function recordDirectEffectDefeat(s: GameState, ctx: EffectContext, battlefieldI
   if(ctx.abilityId===PARVATI_DEFEAT&&card(s,ctx.sourceCardId).definitionId===MORIARTY_S3&&
     !recordCopiedParvatiDefeat(s,ctx.sourceCardId,ctx.controllerId,battlefieldId,committed.assignedTargetIds,(st,id)=>Boolean(cardTextSuppressionSource(st,id))))
     reject('invalid_source','Missing copied Trishula defeat receipt');
+  if(ctx.abilityId===ARJUNA_JUDGMENT_ABILITY&&card(s,ctx.sourceCardId).definitionId===MORIARTY_S3&&
+    (!penJudgmentReceiptId||!recordMoriartyJudgmentResolution(s,ctx.sourceCardId,ctx.controllerId,penJudgmentReceiptId,battlefieldId,committed.assignedTargetIds)))
+    reject('invalid_source','Missing copied Judgment actual defeat receipt');
   const { ordinal, receiptTargetIds: newlyDefeated } = committed;
   for (const playerId of newlyDefeated) r.events.push({type:'effect_defeat_applied',
     playerId,controllerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,battlefieldId});
@@ -18454,11 +18460,12 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         cardInstanceId: topCard.instanceId,
         details: { selectedCardId: targetId, matched: String(matched) },
       };
-      if(copied&&!recordCopiedArashDiscard(s,discarded,topBase,selectedBase))reject('invalid_source','Copied Clairvoyance discard missing receipt');
+      const grantId=copied&&matched?nextId(s,'arash-clairvoyance-power'):undefined;
+      if(copied&&!recordCopiedArashDiscard(s,discarded,topBase,selectedBase,grantId))reject('invalid_source','Copied Clairvoyance discard missing receipt');
       r.events.push(discarded);
       if (matched) {
         r.ongoingEffects.push({
-          id: nextId(s, 'arash-clairvoyance-power'),
+          id: grantId??nextId(s, 'arash-clairvoyance-power'),
           sourceCardId: ctx.sourceCardId,
           abilityId: ctx.abilityId,
           controllerId: p.id,
@@ -18685,17 +18692,22 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       break;
     }
     case ARJUNA_BLESSED_HERO_EFFECT: {
-      if (!isNativeArjunaS1Source(s, ctx.sourceCardId, p.id, ctx.abilityId)) {
+      if (!isArjunaS1AbilitySource(s, ctx.sourceCardId, p.id, ctx.abilityId,(st,id)=>Boolean(cardTextSuppressionSource(st,id)))) {
         reject('invalid_source', 'Blessed Hero requires Arjuna native passive skill');
       }
       const chosenId = (ctx.selections[ARJUNA_BLESSED_HERO_TARGET] ?? [])[0];
       if (!chosenId || !arjunaBasicCardCandidates(s, p.id).includes(chosenId)) {
         reject('illegal_target', 'Select one basic card from your deck or discard');
       }
-      const picked = card(s, chosenId);
-      const fromDeck = picked.zone === 'deck';
-      moveCard(s, chosenId, 'hand');
-      if (fromDeck) shuffle(s, p.id);
+      const picked=card(s,chosenId),fromZone=picked.zone,fromDeck=fromZone==='deck';
+      const copied=card(s,ctx.sourceCardId).definitionId===MORIARTY_S3;
+      const suppression=(st:GameState,id:string)=>Boolean(cardTextSuppressionSource(st,id));
+      if(copied&&!recordMoriartyNativeDeclaration(s,ctx.sourceCardId,p.id,ARJUNA_BLESSED_HERO_ABILITY,suppression))
+        reject('invalid_source','Copied Blessed Hero declaration is not committed');
+      const moved=moveCard(s,chosenId,'hand');
+      if(copied&&(moved!==1||!recordMoriartyBlessedHeroPick(s,ctx.sourceCardId,p.id,chosenId,fromZone,suppression)))
+        reject('invalid_source','Missing copied Blessed Hero actual pick receipt');
+      if(fromDeck)shuffle(s,p.id);
       const canOfferPlay = canPlayEffectCardCandidate(s, p.id, chosenId, ['hand'], undefined, 2);
       if (canOfferPlay && !r.pendingDecision) {
         r.pendingDecision = buildArjunaBlessedHeroPlayDecision(ctx, nextId(s, 'arjuna-blessed-hero-play'), chosenId);
@@ -18718,7 +18730,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       break;
     }
     case ARJUNA_JUDGMENT_EFFECT: {
-      if (!isNativeArjunaS3Source(s, ctx.sourceCardId, p.id, ctx.abilityId)) {
+      if (!isArjunaS3AbilitySource(s, ctx.sourceCardId, p.id, ctx.abilityId,(st,id)=>Boolean(cardTextSuppressionSource(st,id)))) {
         reject('invalid_source', 'Judgment requires active native Pashupata');
       }
       const battlefield = p.locationId && groupLocation(s, p.locationId);
@@ -18726,6 +18738,12 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         reject('invalid_state', 'Judgment requires controller at a battlefield');
       }
       // Owner ruling A5 (2026-12-30): close all active 【幸运】 of ALL battle participants at Arjuna's battlefield (self + engaged opponents, respecting protection/close-forbid).
+      const suppression=(st:GameState,id:string)=>Boolean(cardTextSuppressionSource(st,id));
+      const copied=card(s,ctx.sourceCardId).definitionId===MORIARTY_S3?
+        liveMoriartyNativeCopy(s,ctx.sourceCardId,p.id,ARJUNA_S3,ARJUNA_JUDGMENT_ABILITY,suppression):undefined;
+      if(card(s,ctx.sourceCardId).definitionId===MORIARTY_S3&&
+        (!copied||!recordMoriartyNativeDeclaration(s,ctx.sourceCardId,p.id,ARJUNA_JUDGMENT_ABILITY,suppression)))
+        reject('invalid_source','Copied Judgment declaration is not committed');
       const participantIds = new Set(
         s.players
           .filter(pl =>
@@ -18766,7 +18784,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           battlefieldId: battlefield,
           details: { round: String(s.round.roundNumber), targetIds: JSON.stringify(targets) },
         });
-        recordDirectEffectDefeat(s, ctx, battlefield, targets);
+        recordDirectEffectDefeat(s, ctx, battlefield, targets,copied?.receiptId);
       }
       break;
     }
@@ -21151,7 +21169,7 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
   if(decision.context.abilityId===SKADI_HURRICANE) return validSkadiHurricaneDecision(s,decision);
   if (decision.target.id===HIJIKATA_LAW_ORDER) return validHijikataLawOrder(s,decision);
   if(decision.target.id==='zouken-siphon-loser') return exactRestoreValue(decision,zoukenSiphonDecision(s,decision.context,decision.id));
-  if (decision.target.id === ARJUNA_BLESSED_HERO_PLAY_TARGET) return validArjunaBlessedHeroPlayDecision(s, decision);
+  if (decision.target.id === ARJUNA_BLESSED_HERO_PLAY_TARGET) return validArjunaBlessedHeroPlayDecision(s, decision,(st,id)=>Boolean(cardTextSuppressionSource(st,id)));
   if (decision.target.id === ARJUNA_PROPHECY_DISCARD_TARGET) return validArjunaProphecyDiscardDecision(s, decision, (st,id)=>Boolean(cardTextSuppressionSource(st,id)));
   if (decision.target.id === CHLOE_UBW_PLAY_TARGET) return validChloeUbwPlayDecision(s, decision, unmodifiedPrintedAttackRank, canPlayEffectFromHandOrDeck);
     if (decision.context.abilityId===CARMILLA_TORTURE) return validCarmillaTortureDecision(s,decision);

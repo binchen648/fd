@@ -795,6 +795,8 @@ const PEN_NATIVE_CLAUSES: Readonly<Record<string,string>> = {
   'sc-chloe-2.projection-magic':'servant.chloe.skill.sc-chloe-2',
   'sc-sasaki-2.same-battlefield-silence':'servant.sasaki.skill.sc-sasaki-2',
   'sc-arash-2.clairvoyance-power':'servant.arash.skill.sc-arash-2',
+  'sc-arjuna-1.blessed-hero':'servant.arjuna.skill.sc-arjuna-1',
+  'sc-arjuna-3.judgment':'servant.arjuna.skill.sc-arjuna-3',
 };
 const PEN_LIVE_RESIDUALS:Readonly<Record<string,string>>={
   'sc-emiya-1.ubw-residual':'servant.emiya.skill.sc-emiya-1',
@@ -952,17 +954,100 @@ function copiedArashDiscardProof(e:SafeEvent):string{
   return ARASH_COPY_DISCARD_PROOF+JSON.stringify([e.playerId,e.sourceCardId,e.abilityId,e.cardInstanceId,e.roundNumber,e.details]);
 }
 /** Actual native Clairvoyance discard settles once with the printed read results from the common authority. */
-export function recordCopiedArashDiscard(s:GameState,e:SafeEvent,top:number|undefined,selected:number|undefined):boolean{
+export function recordCopiedArashDiscard(s:GameState,e:SafeEvent,top:number|undefined,selected:number|undefined,grantId:string|undefined):boolean{
   const r=s.abilityRuntime,ability='sc-arash-2.clairvoyance-power';
   if(!r||!e.sourceCardId||!e.playerId||!e.cardInstanceId||e.abilityId!==ability||!e.details?.selectedCardId)return false;
   const copy=liveMoriartyNativeCopy(s,e.sourceCardId,e.playerId,'servant.arash.skill.sc-arash-2',ability);
   const declaration=copy&&currentMoriartyNativeDeclaration(s,e.sourceCardId,e.playerId,ability,copy.receiptId);
   if(!copy||!declaration||!s.cards.some(c=>c.instanceId===e.cardInstanceId&&c.ownerPlayerId===e.playerId&&c.zone==='discard'))return false;
   e.roundNumber=copy.round;e.details={...e.details,copyReceiptId:copy.receiptId,attempt:String(copy.attempt),
-    topRank:top===undefined?'undefined':String(top),selectedRank:selected===undefined?'undefined':String(selected),fromZone:'deck',toZone:'discard'};
+    topRank:top===undefined?'undefined':String(top),selectedRank:selected===undefined?'undefined':String(selected),fromZone:'deck',toZone:'discard',grantId:grantId??''};
   if(doHasProcessedEvent(r.processedEvents,copiedArashDiscardProof(e)))return false;
   appendProcessedKey(r.processedEvents,copiedArashDiscardProof(e));return true;
 }
+const BLESSED_PEN='sc-arjuna-1.blessed-hero',JUDGMENT_PEN='sc-arjuna-3.judgment';
+const BLESSED_PICK='moriarty_pen_blessed_hero_picked',JUDGMENT_RESOLVED='moriarty_pen_judgment_resolved';
+const ARJUNA_DIRECT_PROOF='moriarty-pen-arjuna-direct-proof:';
+function arjunaDirectProof(e:SafeEvent):string {
+  return ARJUNA_DIRECT_PROOF+JSON.stringify([e.type,e.roundNumber,e.playerId,e.sourceCardId,e.abilityId,e.triggerEventId,e.visibility??null,
+    e.cardInstanceId??null,e.fromZone??null,e.toZone??null,e.battlefieldId??null,e.details]);
+}
+function appendArjunaDirect(s:GameState,e:SafeEvent):boolean {
+  const r=s.abilityRuntime!;
+  if(doEventsOfType(r.events,e.type).some(x=>x.type===e.type&&x.triggerEventId===e.triggerEventId)||
+     doHasProcessedEvent(r.processedEvents,arjunaDirectProof(e)))return false;
+  r.events.push(e);appendProcessedKey(r.processedEvents,arjunaDirectProof(e));return true;
+}
+export function recordMoriartyBlessedHeroPick(s:GameState,sourceId:string,actor:string,cardId:string,fromZone:string,
+  suppressed?:PenTextSuppression):boolean {
+  const r=s.abilityRuntime,copy=liveMoriartyNativeCopy(s,sourceId,actor,PEN_NATIVE_CLAUSES[BLESSED_PEN]!,BLESSED_PEN,suppressed);
+  const picked=s.cards.find(c=>c.instanceId===cardId);
+  if(!r||!copy||!picked||picked.ownerPlayerId!==actor||picked.zone!=='hand'||
+     !['deck','discard'].includes(fromZone)||r.pack.cards[picked.definitionId]?.cardType!=='basic_attack'||
+     !currentMoriartyNativeDeclaration(s,sourceId,actor,BLESSED_PEN,copy.receiptId))return false;
+  return appendArjunaDirect(s,{type:BLESSED_PICK,roundNumber:copy.round,playerId:actor,sourceCardId:sourceId,
+    abilityId:BLESSED_PEN,triggerEventId:copy.receiptId,visibility:actor,cardInstanceId:cardId,fromZone,toZone:'hand',
+    details:{attempt:String(copy.attempt),definitionId:picked.definitionId}});
+}
+function provenArjunaDirect(s:GameState,e:SafeEvent):boolean {
+  const r=s.abilityRuntime,at=r?.events.indexOf(e)??-1,d=e.details;
+  if(!r||at<0||!e.playerId||!e.sourceCardId||!e.triggerEventId||!Number.isSafeInteger(e.roundNumber)||
+     e.roundNumber!<1||e.roundNumber!>s.round.roundNumber||!d||
+     d.attempt!==String(nativeRoundAttempt(s,e.roundNumber!,at))||
+     !doHasProcessedEvent(r.processedEvents,arjunaDirectProof(e)))return false;
+  if(e.type===BLESSED_PICK){
+    return e.abilityId===BLESSED_PEN&&e.visibility===e.playerId&&!!e.cardInstanceId&&
+      !!e.fromZone&&['deck','discard'].includes(e.fromZone)&&e.toZone==='hand'&&
+      hasExactKeys(e as unknown as Record<string,unknown>,['type','roundNumber','playerId','sourceCardId','abilityId','triggerEventId','visibility','cardInstanceId','fromZone','toZone','details'])&&
+      hasExactKeys(d,['attempt','definitionId'])&&!!d.definitionId&&r.pack.cards[d.definitionId]?.cardType==='basic_attack'&&
+      s.cards.some(c=>c.instanceId===e.cardInstanceId&&c.definitionId===d.definitionId)&&
+      !!historicalMoriartyNativeDeclaration(s,e.sourceCardId,e.playerId,BLESSED_PEN,e.roundNumber!,e.triggerEventId,at);
+  }
+  if(e.type!==JUDGMENT_RESOLVED||e.abilityId!==JUDGMENT_PEN||!e.battlefieldId||
+     !s.map.locations.some(l=>l.id===e.battlefieldId)||
+     !hasExactKeys(e as unknown as Record<string,unknown>,['type','roundNumber','playerId','sourceCardId','abilityId','triggerEventId','battlefieldId','details'])||
+     !hasExactKeys(d,['attempt','targetIds'])||
+     !historicalMoriartyNativeDeclaration(s,e.sourceCardId,e.playerId,JUDGMENT_PEN,e.roundNumber!,e.triggerEventId,at))return false;
+  let ids:unknown; try{ids=JSON.parse(d.targetIds??'');}catch{return false;}
+  if(!Array.isArray(ids)||!ids.length||new Set(ids).size!==ids.length||ids.some(id=>typeof id!=='string'||id===e.playerId||!s.players.some(p=>p.id===id))||
+     d.targetIds!==JSON.stringify(ids))return false;
+  return doEventsOfType(r.events,'arjuna_judgment_defeat').some(x=>x.type==='arjuna_judgment_defeat'&&
+    r.events.indexOf(x)<at&&x.playerId===e.playerId&&x.sourceCardId===e.sourceCardId&&x.abilityId===JUDGMENT_PEN&&
+    x.battlefieldId===e.battlefieldId&&x.details?.round===String(e.roundNumber)&&x.details.targetIds===d.targetIds);
+}
+export function currentMoriartyBlessedHeroPick(s:GameState,sourceId:string,actor:string,pickedCardId:string,
+  suppressed?:PenTextSuppression):boolean {
+  const r=s.abilityRuntime,copy=liveMoriartyNativeCopy(s,sourceId,actor,PEN_NATIVE_CLAUSES[BLESSED_PEN]!,BLESSED_PEN,suppressed);
+  return !!r&&!!copy&&doEventsOfType(r.events,BLESSED_PICK).some(e=>e.type===BLESSED_PICK&&
+    e.sourceCardId===sourceId&&e.playerId===actor&&e.triggerEventId===copy.receiptId&&e.cardInstanceId===pickedCardId&&
+    e.roundNumber===copy.round&&e.details?.attempt===String(copy.attempt)&&provenArjunaDirect(s,e));
+}
+export function recordMoriartyJudgmentResolution(s:GameState,sourceId:string,actor:string,copyReceiptId:string,battlefieldId:string,targets:readonly string[]):boolean {
+  const r=s.abilityRuntime;if(!r||!targets.length||!historicalMoriartyNativeDeclaration(s,sourceId,actor,JUDGMENT_PEN,s.round.roundNumber,copyReceiptId,r.events.length))return false;
+  return appendArjunaDirect(s,{type:JUDGMENT_RESOLVED,roundNumber:s.round.roundNumber,playerId:actor,sourceCardId:sourceId,
+    abilityId:JUDGMENT_PEN,triggerEventId:copyReceiptId,battlefieldId,details:{attempt:String(nativeRoundAttempt(s)),targetIds:JSON.stringify(targets)}});
+}
+export function validMoriartyJudgmentDefeat(s:GameState,fact:{sourceCardId:string;sourceDefinitionId:string;controllerId:string;abilityId:string;round:number; battlefieldId:string;targetPlayerIds:string[]}):boolean {
+  const r=s.abilityRuntime;
+  return !!r&&fact.sourceDefinitionId===MORIARTY_S3&&fact.abilityId===JUDGMENT_PEN&&
+    doEventsOfType(r.events,JUDGMENT_RESOLVED).some(e=>e.type===JUDGMENT_RESOLVED&&e.sourceCardId===fact.sourceCardId&&
+      e.playerId===fact.controllerId&&e.roundNumber===fact.round&&e.battlefieldId===fact.battlefieldId&&
+      e.details?.attempt===String(nativeRoundAttempt(s))&&e.details.targetIds===JSON.stringify(fact.targetPlayerIds)&&provenArjunaDirect(s,e));
+}
+function validMoriartyArjunaDirectHistory(s:GameState):boolean {
+  const r=s.abilityRuntime;if(!r)return true;
+  const rows=[...doEventsOfType(r.events,BLESSED_PICK),...doEventsOfType(r.events,JUDGMENT_RESOLVED)];
+  const keys=rows.map(arjunaDirectProof),registered=processedKeysWithPrefix(r.processedEvents,ARJUNA_DIRECT_PROOF);
+  if(keys.length!==registered.length||new Set(keys).size!==keys.length||new Set(registered).size!==registered.length||
+     new Set(rows.map(e=>JSON.stringify([e.type,e.triggerEventId]))).size!==rows.length||rows.some(e=>!provenArjunaDirect(s,e)))return false;
+  if(rows.some(e=>e.type===JUDGMENT_RESOLVED&&e.roundNumber===s.round.roundNumber&&e.details?.attempt===String(nativeRoundAttempt(s))&&
+    !r.effectDefeats?.some(f=>f.sourceDefinitionId===MORIARTY_S3&&f.abilityId===JUDGMENT_PEN&&f.sourceCardId===e.sourceCardId&&
+      f.controllerId===e.playerId&&f.round===e.roundNumber&&f.battlefieldId===e.battlefieldId&&JSON.stringify(f.targetPlayerIds)===e.details?.targetIds)))return false;
+  return doEventsOfType(r.events,MORIARTY_NATIVE_DECLARED).filter(e=>e.abilityId===BLESSED_PEN).every(d=>
+    rows.some(e=>e.type===BLESSED_PICK&&e.sourceCardId===d.sourceCardId&&e.playerId===d.playerId&&
+      e.triggerEventId===d.triggerEventId&&r.events.indexOf(e)>r.events.indexOf(d)));
+}
+
 function validMoriartyNativeDeclarations(s:GameState):boolean {
   const r=s.abilityRuntime;if(!r)return true;
   const declarations=doEventsOfType(r.events,MORIARTY_NATIVE_DECLARED).filter(e=>e.type===MORIARTY_NATIVE_DECLARED);
@@ -1000,7 +1085,7 @@ function validMoriartyNativeDeclarations(s:GameState):boolean {
   for(const e of arashRows){
     const at=r.events.indexOf(e),d=e.details;
     if(!d?.copyReceiptId||!e.sourceCardId||!e.playerId||!e.cardInstanceId||!e.roundNumber||e.abilityId!==arashAbility||
-      !d.selectedCardId||!hasExactKeys(d,['selectedCardId','matched','copyReceiptId','attempt','topRank','selectedRank','fromZone','toZone'])||
+      !d.selectedCardId||!hasExactKeys(d,['selectedCardId','matched','copyReceiptId','attempt','topRank','selectedRank','fromZone','toZone','grantId'])||
       d.fromZone!=='deck'||d.toZone!=='discard'||
       !doHasProcessedEvent(r.processedEvents,copiedArashDiscardProof(e)))return false;
     const declaration=historicalMoriartyNativeDeclaration(s,e.sourceCardId,e.playerId,arashAbility,e.roundNumber,d.copyReceiptId,at);
@@ -1012,13 +1097,20 @@ function validMoriartyNativeDeclarations(s:GameState):boolean {
     // The authenticated actual discard producer checked the real mover result and physical destination.
 
     if([d.topRank,d.selectedRank].some(v=>v!=='undefined'&&(!v||!Number.isFinite(Number(v))||String(Number(v))!==v))||
-       d.matched!==String(d.topRank!=='undefined'&&d.selectedRank!=='undefined'&&d.topRank===d.selectedRank))return false;
+       d.matched!==String(d.topRank!=='undefined'&&d.selectedRank!=='undefined'&&d.topRank===d.selectedRank)||
+       (d.matched==='true'?!/^arash-clairvoyance-power-[1-9][0-9]*$/.test(d.grantId??''):d.grantId!==''))return false;
     // The actual declaration selected an active effective basic; it may have joined
     // or been retained rather than formally played. Never invent a formal-play requirement here.
   }
+  const arashGrants=arashRows.filter(e=>e.details?.matched==='true');
+  if(new Set(arashGrants.map(e=>e.details?.grantId)).size!==arashGrants.length)return false;
+  const grantIds=new Set<string>();
   for(const o of r.ongoingEffects){
     if(o.abilityId!==arashAbility||!s.cards.some(c=>c.instanceId===o.sourceCardId&&c.definitionId===MORIARTY_S3))continue;
-    const row=arashRows.find(e=>e.sourceCardId===o.sourceCardId&&e.playerId===o.controllerId&&e.roundNumber===o.startRound&&e.details?.matched==='true');
+    if(grantIds.has(o.id))return false;grantIds.add(o.id);
+    // A real older-attempt instantaneous grant can retain its own ID until round expiry,
+    // exactly as native Clairvoyance does. It cannot authorize a second/recreated grant.
+    const row=arashGrants.find(e=>e.details?.grantId===o.id&&e.sourceCardId===o.sourceCardId&&e.playerId===o.controllerId&&e.roundNumber===o.startRound);
     const m=o.ruleModifiers[0]?.definition;
     if(!row||o.startRound!==s.round.roundNumber||o.duration!=='this_round'||o.expiresAtRound!==o.startRound+1||
       o.sourceMustRemainActive!==false||o.cleanup!=='expire_after_duration'||o.ruleModifiers.length!==1||
@@ -1119,7 +1211,7 @@ export function validMoriartyModeStateForRestore(state: GameState,canQuote:Moria
 
   // 4 & 5. Both must agree with independently committed Pen history,
   // including historical attempts whose attachment/lock obligations remain.
-  const history=validMoriartyPenHistory(state);if(!history||!validMoriartyNativeDeclarations(state))return false;
+  const history=validMoriartyPenHistory(state);if(!history||!validMoriartyNativeDeclarations(state)||!validMoriartyArjunaDirectHistory(state))return false;
   const rawCopies=mode.moriartyPenCopies??{},rawLocks=mode.moriartyPenLockedSkills??{};
   if(!isPlainRecord(rawCopies)||!isPlainRecord(rawLocks)||
     Object.keys(rawCopies).length!==Object.keys(history.copies).length||

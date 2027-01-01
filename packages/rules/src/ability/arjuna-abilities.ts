@@ -1,4 +1,4 @@
-import { currentMoriartyProphecyOffer,currentMoriartyNativeDeclaration,liveMoriartyNativeCopy,MORIARTY_S3 } from './moriarty-abilities';
+import { currentMoriartyProphecyOffer,currentMoriartyBlessedHeroPick,currentMoriartyNativeDeclaration,liveMoriartyNativeCopy,MORIARTY_S3 } from './moriarty-abilities';
 import {isHistoricalServantSource} from './servant-source-provenance';
 import { isActiveCardSource } from '../core/card-source-state';
 import { doHasProcessedEvent } from '../do-incremental-capture';
@@ -98,6 +98,15 @@ export function isNativeArjunaS3Source(
     ['attack_area', 'field'].includes(src.zone) &&
     isActiveCardSource(state, sourceCardId),
   );
+}
+
+export function isArjunaS1AbilitySource(s:GameState,sourceId:string,actor:string,abilityId:string,suppressed?:(s:GameState,id:string)=>boolean):boolean {
+  return isNativeArjunaS1Source(s,sourceId,actor,abilityId) ||
+    !!liveMoriartyNativeCopy(s,sourceId,actor,ARJUNA_S1,abilityId,suppressed);
+}
+export function isArjunaS3AbilitySource(s:GameState,sourceId:string,actor:string,abilityId:string,suppressed?:(s:GameState,id:string)=>boolean):boolean {
+  return isNativeArjunaS3Source(s,sourceId,actor,abilityId) ||
+    !!liveMoriartyNativeCopy(s,sourceId,actor,ARJUNA_S3,abilityId,suppressed);
 }
 
 /** Basic cards in controller's deck or discard eligible for S1 Blessed Hero. */
@@ -207,15 +216,17 @@ export function buildArjunaBlessedHeroPlayDecision(
   };
 }
 
-export function validArjunaBlessedHeroPlayDecision(state: GameState, decision: PendingDecision): boolean {
+export function validArjunaBlessedHeroPlayDecision(state: GameState, decision: PendingDecision,suppressed?:(s:GameState,id:string)=>boolean): boolean {
   if (state.round.activePhase !== 'action' || decision.remainingEffects.length !== 0) return false;
   const pickedCardId = typeof decision.target.pickedCardId === 'string'
     ? decision.target.pickedCardId
     : decision.context.selections.arjunaPickedCard?.[0];
   if (!pickedCardId) return false;
-  if (!isNativeArjunaS1Source(state, decision.context.sourceCardId, decision.controllerId, decision.context.abilityId)) {
-    return false;
-  }
+  if (!isArjunaS1AbilitySource(state,decision.context.sourceCardId,decision.controllerId,decision.context.abilityId,suppressed))return false;
+  if(state.cards.some(c=>c.instanceId===decision.context.sourceCardId&&c.definitionId===MORIARTY_S3)&&
+    (decision.controllerId!==decision.context.controllerId||decision.target.pickedCardId!==pickedCardId||
+     decision.context.selections.arjunaPickedCard?.length!==1||decision.context.selections.arjunaPickedCard[0]!==pickedCardId||
+     !currentMoriartyBlessedHeroPick(state,decision.context.sourceCardId,decision.controllerId,pickedCardId,suppressed)))return false;
   const picked = state.cards.find(c => c.instanceId === pickedCardId);
   if (!picked || picked.ownerPlayerId !== decision.controllerId || picked.zone !== 'hand') return false;
   if (state.abilityRuntime?.pack.cards[picked.definitionId]?.cardType !== 'basic_attack') return false;
