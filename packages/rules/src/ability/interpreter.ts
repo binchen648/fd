@@ -22387,8 +22387,8 @@ export function withoutInvalidPendingMysticEyes(s: GameState, closedSourceId?: s
   if (!r || !ledger?.length) return s;
   const filtered = ledger.filter(entry => {
     const source = s.cards.find(candidate => candidate.instanceId === entry.sourceCardId);
-    if (source?.definitionId !== 'servant.medusa.skill.sc-medusa-2' ||
-        entry.abilityId !== 'mystic-eyes-petrification' ||
+    if (source?.definitionId !== MEDUSA_EYES_CARD ||
+        ![MEDUSA_EYES_ORIGINAL,'mystic-eyes-petrification'].includes(entry.abilityId) ||
         entry.round !== s.round.roundNumber ||
         s.battleResults.some(result => result.battlefieldId === entry.battlefieldId)) return true;
     const flags = r.cardState[source.instanceId];
@@ -22397,6 +22397,11 @@ export function withoutInvalidPendingMysticEyes(s: GameState, closedSourceId?: s
   });
   return filtered.length === ledger.length ? s : { ...s, abilityRuntime: { ...r, pendingPreBattleDefeats: filtered } };
 }
+/** Only unresolved Mystic Eyes obligations lose authority on source closure. */
+function retireClosedMysticEyesObligation(s: GameState, instanceId: string): void {
+  const next = withoutInvalidPendingMysticEyes(s, instanceId);
+  if (next !== s && next.abilityRuntime?.pendingPreBattleDefeats) runtime(s).pendingPreBattleDefeats = next.abilityRuntime.pendingPreBattleDefeats;
+}
 function emitSourceCardClosed(s: GameState, controllerId: string, instanceId: string): void {
   pruneRomulusDisarm(s);
   // The signed payment/discard is already settled; only this future source-bound effect is canceled.
@@ -22404,8 +22409,7 @@ function emitSourceCardClosed(s: GameState, controllerId: string, instanceId: st
     const r=runtime(s);
     r.ongoingEffects=r.ongoingEffects.filter(o=>o.sourceCardId!==instanceId || o.abilityId!==RYUUNOSUKE_BLASPHEMER);
   }
-  const next = withoutInvalidPendingMysticEyes(s, instanceId);
-  if (next !== s && next.abilityRuntime?.pendingPreBattleDefeats) runtime(s).pendingPreBattleDefeats = next.abilityRuntime.pendingPreBattleDefeats;
+  retireClosedMysticEyesObligation(s, instanceId);
   dropWitchEventBoost(s,{attack:instanceId});
   removeCoreRetention(s,card(s,instanceId));
   if (runtime(s).logicalDayCounterArms) delete runtime(s).logicalDayCounterArms![instanceId];
@@ -23293,6 +23297,7 @@ function closeOpponentCardForCloseToOne(s: GameState, decisionPlayerId: string, 
     state.faceDown = true;
     target.visibility = { scope: 'owner_only', ownerPlayerId: target.ownerPlayerId };
   }
+  retireClosedMysticEyesObligation(s, instanceId);
 }
 
 const directResourcePrimitiveTypes = new Set(['adjust_mana', 'adjust_victory_points']);

@@ -1013,6 +1013,21 @@
   display: block;
 }
 
+/* Initial servant overview is a full printed reference, not an actionable skill. */
+.v3-f05d-skill-fan__track[data-f05d-overview-visible='true'] {
+  overflow-anchor: none;
+}
+
+.v3-f05d-servant-overview-card.is-vertical-card {
+  padding: 0;
+  border-color: rgba(244, 216, 146, 0.46);
+}
+
+.v3-f05d-servant-overview-card .v3-f05d-vcard__art {
+  object-fit: contain;
+  object-position: center;
+}
+
 .v3-f05d-vcard__fallback {
   position: absolute;
   inset: 0;
