@@ -2,7 +2,7 @@ import { isActiveCardSource } from '../core/card-source-state';
 import { situationById } from '../core/match-situations';
 import { isPastClimaxScheduleReference } from './chaldeas-reveal';
 import { trustedBattleOutcome } from './trusted-battle-outcome';
-import { appendProcessedKey, doEventsOfType, doHasProcessedEvent, processedKeysWithPrefix } from '../do-incremental-capture';
+import { appendProcessedKey, doEventsOfType, doFindEventOfType, doHasProcessedEvent, processedKeysWithPrefix } from '../do-incremental-capture';
 import { nativeRoundAttempt } from './round-attempt-event';
 import { exactKeys } from './native-master-contracts';
 import type { GameState } from '../schema/game';
@@ -175,7 +175,7 @@ export function recordAshwatthamaPhaseCommit(state: GameState, ctx: EffectContex
 
 export function recordAshwatthamaDustSettlement(state:GameState,ctx:EffectContext,invocationId:string,movedIds:readonly string[]):boolean {
   const r=state.abilityRuntime;if(!r)return false;
-  const decl=doEventsOfType(r.events,ASH_PHASE_EVENT).find(e=>e.type===ASH_PHASE_EVENT&&e.triggerEventId===invocationId);
+  const decl=doFindEventOfType(r.events,ASH_PHASE_EVENT,e=>e.type===ASH_PHASE_EVENT&&e.triggerEventId===invocationId);
   const proof=decl&&ashReceipt(state,decl);
   if(!decl||!proof||decl.abilityId!==ASHWATTHAMA_DUST_ABILITY||decl.controllerId!==ctx.controllerId||decl.sourceCardId!==ctx.sourceCardId||
     proof.round!==state.round.roundNumber||r.events.some(e=>e.type===ASH_DUST_EVENT&&e.triggerEventId===invocationId)||
@@ -189,7 +189,7 @@ const extraWitness=(e:SafeEvent)=>ASH_EXTRA_WITNESS+JSON.stringify([e.type,e.tri
 export function recordAshwatthamaExtraSituationSelection(state:GameState,ctx:EffectContext,invocation:string,situationId:string):boolean {
   const r=state.abilityRuntime;if(!r||!state.extraActiveSituationCardIds?.includes(situationId)||state.situationDiscardPile?.includes(situationId)||
     state.burnedSituationCardIds?.includes(situationId)||state.situationDeck?.includes(situationId)&&!isPastClimaxScheduleReference(state.situationDeck,situationId,state.round.roundNumber))return false;
-  const decl=doEventsOfType(r.events,ASH_PHASE_EVENT).find(e=>e.type===ASH_PHASE_EVENT&&e.triggerEventId===invocation);
+  const decl=doFindEventOfType(r.events,ASH_PHASE_EVENT,e=>e.type===ASH_PHASE_EVENT&&e.triggerEventId===invocation);
   const proof=decl&&ashReceipt(state,decl);
   if(!decl||!proof||decl.abilityId!==ASHWATTHAMA_TIME_ABILITY||decl.sourceCardId!==ctx.sourceCardId||decl.controllerId!==ctx.controllerId||
     proof.round+1!==state.round.roundNumber||r.events.some(e=>e.type===ASHWATTHAMA_EXTRA_SITUATION_EVENT&&e.triggerEventId===invocation))return false;
@@ -560,7 +560,7 @@ export function validAshwatthamaDustDecision(
   if (!isNativeAshwatthamaS3Source(state, decision.context.sourceCardId, decision.controllerId, decision.context.abilityId, isTextSuppressed)) {
     return false;
   }
-  const r=state.abilityRuntime!,decl=doEventsOfType(r.events,ASH_PHASE_EVENT).find(e=>e.type===ASH_PHASE_EVENT&&e.triggerEventId===decision.id);
+  const r=state.abilityRuntime!,decl=doFindEventOfType(r.events,ASH_PHASE_EVENT,e=>e.type===ASH_PHASE_EVENT&&e.triggerEventId===decision.id);
   const proof=decl&&ashReceipt(state,decl);
   if(!decl||!proof||decl.abilityId!==ASHWATTHAMA_DUST_ABILITY||decl.controllerId!==decision.controllerId||decl.sourceCardId!==decision.context.sourceCardId||
       proof.round!==state.round.roundNumber||r.events.some(e=>e.type===ASH_DUST_EVENT&&e.triggerEventId===decision.id)||

@@ -1,5 +1,5 @@
 import type { GameState } from '../schema/game';
-import { appendProcessedKey, doEventsOfType, doHasProcessedEvent, processedKeysWithPrefix } from '../do-incremental-capture';
+import { appendProcessedKey, doEventsOfType, doSomeEventOfType, doHasProcessedEvent, processedKeysWithPrefix } from '../do-incremental-capture';
 import type { AbilityEvent, SafeEvent } from './types';
 import { dropWitchEventBoost } from './witch-paid-event-power';
 import type { CardInstance } from '../schema/card';
@@ -335,7 +335,7 @@ export function validFrankFormalPlayReceiptInventory(s:GameState):boolean {
 }
 export function hasFrankFormalReceiptEvidence(s:GameState):boolean {
   const r=s.abilityRuntime;if(!r)return false;
-  return processedKeysWithPrefix(r.processedEvents,FRANK_PROOF).length>0||doEventsOfType(r.events,FRANK_FORMAL_PLAY_RECEIPT).some(e=>e.type===FRANK_FORMAL_PLAY_RECEIPT);
+  return processedKeysWithPrefix(r.processedEvents,FRANK_PROOF).length>0||doSomeEventOfType(r.events,FRANK_FORMAL_PLAY_RECEIPT,e=>e.type===FRANK_FORMAL_PLAY_RECEIPT);
 }
 export function validFrankFormalPlayHistory(s:GameState,lastRestartIndex:number):boolean {
   const r=s.abilityRuntime;if(!r||!validFrankFormalPlayReceiptInventory(s))return false;
@@ -355,8 +355,8 @@ function maskCost(v:unknown):number|undefined {
 }
 export function hasCommittedXReceiptEvidence(s:GameState):boolean {
   const r=s.abilityRuntime;if(!r)return false;
-  return processedKeysWithPrefix(r.processedEvents,X_PROOF).length>0||!!r.attackPlayFacts?.some(f=>f.printedX!==undefined)||doEventsOfType(r.events,BABYLON_PRINTED_X_RECEIPT).some(e=>e.type===BABYLON_PRINTED_X_RECEIPT)||
-    doEventsOfType(r.events,'definition_side_deck_played').some(e=>e.type==='definition_side_deck_played'&&Object.prototype.hasOwnProperty.call(e.details??{},'attackPlayIndex'));
+  return processedKeysWithPrefix(r.processedEvents,X_PROOF).length>0||!!r.attackPlayFacts?.some(f=>f.printedX!==undefined)||doSomeEventOfType(r.events,BABYLON_PRINTED_X_RECEIPT,e=>e.type===BABYLON_PRINTED_X_RECEIPT)||
+    doSomeEventOfType(r.events,'definition_side_deck_played',e=>e.type==='definition_side_deck_played'&&Object.prototype.hasOwnProperty.call(e.details??{},'attackPlayIndex'));
 }
 /** Callers provide the existing authenticated Nursery restart boundary.
  * Old receipts without an index predate X proof; they cannot supply X. */

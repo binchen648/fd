@@ -1,4 +1,4 @@
-import { doEventsOfType, doHasProcessedEvent } from '../do-incremental-capture';
+import { doEventsOfType, doSomeEventOfType, doHasProcessedEvent } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
 import type { AuthoringAbility, AuthoringCard, EffectContext, SafeEvent } from './types';
 import type { CardInstance } from '../schema/card';
@@ -100,7 +100,7 @@ function originalRedSkill(s:GameState,original:CardInstance,ownerId:string,histo
       const node=value as Record<string,unknown>;
       return (node.type==='replace_controller_servant'&&Array.isArray(node.skillCardIds)&&node.skillCardIds.includes(def.id))||Object.values(node).some(supplies);
     };
-    return doEventsOfType(r.events,'servant_replaced').some(e=>e.type==='servant_replaced'&&e.playerId===ownerId&&e.sourceCardId===provider.instanceId&&parent.abilities.some(a=>a.id===e.abilityId&&supplies(a.effects)));
+    return doSomeEventOfType(r.events,'servant_replaced',e=>e.type==='servant_replaced'&&e.playerId===ownerId&&e.sourceCardId===provider.instanceId&&parent.abilities.some(a=>a.id===e.abilityId&&supplies(a.effects)));
   }
   const receipts=r.events.filter(e=>e.cardInstanceId===original.instanceId&&
     (e.type==='card_created'||(e.type==='visual_card_transition_committed'&&e.details?.transitionKind==='generate')));
@@ -176,7 +176,7 @@ export function runAmakusaLinked(s:GameState,ctx:EffectContext,a:AuthoringAbilit
   return id;
 }
 function pairs(s:GameState){return doEventsOfType(s.abilityRuntime!.events,pairType).filter(e=>e.type===pairType&&e.details?.round===String(s.round.roundNumber));}
-function used(s:GameState,id:string|undefined){return doEventsOfType(s.abilityRuntime!.events,usedType).some(e=>e.type===usedType&&e.sourceCardId===id&&e.details?.round===String(s.round.roundNumber));}
+function used(s:GameState,id:string|undefined){return doSomeEventOfType(s.abilityRuntime!.events,usedType,e=>e.type===usedType&&e.sourceCardId===id&&e.details?.round===String(s.round.roundNumber));}
 function validPair(s:GameState,e:SafeEvent,historicalTransfer=false){
   const physical=s.cards.find(c=>c.instanceId===e.cardInstanceId);
   const original=s.cards.find(c=>c.instanceId===e.details?.original);

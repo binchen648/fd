@@ -1,7 +1,7 @@
 import {indiaJudgmentPower} from './peperoncino-era-cycle';
 import type { GameState } from '../schema/game';
 import { ACTIVE_CARD_SOURCE_VALIDITY_POLICY_ID, evaluateCardSourceValidity, isActiveCardSource } from '../core/card-source-state';
-import { doEventsOfType, doHasProcessedEvent } from '../do-incremental-capture';
+import { doEventsOfType, doSomeEventOfType, doHasProcessedEvent } from '../do-incremental-capture';
 import { committedFaceUpAttackPlayIndex } from './attack-entry-facts';
 import { restartBoundaries } from './round-restart-provenance';
 import { clearTransientCardTransformState } from './card-instance-state';
@@ -135,7 +135,7 @@ export function liveRoundTotalPowerAdjustment(state: GameState, playerId: Player
   for (const e of currentOuterGodLifeGrants(state)) {
     if (e.roundNumber !== round || (e.controllerId !== playerId && e.playerId !== playerId) ||
         !e.sourceCardId || !e.abilityId || !e.controllerId || !e.details?.definitionId) continue;
-    if (doEventsOfType(r.events, 'attack_closed').some(closed => closed.type === 'attack_closed' &&
+    if (doSomeEventOfType(r.events, 'attack_closed',closed => closed.type === 'attack_closed' &&
       closed.sourceCardId === e.sourceCardId && r.events.lastIndexOf(closed) > r.events.lastIndexOf(e))) continue;
     if (String(r.cardState[e.sourceCardId]?.playedAtSequence ?? 0) !== e.details.playSequence ||
         state.cards.find(c=>c.instanceId===e.sourceCardId)?.ownerPlayerId!==e.details.ownerAtInstall ||
@@ -200,7 +200,7 @@ export function validOuterGodLifePowerGrantsForRestore(state: GameState): boolea
           (source && String(r.cardState[source.instanceId]?.playedAtSequence ?? 0) !== details.playSequence) ||
           (source
         ? source.generatedBy !== details.generatedBy || source.definitionId !== details.definitionId
-        : !doEventsOfType(r.events, 'molay_temporary_outer_life_dissolved').some(a =>
+        : !doSomeEventOfType(r.events, 'molay_temporary_outer_life_dissolved',a =>
           a.type === 'molay_temporary_outer_life_dissolved' && a.cardInstanceId === e.sourceCardId && a.sourceCardId === details.generatedBy && r.events.indexOf(a)>r.events.indexOf(activation[0]!)))) return false;
     } else {
       if (!source || source.generatedBy || source.definitionId !== details.definitionId) return false;

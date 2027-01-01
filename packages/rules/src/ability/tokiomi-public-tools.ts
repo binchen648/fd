@@ -2,7 +2,7 @@ import type { GameState } from '../schema/game';
 import type { CardInstance } from '../schema/card';
 import type { AuthoringAbility, EffectContext, ExecutableCardDefinition, PendingDecision, SafeEvent } from './types';
 import { isActiveAbilitySource, isActiveCardSource } from '../core/card-source-state';
-import { doEventsOfType, doHasProcessedEvent } from '../do-incremental-capture';
+import { doEventsOfType, doSomeEventOfType, doHasProcessedEvent } from '../do-incremental-capture';
 import { exactKeys } from './native-master-contracts';
 import { TOKIOMI_MASTER,TOKIOMI_TEACHER,TOKIOMI_TEACHER_ABILITY,TOKIOMI_TOOLS,toolDefinitionId,toolAbilityId,toolInstanceId,completePublicToolDefinitions,publicToolOperation,publicToolAbilityKind,type TokiomiTool } from './tokiomi-contracts';
 import { effectiveCardDefinition, dissolvedTemporarySource } from './temporary-attacks';
@@ -29,7 +29,7 @@ export function trustedPublicToolProvision(s:GameState,ctx:EffectContext,a:Autho
     doHasProcessedEvent(row.r.processedEvents,ROOT)&&s.round.roundNumber===1&&s.round.activePhase==='preparation'&&
     !Object.keys(ctx.selections).length&&!Object.keys(ctx.variables).length&&
     !s.cards.some(c=>TOKIOMI_TOOLS.some(t=>c.definitionId===toolDefinitionId(t)))&&
-    !doEventsOfType(row.r.events,PROVISION).some(e=>e.type===PROVISION&&e.sourceCardId===row.physical.instanceId);
+    !doSomeEventOfType(row.r.events,PROVISION,e=>e.type===PROVISION&&e.sourceCardId===row.physical.instanceId);
 }
 /** Native opening installs actual four field instances. No per-use authorization or speculative source bypass. */
 export function provisionPublicTools(s:GameState,ctx:EffectContext,a:AuthoringAbility,create:(card:CardInstance)=>void):boolean {

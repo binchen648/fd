@@ -79,7 +79,7 @@ import { isAcceptedOriginStillnessPrintedCostAbility } from './ability/origin-st
 import { workshopActive } from './ability/taiga-stamps';
 import { situationById, climaxSituations, nonClimaxSituations, type MatchSituationDefinition } from './core/match-situations';
 import { bazettSwordPrivileges, validLogicalDayCycleState } from './ability/logical-day-cycle';
-import { AMAKUSA_MANA_ABILITY, AMAKUSA_MANA_CANCEL, AMAKUSA_MANA_SELF, commitAmakusaMana, quoteAmakusaMana } from './ability/amakusa-mana-payment';
+import { AMAKUSA_MANA_ABILITY, AMAKUSA_MANA_CANCEL, AMAKUSA_MANA_SELF, AMAKUSA_MANA_TARGET, commitAmakusaMana, quoteAmakusaMana } from './ability/amakusa-mana-payment';
 import { AMAKUSA_ENTRY_TARGET, AMAKUSA_ENTRY_PAY, AMAKUSA_ENTRY_DECLINE, amakusaDeploymentEntryDecision, debitAmakusaVoluntaryEntry, quoteAmakusaVoluntaryEntry } from './ability/amakusa-voluntary-entry';
 import { sionMashStartingReplacement } from './ability/sion-mash-replacement';
 import { isFaceDownRemovedCard } from './schema/card';
@@ -3547,6 +3547,7 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
     const isCopyChoice=ownSkillChoice && lawOrder?.target.id==='copy-opponent-skill-discard';
     const isStanceChoice=ownSkillChoice && lawOrder?.target.id==='opponent-use-category';
     const isAmakusaEntryChoice=ownSkillChoice && lawOrder?.target.id===AMAKUSA_ENTRY_TARGET;
+    const isAmakusaManaChoice = ownSkillChoice && lawOrder?.target.id===AMAKUSA_MANA_TARGET && !!lawOrder.sharedAttackPayment;
     const isBitenPayment = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId &&
       lawOrder.sharedAttackPayment !== undefined;
     const isNurseryGriefCard = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId &&
@@ -3572,12 +3573,29 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
             : undefined)
       : undefined;
     const burnChoice=ownSkillChoice&&isTokiomiBurnRemovalDecision(lawOrder);
-    const options = burnChoice?projectTokiomiBurnOptions(state,lawOrder!):ownSkillChoice && Array.isArray(lawOrder?.target.options) ? lawOrder.target.options : [];
+    let options = burnChoice?projectTokiomiBurnOptions(state,lawOrder!):ownSkillChoice && Array.isArray(lawOrder?.target.options) ? lawOrder.target.options : [];
+    // A shared payment may suspend before a blind deck-top play is committed.
+    // Keep the authenticated historical menu unchanged, but never expose the
+    // physical deck face in the client's payment option labels.
+    const paymentSubject=lawOrder?.target.cardInstanceId;
+    if(ownSkillChoice && lawOrder?.target.id==='akiha-mana-payment' && lawOrder.sharedAttackPayment &&
+       typeof paymentSubject==='string' && state.cards.some(c=>{
+         const prefix='akiha-mana:play:'+c.instanceId+':';
+         return c.zone==='deck' && paymentSubject.startsWith(prefix) && /^[0-9]+$/.test(paymentSubject.slice(prefix.length));
+       })) {
+      options=options.map(option=>{
+        if(!option || typeof option.id!=='string')return option;
+        const label=option.id==='akiha-cancel-payment'?'取消这次支付':
+          option.id==='akiha-pay-own-mana'?'本次费用自己支付剩余 '+lawOrder.target.cost+' 点':
+          '本次费用由 '+(state.players.find(p=>p.id===option.id)?.seat??'')+' 号支付 1 点';
+        return {...option,label};
+      });
+    }
     const decisionTargetId = ownSkillChoice ? String(lawOrder?.target.id ?? '') : undefined;
     windows.push({
       id: view.pendingDecision.id,
       kind: 'target',
-      title: burnChoice?'燃烧：双暗置攻击后移除一枚标记':(lawOrder&&publicToolDecisionStage(lawOrder.id)?({sword:'水银剑：选择已打出的基础攻击',meter:'魔力计：选择当前战场空闲地利格','book-first':'魔导书：选择第一张弃置手牌','book-second':'魔导书：选择第二张弃置手牌','book-search':'魔导书：从自己的开局牌库中选一张加入手牌','book-owner-discard':'魔导书：时臣选择弃置一张手牌'} as const)[publicToolDecisionStage(lawOrder.id)!]:undefined) ?? skadiTitle ?? (decisionTargetId === MORIARTY_AMPLIFY_CARD_TARGET ? '邪智的魅力：选择一张基础手牌作为增幅牌' : decisionTargetId === MORIARTY_AMPLIFY_SKILL_TARGET ? '邪智的魅力：选择目标从者的一个技能进行增幅' : decisionTargetId === MORIARTY_DETACH_TARGET ? '谎味：选择一张增幅牌移除并加入你的攻击' : decisionTargetId === MORIARTY_PEN_TARGET ? '邪来之笔：选择一张未激活的增幅技能复制' : decisionTargetId === 'ashwatthama-krishna-curse' ? '奎师那的诅咒：支付 1 点战果或关闭此牌' : decisionTargetId === ASHWATTHAMA_EXTRA_SITUATION_TARGET ? '空无边处天：选择一张弃牌堆局势生效' : decisionTargetId === 'ashwatthama-dust-situations' ? '尘归尘：选择至多 3 张非生效局势移出游戏' : isRoundEndHandLimitDecision(lawOrder) ? '回合结束：弃置超出手牌上限的牌' : isAmakusaEntryChoice ? '神仆：是否支付令咒进入天草所在战场？' : isMolayClose ? '如此漫长的巡礼之旅：选择关闭此牌或一张【领域外生命】' : isSaitouFlagClose ? '诚之旗：选择要关闭的基础攻击属性（力量或迅捷）' : isNurseryGriefCard ? '炸脖龙：选择一张手中的基础攻击作为【殇】' : isNurseryGriefRecipient ? '炸脖龙：选择一名同地点对手将【殇】洗入其牌库' : isEchoHunt ? '妖精吸血：选择分身' : isEchoCollection ? '妖精的精美收藏：选择对手' : isCopyChoice && typeof lawOrder?.target.label==='string' ? lawOrder.target.label : isStanceChoice ? '仁王立姿：选择本回合禁用项' : isBitenPayment ? '毗天八相车悬之阵：选择如何支付攻击魔力' : isGilBabylon ? '巴比伦之门：选择属性与魔力消耗' : isIskandar ? (lawOrder?.target.id==='iskandar-discard-event'?'神威车轮：选择要弃置的事件':'神威车轮：选择要明置的事件') : isHijikataOrder ? '同时违反法度：选择先结算哪一条' : isMorganPayment ? '来自止境：选择支付一枚令咒' : isNitocrisRestore ? '选择要放回战场的事件牌' : isCurseGuard ?
+      title: burnChoice?'燃烧：双暗置攻击后移除一枚标记':(lawOrder&&publicToolDecisionStage(lawOrder.id)?({sword:'水银剑：选择已打出的基础攻击',meter:'魔力计：选择当前战场空闲地利格','book-first':'魔导书：选择第一张弃置手牌','book-second':'魔导书：选择第二张弃置手牌','book-search':'魔导书：从自己的开局牌库中选一张加入手牌','book-owner-discard':'魔导书：时臣选择弃置一张手牌'} as const)[publicToolDecisionStage(lawOrder.id)!]:undefined) ?? skadiTitle ?? (decisionTargetId === MORIARTY_AMPLIFY_CARD_TARGET ? '邪智的魅力：选择一张基础手牌作为增幅牌' : decisionTargetId === MORIARTY_AMPLIFY_SKILL_TARGET ? '邪智的魅力：选择目标从者的一个技能进行增幅' : decisionTargetId === MORIARTY_DETACH_TARGET ? '谎味：选择一张增幅牌移除并加入你的攻击' : decisionTargetId === MORIARTY_PEN_TARGET ? '邪来之笔：选择一张未激活的增幅技能复制' : decisionTargetId === 'ashwatthama-krishna-curse' ? '奎师那的诅咒：支付 1 点战果或关闭此牌' : decisionTargetId === ASHWATTHAMA_EXTRA_SITUATION_TARGET ? '空无边处天：选择一张弃牌堆局势生效' : decisionTargetId === 'ashwatthama-dust-situations' ? '尘归尘：选择至多 3 张非生效局势移出游戏' : isRoundEndHandLimitDecision(lawOrder) ? '回合结束：弃置超出手牌上限的牌' : isAmakusaEntryChoice ? '神仆：是否支付令咒进入天草所在战场？' : isMolayClose ? '如此漫长的巡礼之旅：选择关闭此牌或一张【领域外生命】' : isSaitouFlagClose ? '诚之旗：选择要关闭的基础攻击属性（力量或迅捷）' : isNurseryGriefCard ? '炸脖龙：选择一张手中的基础攻击作为【殇】' : isNurseryGriefRecipient ? '炸脖龙：选择一名同地点对手将【殇】洗入其牌库' : isEchoHunt ? '妖精吸血：选择分身' : isEchoCollection ? '妖精的精美收藏：选择对手' : isCopyChoice && typeof lawOrder?.target.label==='string' ? lawOrder.target.label : isStanceChoice ? '仁王立姿：选择本回合禁用项' : isAmakusaManaChoice ? '天草代付：选择支付方式' : isBitenPayment ? '毗天八相车悬之阵：选择如何支付攻击魔力' : isGilBabylon ? '巴比伦之门：选择属性与魔力消耗' : isIskandar ? (lawOrder?.target.id==='iskandar-discard-event'?'神威车轮：选择要弃置的事件':'神威车轮：选择要明置的事件') : isHijikataOrder ? '同时违反法度：选择先结算哪一条' : isMorganPayment ? '来自止境：选择支付一枚令咒' : isNitocrisRestore ? '选择要放回战场的事件牌' : isCurseGuard ?
         (lawOrder.skillUseGuard?.stage === 'offer' ? '诅咒守卫：是否发动' : '诅咒守卫：是否支付 2 点魔力') : '选择目标'),
       controllerId: viewerId,
       min: view.pendingDecision.min,
