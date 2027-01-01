@@ -2576,6 +2576,10 @@ function cardManaCostIncludingAuras(s: GameState, instanceId: string, gilBabylon
   }
 }
 function sourceBoundOngoingIsLive(s: GameState, ongoing: OngoingEffect): boolean {
+  if(ongoing.abilityId===EMIYA_RHO_AIAS_ABILITY&&s.cards.some(c=>c.instanceId===ongoing.sourceCardId&&c.definitionId===MORIARTY_S3)){
+    const copy=liveMoriartyNativeCopy(s,ongoing.sourceCardId,ongoing.controllerId,EMIYA_RHO_AIAS,ongoing.abilityId);
+    return !!copy&&!!currentMoriartyNativeDeclaration(s,ongoing.sourceCardId,ongoing.controllerId,ongoing.abilityId,copy.receiptId);
+  }
   if(ongoing.abilityId.startsWith(COPY_ACTIVATION_PREFIX)&&ongoing.sourceMustRemainActive===false)return settledCopiedPowerValid(s,ongoing);
   if (!ongoing.sourceValidityPolicyId) {
     if (ongoing.abilityId==='sc-ereshkigal-2.self-exempt') {

@@ -1089,7 +1089,9 @@ function validMoriartyNativeDeclarations(s:GameState):boolean {
   const rho='sc-emiya-3.rho-aias',rhoGrants=new Set<string>();
   for(const o of r.ongoingEffects){
     if(o.abilityId!==rho||!s.cards.some(c=>c.instanceId===o.sourceCardId&&c.definitionId===MORIARTY_S3))continue;
-    const d=declarations.find(e=>e.sourceCardId===o.sourceCardId&&e.playerId===o.controllerId&&e.abilityId===rho&&e.roundNumber===o.startRound);
+    const copy=liveMoriartyNativeCopy(s,o.sourceCardId,o.controllerId,PEN_NATIVE_CLAUSES[rho]!,rho);
+    const d=copy&&declarations.find(e=>e.sourceCardId===o.sourceCardId&&e.playerId===o.controllerId&&e.abilityId===rho&&
+      e.roundNumber===o.startRound&&e.triggerEventId===copy.receiptId&&e.details?.attempt===String(nativeRoundAttempt(s)));
     const authored=r.pack.cards[PEN_NATIVE_CLAUSES[rho]!]?.abilities.find(a=>a.id===rho);
     if(!d||!authored||rhoGrants.has(o.id)||o.id!==copiedPhaseUseKey(o.sourceCardId,o.controllerId,rho)||o.starts!=='immediate'||o.duration!=='this_round'||
       o.expiresAtRound!==o.startRound+1||o.startRound!==s.round.roundNumber||o.cleanup!==''||o.sourceMustRemainActive===false||
