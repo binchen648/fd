@@ -10,12 +10,12 @@ const clarent='servant.mordred.skill.sc-mordred-2';
 const abilityId=helm+'.close-and-play';
 
 function setup(mana:number,lender=4,akiha=false){
-  const config={...auth,seed:20261231,preserveRosterOrder:true,randomizeInitialSeats:false,
-    humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']};
-  const room=akiha?createMatchSession({...config,
+  const room=akiha?createMatchSession({...auth,seed:20261231,preserveRosterOrder:true,randomizeInitialSeats:false,
+    humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],
     startingMasterIds:['master.akiha','master.kiritsugu','master.kayneth','master.maiya','master.gatou','master.irisviel','master.amakusa'],
     startingServantIds:['servant.mordred','servant.billy','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo']}):
-    createMatchSession({...config,
+    createMatchSession({...auth,seed:20261231,preserveRosterOrder:true,randomizeInitialSeats:false,
+    humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],
     startingMasterIds:['master.sieg','master.kiritsugu','master.kayneth','master.maiya','master.gatou','master.irisviel','master.amakusa'],
     startingServantIds:['servant.mordred','servant.billy','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo']});
   finishOpeningSession(room);
