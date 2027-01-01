@@ -55,6 +55,7 @@ import { committedTerrainEffect, committedEffectDefeat, committedResourceEffect,
 import { automaticAbilityReceipts, automaticEventReceipts, automaticReceipt, automaticResource, projectAutomaticFacts, projectHistoricalPublicAutomaticFacts, sionTrainingExperienceReceipts,
   type AutomaticReceipt, type AutomaticStage } from './projection/automatic-settlement';
 import { projectOwnerDeckComposition, type OwnerDeckComposition } from './projection/owner-deck-composition';
+import { currentEffectiveServantId } from './ability/arash-stella';
 import { committedPublicP05SelfClose, committedPublicVolunteerSkillClose } from './projection/committed-card-close';
 import { isPrivateTableFieldChoice, ownerTableJournal, publicTableJournal } from './projection/table-journal';
 import { committedTableObservation, type CommittedTableObservation } from './projection/committed-table-observations';
@@ -653,6 +654,8 @@ export interface MatchClientState {
   ownAscensionPreview?: OwnerAscensionPreview;
   /** Anonymous counts for the viewing player's own deck, never for other seats. */
   ownDeckComposition?: OwnerDeckComposition;
+  /** Current servant identity of this authenticated viewer only; never a public true-name reveal. */
+  ownServantOverview?: { playerId: string; servantId: string; name: string };
   currentEventPlacements?: CurrentEventPlacementView[];
   /** Face-down event details projected ONLY to viewers with view_face_down_events (e.g. Waver). */
   peekedHiddenEvents?: PeekedHiddenEventView[];
@@ -6038,6 +6041,10 @@ export class MatchSession {
     const currentSituation = this.projectCurrentSituation();
     const ownAscensionPreview = projectOwnerAscensionPreview(this.state, playerId, ascensionPrintedText);
     const ownDeckComposition = projectOwnerDeckComposition(this.state, playerId);
+    const ownServantId = currentEffectiveServantId(this.state, playerId);
+    const ownServant = ownServantId ? this.state.abilityRuntime?.pack.characters?.[ownServantId] : undefined;
+    const ownServantOverview = ownServant?.kind === 'servant' && ownServant.id === ownServantId
+      ? { playerId, servantId: ownServant.id, name: ownServant.name } : undefined;
     return {
       matchId: this.state.id,
       contentPack: {
@@ -6059,6 +6066,7 @@ export class MatchSession {
       ],
       zones: this.projectZones(playerId),
       ...(ownDeckComposition ? { ownDeckComposition } : {}),
+      ...(ownServantOverview ? { ownServantOverview } : {}),
       ...(ownAscensionPreview ? { ownAscensionPreview } : {}),
       ...this.projectCurrentEventPlacementsAndPeeks(playerId),
       ...((view.phase === 'action' && !!view.legalActions.length) || view.legalActions.some(action => ['deploy_player','normal_move','skip_normal_move'].includes(action.type))
