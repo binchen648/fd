@@ -48,7 +48,12 @@ it('same or later opponent successful subsequent earnings return the same entity
  expect(room.runUntilHumanInputOrRoundEnd()).toBe('round_end');
  expect(scripture(s)[0]?.zone).toBe('removed_from_game');
  receipt(s,'p2',0);expect(scripture(s)[0]?.zone).toBe('removed_from_game');
+ // Bounded transient cleanup input on the genuinely returned physical Scripture:
+ // neither the old empty retention callback nor the shared pure authority retains these.
+ Object.assign(s.abilityRuntime!.cardState[c.instanceId]!,{values:{sionTerritoryWins:3,temporaryPower:17},reversed:true});
  receipt(s,'p2',1);expect(scripture(s)[0]?.zone).toBe('skill');expect(s.abilityRuntime!.abilityUsage[limit]).toBe(1);
+ expect(s.abilityRuntime!.cardState[c.instanceId]!.values).toBeUndefined();
+ expect(s.abilityRuntime!.cardState[c.instanceId]!.reversed).toBeUndefined();
  const restored=restoreMatchSession(room.serializeSession(),auth);const rs=restored.state;const old=scripture(rs)[0]!;
  expect(old.instanceId).toBe(c.instanceId);old.zone='removed_from_game';
  rs.round.roundNumber+=1;rs.roundVpCredits=[];
