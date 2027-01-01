@@ -21,7 +21,7 @@ describe('servant.sei-shonagon V3 client projection', () => {
     const actor=s.players[0]!.id,seat=s.players[0]!.seat;
     s.abilityRuntime!.responseWindows=[];
     s.eventPlacements=[];s.currentSituationModifiers=[];delete s.currentSituationCardId;delete s.currentSituationColorToken;
-    Object.assign(s.modeState!,{cardPlayForbids:[],closedLocations:[]});refreshDerivedCardPlayForbids(s);
+    Object.assign((s as typeof s & {modeState:Record<string,unknown>}).modeState,{cardPlayForbids:[],closedLocations:[]});refreshDerivedCardPlayForbids(s);
     s.players[0]!.locationId='miyama_town';s.players[1]!.locationId='miyama_town';s.players[0]!.mana=12;
     advanceAbilityPhase(s,'action',1);s.round.prioritySeat=seat;s.round.startingSeat=seat;initializeActionTurns(s);
     const perform=(cmd:Parameters<typeof session.dispatchPlayerAction>[1])=>{
@@ -30,7 +30,7 @@ describe('servant.sei-shonagon V3 client projection', () => {
     const pair=(source:string)=>{
       perform({type:'skip_normal_move'});perform({type:'stage_attack_card',cardInstanceId:source,faceDown:false});
       const supplement=getLegalActions(s,actor).find(a=>a.type==='stage_attack_card'&&a.faceDown);
-      expect(supplement).toBeDefined();perform(supplement!);perform({type:'confirm_staged_attack'});
+      expect(supplement).toBeDefined();if(supplement?.type!=='stage_attack_card')throw new Error('Expected a staged attack');perform(supplement);perform({type:'confirm_staged_attack'});
     };
     const luck=s.cards.find(c=>c.ownerPlayerId===actor&&c.definitionId==='basic.luck')!;
     expect(luck).toBeDefined();luck.zone='hand';luck.visibility={scope:'owner_only',ownerPlayerId:actor};
@@ -43,7 +43,7 @@ describe('servant.sei-shonagon V3 client projection', () => {
     expect(pending.target.id).toBe(SEI_INHERIT_ABILITY_TARGET);
     const offered=session.projectToClientState(actor).interactionWindows.find(w=>w.id===pending.id);
     expect(offered?.title).toContain('尊酒重文');
-    const luckLabel=offered?.candidates.find(c=>c.id==='basic.luck::basic.luck.immune-to-defeat')?.label;
+    const luckLabel=offered?.candidates?.find(c=>c.id==='basic.luck::basic.luck.immune-to-defeat')?.label;
     expect(luckLabel).toContain('幸运');
     expect(luckLabel).not.toContain('::');
     expect(luckLabel).not.toContain('basic.luck');
