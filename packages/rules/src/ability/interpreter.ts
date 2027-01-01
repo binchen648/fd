@@ -11345,6 +11345,8 @@ function optionalEffectPlaySpec(pending: PendingDecision): OptionalEffectPlaySpe
   const targetId=pending.target.id;
   if (targetId === CHLOE_UBW_PLAY_TARGET) return CHLOE_UBW_PLAY_SPEC;
   if (targetId === 'parvati-trishula-hand') return parvatiEffectPlaySpec;
+  if (targetId==='drawn_card_optional_play' && pending.interaction?.kind==='battle_drawn_card_optional_play_v1')
+    return {sourceZones:['hand'],max:1};
   if (pending.context.abilityId==='sc-boudica-3.summon-mount' && targetId==='mount_cards' &&
       pending.interaction?.kind==='private_optional_hand_play_v1' &&
       pending.remainingEffects[0]?.type==='play_selected_cards' && pending.remainingEffects[0].target===targetId)
@@ -11560,6 +11562,10 @@ function projectedPendingDecisionCandidates(s: GameState, pending: PendingDecisi
   if (isNurseryGriefDecision(pending)) return nurseryGriefPendingOptions(s, pending);
   // Keep the signed opening inventory. Only these exact two paid optional
   // interactions receive the existing quote's real-time selectable subset.
+  if (pending.interaction?.kind==='battle_drawn_card_optional_play_v1') {
+    if (!isBattleCloseDrawPlayPendingDecisionLiveValid(s,pending)) return [];
+    return pending.candidates.filter(id=>canPlayEffectBatch(s,pending.controllerId,[id],['hand']));
+  }
   const optionalSpec=optionalEffectPlaySpec(pending);
   if(optionalSpec && (pending.interaction?.kind==='private_optional_hand_play_v1'||
       pending.interaction?.kind==='discard_basic_replay_choice_v1')) {
@@ -20413,6 +20419,11 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
         if (!battleCloseDrawPlayPendingRecycleReward(s, battleTx, r.pendingDecision)) return false;
       } else if (isBattleCloseDrawPlayInteraction(r.pendingDecision)) {
         if (!isBattleCloseDrawPlayPendingDecisionLiveValid(s, r.pendingDecision!)) return false;
+      } else if (paymentParent?.interaction?.kind==='battle_drawn_card_optional_play_v1') {
+        // A real drawn-card play can suspend before it commits for a shared
+        // conversion/payment choice. Replay the exact authenticated parent
+        // and current prompt, not a fabricated previous-play receipt.
+        if (battleTx.phaseWindowId || !r.pendingDecision || !validBitenPaymentDecision(s,r.pendingDecision)) return false;
       } else {
         const previousPlayerId = battleTx.opponentIds[battleTx.playIndex - 1];
         const precedingDraw = battleTx.rewards.find(entry => entry.playerId === previousPlayerId)?.drawnCardId;
@@ -22913,7 +22924,7 @@ function stageNextBattleCloseDrawPlayPlayChoice(s: GameState): void {
     if (!reward?.drawnCardId) { tx.playIndex++; continue; }
     const drawn = s.cards.find((candidate) => candidate.instanceId === reward.drawnCardId);
     if (!drawn || drawn.ownerPlayerId !== playerId || drawn.controllerPlayerId !== playerId || drawn.zone !== 'hand' ||
-        playFailure(s, playerId, drawn.instanceId, false, true, true, true)) { tx.playIndex++; continue; }
+        !canPlayEffectBatch(s,playerId,[drawn.instanceId],['hand'])) { tx.playIndex++; continue; }
     const id = nextId(s, 'battle-drawn-play');
     r.pendingDecision = { id, controllerId: playerId, target: { id: 'drawn_card_optional_play', type: 'card_instance', count: { min: 0, max: 1 } },
       candidates: [drawn.instanceId], min: 0, max: 1, context: battleCloseDrawPlayContext(tx), remainingEffects: [], interaction: {
@@ -33162,7 +33173,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
               meta.constraints.distinct !== true || d.target.id !== 'drawn_card_optional_play' || d.target.type !== 'card_instance' || count.min !== 0 || count.max !== 1 ||
               d.min !== 0 || d.max !== 1 || d.remainingEffects.length !== 0 || d.candidates.length !== 1 || d.candidates[0] !== drawn.instanceId ||
               !Array.isArray(selected) || selected.length > 1 || new Set(selected).size !== selected.length || selected.some((id) => id !== drawn.instanceId) ||
-              (selected.length === 1 && !!playFailure(s, currentPlayerId!, drawn.instanceId, false, true, true, true))) {
+              (selected.length === 1 && !canPlayEffectBatch(s,currentPlayerId!,[drawn.instanceId],['hand']))) {
             reject('resolution_failed', 'Corrupt or stale drawn-card immediate-play interaction state');
           }
           delete r.pendingDecision;
