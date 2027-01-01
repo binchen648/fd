@@ -2,6 +2,7 @@ import { isActiveCardSource } from '../core/card-source-state';
 import type { GameState } from '../schema/game';
 import { appendProcessedKey, doEventsOfType, doHasProcessedEvent, processedKeysWithPrefix } from '../do-incremental-capture';
 import { nativeRoundAttempt } from './round-attempt-event';
+import { DRAW_BONUS_FACT,readOrdinaryDrawChain } from './master-deck-draw-bonus';
 import { alicePhantom } from './alice-play-and-loss';
 import { groupedAt } from './moon-merge';
 import { isHistoricalServantSource } from './servant-source-provenance';
@@ -32,6 +33,7 @@ export const MORIARTY_PEN_EFFECT = 'moriarty_evil_pen';
 export const MORIARTY_PEN_TARGET = 'moriarty-pen-skill';
 
 export interface MoriartyAmplifyAttachment {
+  claimId:string;
   amplifyCardId: string;
   moriartyPlayerId: string;
   targetSkillId: string;
@@ -46,9 +48,11 @@ export interface MoriartyPenCopy {
   originalSkillId: string;
   originalDefinitionId: string;
   amplifyCardId: string;
+  amplifyClaimId:string;
 }
 
 export interface MoriartyDeferredAmplify {
+  claimId:string;
   moriartyId: string;
   s1Id: string;
   revealedPlayerId: string;
@@ -91,6 +95,164 @@ export function isHistoricalMoriartySource(
 
 export function moriartyRevealedServantKey(playerId: string, servantCardId: string | undefined): string {
   return servantCardId ? `${playerId}:${servantCardId}` : playerId;
+}
+
+// The physical S1 declaration, its completed draw (including zero cards),
+// chosen basic and attachment are one auditable continuation. No live ledger
+// alone grants a second menu or an unearned relation.
+const AMPLIFY_AUTHORITY='moriarty_amplify_authority';
+const AMPLIFY_PROOF_PREFIX='moriarty-amplify-proof:';
+export const MORIARTY_DRAW_RESUME='moriarty_amplify_after_draw';
+type AmplifyStage='started'|'drawn'|'picked'|'attached'|'abandoned'|'exited';
+interface AmplifyClaim extends MoriartyDeferredAmplify {
+  round:number;attempt:number;servantId:string;revealIndex:number;startIndex:number;
+  stage:AmplifyStage;basicId?:string;targetId?:string;attachedIndex?:number;exitIndex?:number;
+}
+function ampProofKey(e:SafeEvent):string {
+  return AMPLIFY_PROOF_PREFIX+JSON.stringify([e.type,e.triggerEventId,e.playerId,e.sourceCardId,e.abilityId,e.roundNumber,e.visibility,e.details]);
+}
+function appendAmplifyStage(s:GameState,c:AmplifyClaim,stage:AmplifyStage,details:Record<string,string>={}):void {
+  const e:SafeEvent={type:AMPLIFY_AUTHORITY,triggerEventId:c.claimId,playerId:c.moriartyId,sourceCardId:c.s1Id,
+    abilityId:MORIARTY_AMPLIFY_ABILITY,roundNumber:s.round.roundNumber,visibility:c.moriartyId,details:{stage,...details}};
+  s.abilityRuntime!.events.push(e);appendProcessedKey(s.abilityRuntime!.processedEvents,ampProofKey(e));
+}
+function actualAmplifyDrawIds(s:GameState,c:AmplifyClaim,endIndex:number):string[] {
+  return s.abilityRuntime!.events.slice(c.startIndex+1,endIndex).filter(e=>e.type==='visual_deck_draw_committed'&&
+    e.playerId===c.moriartyId&&e.sourceCardId===c.s1Id&&e.abilityId===MORIARTY_AMPLIFY_ABILITY&&!!e.cardInstanceId).map(e=>e.cardInstanceId!);
+}
+function parseAmplifyHistory(s:GameState):Map<string,AmplifyClaim>|undefined {
+  const r=s.abilityRuntime;if(!r)return new Map();
+  const rows=doEventsOfType(r.events,AMPLIFY_AUTHORITY).filter(e=>e.type===AMPLIFY_AUTHORITY);
+  const keys=rows.map(ampProofKey),registered=processedKeysWithPrefix(r.processedEvents,AMPLIFY_PROOF_PREFIX);
+  if(keys.length!==registered.length||new Set(keys).size!==keys.length||new Set(registered).size!==registered.length||
+    keys.some(k=>!doHasProcessedEvent(r.processedEvents,k)))return;
+  const out=new Map<string,AmplifyClaim>(),first=new Set<string>();
+  for(const e of rows){
+    const d=e.details,at=r.events.indexOf(e),stage=d?.stage,claimId=e.triggerEventId;
+    if(!hasExactKeys(e as unknown as Record<string,unknown>,['type','triggerEventId','playerId','sourceCardId','abilityId','roundNumber','visibility','details'])||
+      !d||!claimId||!/^moriarty-amplify-claim-[1-9][0-9]*$/.test(claimId)||!e.playerId||!e.sourceCardId||e.abilityId!==MORIARTY_AMPLIFY_ABILITY||e.visibility!==e.playerId||
+      !Number.isSafeInteger(e.roundNumber)||e.roundNumber!<1||e.roundNumber!>s.round.roundNumber||at<0)return;
+    if(stage==='started'){
+      if(!hasExactKeys(d,['stage','revealedPlayerId','servantId','revealIndex','attempt'])||out.has(claimId)||
+        !/^(0|[1-9][0-9]*)$/.test(d.revealIndex??'')||!/^(0|[1-9][0-9]*)$/.test(d.attempt??'')||
+        !d.revealedPlayerId||!d.servantId||!r.pack.characters?.[d.servantId]||!s.players.some(p=>p.id===d.revealedPlayerId))return;
+      const revealIndex=Number(d.revealIndex),attempt=Number(d.attempt),firstKey=JSON.stringify([e.sourceCardId,d.revealedPlayerId,d.servantId]);
+      const reveal=r.events[revealIndex];
+      if(first.has(firstKey)||revealIndex>=at||reveal?.type!=='servant_package_revealed'||reveal.playerId!==d.revealedPlayerId||
+        reveal.roundNumber!==e.roundNumber||reveal.details?.servantDefinitionId!==d.servantId||reveal.details.firstMoriartyReveal!=='true'||reveal.details.attempt!==d.attempt||
+        r.events.slice(0,revealIndex).some(x=>x.type==='servant_package_revealed'&&x.playerId===d.revealedPlayerId&&x.details?.servantDefinitionId===d.servantId&&x.details?.firstMoriartyReveal==='true')||
+        !(Array.isArray(modeBag(s).moriartyRevealedServants)&&(modeBag(s).moriartyRevealedServants as unknown[]).includes(moriartyRevealedServantKey(d.revealedPlayerId,d.servantId)))||
+        attempt!==nativeRoundAttempt(s,e.roundNumber!,at)||!isHistoricalMoriartySource(s,e.sourceCardId,MORIARTY_S1,e.playerId,e.roundNumber!,at)||
+        !s.cards.some(c=>c.definitionId.startsWith(d.servantId+'.skill.')&&c.ownerPlayerId===d.revealedPlayerId))return;
+      first.add(firstKey);out.set(claimId,{claimId,moriartyId:e.playerId,s1Id:e.sourceCardId,revealedPlayerId:d.revealedPlayerId,
+        servantId:d.servantId,revealIndex,startIndex:at,round:e.roundNumber!,attempt,stage});continue;
+    }
+    const c=out.get(claimId);if(!c||c.moriartyId!==e.playerId||c.s1Id!==e.sourceCardId||e.roundNumber!<c.round)return;
+    if(stage!=='exited'&&stage!=='abandoned'&&(e.roundNumber!==c.round||nativeRoundAttempt(s,c.round,at)!==c.attempt))return;
+    if(stage==='drawn'){
+      const ids=actualAmplifyDrawIds(s,c,at);
+      if(c.stage!=='started'||!hasExactKeys(d,['stage','drawIds'])||d.drawIds!==JSON.stringify(ids)||new Set(ids).size!==ids.length||
+        ids.some(id=>!s.cards.some(x=>x.instanceId===id&&x.ownerPlayerId===c.moriartyId)))return;
+      const facts=r.events.slice(c.startIndex+1,at).filter(x=>x.type===DRAW_BONUS_FACT&&x.playerId===c.moriartyId&&x.sourceCardId===c.s1Id&&x.abilityId===MORIARTY_AMPLIFY_ABILITY);
+      if(ids.length>1||facts.length){
+        const chain=facts[0]?.triggerEventId;
+        if(!chain||facts.length!==ids.length||facts.some((x,i)=>x.triggerEventId!==chain||x.cardInstanceId!==ids[i]))return;
+        const history=readOrdinaryDrawChain(s,c.moriartyId,c.s1Id,MORIARTY_AMPLIFY_ABILITY,c.round,{chain,baseRequested:1});
+        if(!history||history.draws.length!==facts.length)return;
+      }
+    }else if(stage==='picked'){
+      const basic=s.cards.find(x=>x.instanceId===d.basicId);
+      if(c.stage!=='drawn'||!hasExactKeys(d,['stage','basicId','decisionId'])||!/^moriarty-amp-card-[1-9][0-9]*$/.test(d.decisionId??'')||
+        !basic||basic.ownerPlayerId!==c.moriartyId||r.pack.cards[basic.definitionId]?.cardType!=='basic_attack')return;
+      c.basicId=basic.instanceId;
+    }else if(stage==='attached'){
+      const target=s.cards.find(x=>x.instanceId===d.targetId);
+      if(c.stage!=='picked'||!hasExactKeys(d,['stage','targetId','basicId','decisionId'])||d.basicId!==c.basicId||
+        !/^moriarty-amp-skill-[1-9][0-9]*$/.test(d.decisionId??'')||!target||!isRedSkillCard(r.pack.cards[target.definitionId])||
+        !target.definitionId.startsWith(c.servantId+'.skill.')||target.ownerPlayerId!==c.revealedPlayerId)return;
+      c.targetId=target.instanceId;c.attachedIndex=at;
+    }else if(stage==='abandoned'){
+      if(!['drawn','picked'].includes(c.stage)||!hasExactKeys(d,['stage']))return;
+    }else if(stage==='exited'){
+      if(c.stage!=='attached'||!hasExactKeys(d,['stage','targetId','basicId','subjectId','fromZone','toZone'])||d.targetId!==c.targetId||d.basicId!==c.basicId||
+        !(d.subjectId===c.targetId&&d.fromZone!=='removed_from_game'&&d.toZone==='removed_from_game'||d.subjectId===c.basicId&&d.fromZone==='attached'&&d.toZone!=='attached')||!d.fromZone||!d.toZone)return;
+      c.exitIndex=at;
+    }else return;
+    c.stage=stage;
+  }
+  return out;
+}
+export function beginMoriartyAmplifyClaim(s:GameState,claimId:string,moriartyId:string,s1Id:string,revealedPlayerId:string,revealIndex:number):MoriartyDeferredAmplify|undefined {
+  const servantId=s.players.find(p=>p.id===revealedPlayerId)?.servantCardId;if(!servantId)return;
+  const history=parseAmplifyHistory(s);if(!history||[...history.values()].some(c=>c.s1Id===s1Id&&c.revealedPlayerId===revealedPlayerId&&c.servantId===servantId))return;
+  const c:AmplifyClaim={claimId,moriartyId,s1Id,revealedPlayerId,servantId,revealIndex,round:s.round.roundNumber,attempt:nativeRoundAttempt(s),
+    startIndex:s.abilityRuntime!.events.length,stage:'started'};
+  appendAmplifyStage(s,c,'started',{revealedPlayerId,servantId,revealIndex:String(revealIndex),attempt:String(c.attempt)});
+  return {claimId,moriartyId,s1Id,revealedPlayerId};
+}
+export function finishMoriartyAmplifyDraw(s:GameState,claimId:string,sourceId:string,actor:string):MoriartyDeferredAmplify|undefined {
+  const c=parseAmplifyHistory(s)?.get(claimId);if(c?.stage!=='started'||c.s1Id!==sourceId||c.moriartyId!==actor)return;
+  appendAmplifyStage(s,c,'drawn',{drawIds:JSON.stringify(actualAmplifyDrawIds(s,c,s.abilityRuntime!.events.length))});
+  return {claimId,moriartyId:c.moriartyId,s1Id:c.s1Id,revealedPlayerId:c.revealedPlayerId};
+}
+function claimForDecision(s:GameState,d:PendingDecision,stage:AmplifyStage):AmplifyClaim|undefined {
+  const id=d.context.selections.amplifyClaimId?.[0],c=id?parseAmplifyHistory(s)?.get(id):undefined;
+  return c&&c.stage===stage&&c.round===s.round.roundNumber&&c.attempt===nativeRoundAttempt(s)&&c.moriartyId===d.controllerId&&c.s1Id===d.context.sourceCardId&&
+    d.context.controllerId===c.moriartyId&&d.context.abilityId===MORIARTY_AMPLIFY_ABILITY&&d.context.selections.revealedPlayerId?.length===1&&
+    d.context.selections.revealedPlayerId[0]===c.revealedPlayerId&&d.target.revealedPlayerId===c.revealedPlayerId&&
+    d.context.selections.amplifyClaimId?.length===1&&(stage!=='picked'||d.context.selections.chosenBasicId?.length===1&&d.context.selections.chosenBasicId[0]===c.basicId&&d.target.chosenBasicId===c.basicId)?c:undefined;
+}
+export function recordMoriartyAmplifyPicked(s:GameState,d:PendingDecision,basicId:string):boolean {
+  const c=claimForDecision(s,d,'drawn');if(!c)return false;
+  appendAmplifyStage(s,c,'picked',{basicId,decisionId:d.id});return true;
+}
+export function recordMoriartyAmplifyAttached(s:GameState,d:PendingDecision,targetId:string,basicId:string):MoriartyAmplifyAttachment|undefined {
+  const c=claimForDecision(s,d,'picked');if(!c||c.basicId!==basicId||s.cards.find(x=>x.instanceId===basicId)?.zone!=='attached')return;
+  appendAmplifyStage(s,c,'attached',{targetId,basicId,decisionId:d.id});
+  return {claimId:c.claimId,amplifyCardId:basicId,moriartyPlayerId:c.moriartyId,targetSkillId:targetId,targetOwnerId:c.revealedPlayerId};
+}
+export function abandonMoriartyAmplify(s:GameState,claimId:string):void {
+  const c=parseAmplifyHistory(s)?.get(claimId);if(c&&(c.stage==='drawn'||c.stage==='picked'))appendAmplifyStage(s,c,'abandoned');
+}
+export function recordMoriartyAmplifyExit(s:GameState,att:MoriartyAmplifyAttachment,subjectId:string,fromZone:string,toZone:string):void {
+  const c=parseAmplifyHistory(s)?.get(att.claimId);
+  if(c?.stage==='attached'&&c.targetId===att.targetSkillId&&c.basicId===att.amplifyCardId&&s.cards.find(x=>x.instanceId===subjectId)?.zone===toZone&&
+    (subjectId===c.targetId&&fromZone!=='removed_from_game'&&toZone==='removed_from_game'||subjectId===c.basicId&&fromZone==='attached'&&toZone!=='attached'))
+    appendAmplifyStage(s,c,'exited',{targetId:c.targetId!,basicId:c.basicId!,subjectId,fromZone,toZone});
+}
+function validAmplifyHistoryForRestore(s:GameState):boolean {
+  const rows=parseAmplifyHistory(s);if(!rows)return false;
+  const raw=modeBag(s).moriartyDeferredAmplifies??[],amps=modeBag(s).moriartyAmplifies??{},d=s.abilityRuntime?.pendingDecision;
+  if(!Array.isArray(raw)||!isPlainRecord(amps))return false;
+  const queued=new Set<string>(),active=new Set<string>();
+  for(const item of raw){
+    if(!isPlainRecord(item)||!hasExactKeys(item,['claimId','moriartyId','s1Id','revealedPlayerId'])||typeof item.claimId!=='string'||queued.has(item.claimId))return false;
+    const c=rows.get(item.claimId);if(c?.stage!=='drawn'||c.round!==s.round.roundNumber||c.attempt!==nativeRoundAttempt(s)||c.moriartyId!==item.moriartyId||c.s1Id!==item.s1Id||c.revealedPlayerId!==item.revealedPlayerId)return false;
+    queued.add(c.claimId);
+  }
+  if(d&&(d.target.id===MORIARTY_AMPLIFY_CARD_TARGET||d.target.id===MORIARTY_AMPLIFY_SKILL_TARGET)){
+    const c=claimForDecision(s,d,d.target.id===MORIARTY_AMPLIFY_CARD_TARGET?'drawn':'picked');
+    if(!c||queued.has(c.claimId))return false;active.add(c.claimId);
+  }
+  const attached=new Set<string>();
+  for(const [target,entry] of Object.entries(amps)){
+    if(!isPlainRecord(entry)||typeof entry.claimId!=='string'||attached.has(entry.claimId))return false;
+    const c=rows.get(entry.claimId);if(c?.stage!=='attached'||c.targetId!==target||c.basicId!==entry.amplifyCardId||
+      c.moriartyId!==entry.moriartyPlayerId||c.revealedPlayerId!==entry.targetOwnerId||entry.targetSkillId!==target)return false;
+    attached.add(c.claimId);
+  }
+  for(const c of rows.values()){
+    if(c.stage==='started'){
+      const suffix=d?.remainingEffects[0];
+      if(!d||d.target.id!=='recycle_keep'||d.interaction?.kind!=='automatic_recycle_keep_v1'||d.interaction.remainingDraws!==1||
+        d.controllerId!==c.moriartyId||d.context.sourceCardId!==c.s1Id||d.context.controllerId!==c.moriartyId||d.context.abilityId!==MORIARTY_AMPLIFY_ABILITY||
+        c.round!==s.round.roundNumber||c.attempt!==nativeRoundAttempt(s)||d.remainingEffects.length!==1||!suffix||
+        !hasExactKeys(suffix,['type','claimId'])||suffix.type!==MORIARTY_DRAW_RESUME||suffix.claimId!==c.claimId)return false;
+    }else if(c.stage==='drawn'||c.stage==='picked'){
+      if(!queued.has(c.claimId)&&!active.has(c.claimId))return false;
+    }else if(c.stage==='attached'&&!attached.has(c.claimId))return false;
+  }
+  return true;
 }
 
 export function moriartyAmplifies(state: GameState): Record<string, MoriartyAmplifyAttachment> {
@@ -295,7 +457,9 @@ export function buildMoriartyAmplifyCardDecision(
   sourceCardId: string,
   revealedPlayerId: string,
   id: string,
+  claimId:string,
 ): PendingDecision | undefined {
+  const claim=parseAmplifyHistory(state)?.get(claimId);if(claim?.stage!=='drawn'||claim.round!==state.round.roundNumber||claim.attempt!==nativeRoundAttempt(state)||state.players.find(p=>p.id===revealedPlayerId)?.servantCardId!==claim.servantId||claim.moriartyId!==moriartyId||claim.s1Id!==sourceCardId||claim.revealedPlayerId!==revealedPlayerId)return;
   const basics = moriartyAmplifyHandBasics(state, moriartyId);
   const skills = moriartyAmplifyTargetSkills(state, revealedPlayerId);
   if (basics.length === 0 || skills.length === 0) return undefined;
@@ -318,7 +482,7 @@ export function buildMoriartyAmplifyCardDecision(
       abilityId: MORIARTY_AMPLIFY_ABILITY,
       controllerId: moriartyId,
       variables: {},
-      selections: { revealedPlayerId: [revealedPlayerId] },
+      selections: { revealedPlayerId: [revealedPlayerId], amplifyClaimId:[claimId] },
     },
     remainingEffects: [],
   };
@@ -329,11 +493,9 @@ export function validMoriartyAmplifyCardDecision(
   decision: PendingDecision,
   isTextSuppressed?: (state: GameState, cardId: string) => boolean,
 ): boolean {
-  if (state.abilityRuntime?.preventEffects) return false;
+  const claim=claimForDecision(state,decision,'drawn');if(state.abilityRuntime?.preventEffects||!claim||state.players.find(p=>p.id===claim.revealedPlayerId)?.servantCardId!==claim.servantId)return false;
   if (decision.controllerId !== decision.context.controllerId || decision.remainingEffects.length !== 0) return false;
-  const revealedPlayerId = typeof decision.target.revealedPlayerId === 'string'
-    ? decision.target.revealedPlayerId
-    : decision.context.selections.revealedPlayerId?.[0];
+  const revealedPlayerId = decision.context.selections.revealedPlayerId?.[0];
   if (!revealedPlayerId || !state.abilityRuntime?.revealedServants.includes(revealedPlayerId)) return false;
   if (isNativeMoriartyS1Source(state, decision.controllerId, isTextSuppressed) !== decision.context.sourceCardId) return false;
   const expected = moriartyAmplifyHandBasics(state, decision.controllerId);
@@ -383,14 +545,10 @@ export function validMoriartyAmplifySkillDecision(
   decision: PendingDecision,
   isTextSuppressed?: (state: GameState, cardId: string) => boolean,
 ): boolean {
-  if (state.abilityRuntime?.preventEffects) return false;
+  const claim=claimForDecision(state,decision,'picked');if(state.abilityRuntime?.preventEffects||!claim||state.players.find(p=>p.id===claim.revealedPlayerId)?.servantCardId!==claim.servantId)return false;
   if (decision.controllerId !== decision.context.controllerId || decision.remainingEffects.length !== 0) return false;
-  const revealedPlayerId = typeof decision.target.revealedPlayerId === 'string'
-    ? decision.target.revealedPlayerId
-    : decision.context.selections.revealedPlayerId?.[0];
-  const chosenBasicId = typeof decision.target.chosenBasicId === 'string'
-    ? decision.target.chosenBasicId
-    : decision.context.selections.chosenBasicId?.[0];
+  const revealedPlayerId = decision.context.selections.revealedPlayerId?.[0];
+  const chosenBasicId = decision.context.selections.chosenBasicId?.[0];
   if (!revealedPlayerId || !chosenBasicId || !state.abilityRuntime?.revealedServants.includes(revealedPlayerId)) return false;
   if (isNativeMoriartyS1Source(state, decision.controllerId, isTextSuppressed) !== decision.context.sourceCardId) return false;
   const basicCard = state.cards.find(c => c.instanceId === chosenBasicId);
@@ -542,7 +700,7 @@ function penProofKey(e:SafeEvent):string{
   const d=e.details??{};
   return PEN_PROOF_PREFIX+JSON.stringify([e.type,e.roundNumber??null,e.playerId??null,e.sourceCardId??null,
     e.abilityId??null,e.triggerEventId??null,e.cardInstanceId??null,d.originalDefinitionId??null,
-    d.amplifyCardId??null,d.amplifyOwnerId??null,d.targetOwnerId??null,d.attempt??null,d.commitIds??null]);
+    d.amplifyCardId??null,d.amplifyOwnerId??null,d.targetOwnerId??null,d.attempt??null,d.commitIds??null,d.amplifyClaimId??null]);
 }
 function appendPenProof(s:GameState,e:SafeEvent):void{
   const r=s.abilityRuntime!;
@@ -550,7 +708,7 @@ function appendPenProof(s:GameState,e:SafeEvent):void{
 }
 function penCopyFromEvent(e:SafeEvent):MoriartyPenCopy {
   return {round:e.roundNumber!,attempt:Number(e.details!.attempt),receiptId:e.triggerEventId!,controllerId:e.playerId!,
-    originalSkillId:e.cardInstanceId!,originalDefinitionId:e.details!.originalDefinitionId!,amplifyCardId:e.details!.amplifyCardId!};
+    originalSkillId:e.cardInstanceId!,originalDefinitionId:e.details!.originalDefinitionId!,amplifyCardId:e.details!.amplifyCardId!,amplifyClaimId:e.details!.amplifyClaimId!};
 }
 /** Only a just-accepted original S3 decision may call this producer. */
 export function recordMoriartyPenCommit(s:GameState,d:PendingDecision,targetId:string,attachment:MoriartyAmplifyAttachment):MoriartyPenCopy|undefined {
@@ -564,7 +722,7 @@ export function recordMoriartyPenCommit(s:GameState,d:PendingDecision,targetId:s
   const event:SafeEvent={type:MORIARTY_PEN_COMMITTED,roundNumber:round,playerId:actor,sourceCardId:src.instanceId,
     abilityId:MORIARTY_PEN_ABILITY,triggerEventId:d.id,cardInstanceId:targetId,details:{
       originalDefinitionId:target.definitionId,amplifyCardId:attachment.amplifyCardId,amplifyOwnerId:attachment.moriartyPlayerId,
-      targetOwnerId:attachment.targetOwnerId,attempt:String(attempt)}};
+      targetOwnerId:attachment.targetOwnerId,attempt:String(attempt),amplifyClaimId:attachment.claimId}};
   appendPenProof(s,event);
   return penCopyFromEvent(event);
 }
@@ -591,16 +749,19 @@ function validMoriartyPenHistory(s:GameState):{copies:Record<string,MoriartyPenC
   if(keys.length!==registered.length||new Set(keys).size!==keys.length||new Set(registered).size!==keys.length||
     keys.some(k=>!doHasProcessedEvent(r.processedEvents,k)))return;
   const seen=new Set<string>(),rounds=new Map<number,SafeEvent[]>();
+  const ampHistory=parseAmplifyHistory(s);if(!ampHistory)return;
   for(const e of rows){
     if(!hasExactKeys(e as unknown as Record<string,unknown>,['type','roundNumber','playerId','sourceCardId','abilityId','triggerEventId','cardInstanceId','details'])||
-      !e.details||!hasExactKeys(e.details,['originalDefinitionId','amplifyCardId','amplifyOwnerId','targetOwnerId','attempt'])||
+      !e.details||!hasExactKeys(e.details,['originalDefinitionId','amplifyCardId','amplifyOwnerId','targetOwnerId','attempt','amplifyClaimId'])||
       !Number.isSafeInteger(e.roundNumber)||e.roundNumber!<1||e.roundNumber!>s.round.roundNumber||
       !e.playerId||!e.sourceCardId||e.abilityId!==MORIARTY_PEN_ABILITY||!e.triggerEventId||!/^moriarty-pen-[1-9][0-9]*$/.test(e.triggerEventId)||seen.has(e.triggerEventId)||
       !e.cardInstanceId||!e.details.originalDefinitionId||!e.details.amplifyCardId||!e.details.amplifyOwnerId||!e.details.targetOwnerId||
       !/^(0|[1-9][0-9]*)$/.test(e.details.attempt??''))return;
     const at=r.events.indexOf(e),attempt=Number(e.details.attempt),target=s.cards.find(c=>c.instanceId===e.cardInstanceId),
-      amp=s.cards.find(c=>c.instanceId===e.details!.amplifyCardId);
-    if(!Number.isSafeInteger(attempt)||at<0||attempt!==nativeRoundAttempt(s,e.roundNumber!,at)||
+      amp=s.cards.find(c=>c.instanceId===e.details!.amplifyCardId),claim=ampHistory.get(e.details.amplifyClaimId??'');
+    if(!claim||claim.targetId!==e.cardInstanceId||claim.basicId!==e.details.amplifyCardId||claim.moriartyId!==e.details.amplifyOwnerId||
+      claim.revealedPlayerId!==e.details.targetOwnerId||claim.attachedIndex===undefined||claim.attachedIndex>=at||claim.exitIndex!==undefined&&claim.exitIndex<=at||
+      !Number.isSafeInteger(attempt)||at<0||attempt!==nativeRoundAttempt(s,e.roundNumber!,at)||
       !isHistoricalMoriartySource(s,e.sourceCardId,MORIARTY_S3,e.playerId,e.roundNumber!,at)||
       !target||target.definitionId!==e.details.originalDefinitionId||!isMoriartyPenCopyableDefinition(r.pack.cards[target.definitionId])||
       !amp||amp.ownerPlayerId!==e.details.amplifyOwnerId||r.pack.cards[amp.definitionId]?.cardType!=='basic_attack'||
@@ -660,26 +821,15 @@ export function validMoriartyModeStateForRestore(state: GameState,canQuote:Moria
     }
   }
 
-  // 2. moriartyDeferredAmplifies
-  if (mode.moriartyDeferredAmplifies !== undefined) {
-    if (!Array.isArray(mode.moriartyDeferredAmplifies)) return false;
-    for (const item of mode.moriartyDeferredAmplifies) {
-      if (!isPlainRecord(item) || !hasExactKeys(item, ['moriartyId', 's1Id', 'revealedPlayerId'])) return false;
-      const { moriartyId, s1Id, revealedPlayerId } = item;
-      if (typeof moriartyId !== 'string' || typeof s1Id !== 'string' || typeof revealedPlayerId !== 'string') return false;
-      if (!playerIds.has(moriartyId) || !playerIds.has(revealedPlayerId)) return false;
-      const s1Card = cardsById.get(s1Id);
-      if (!s1Card || s1Card.definitionId !== MORIARTY_S1) return false;
-      if (!isHistoricalMoriartySource(state, s1Id, MORIARTY_S1, moriartyId)) return false;
-    }
-  }
+  // 2. The exact outstanding claim is authoritative, not a freely repeatable queue row.
+  if(!validAmplifyHistoryForRestore(state))return false;
 
   // 3. moriartyAmplifies
   if (mode.moriartyAmplifies !== undefined) {
     if (!isPlainRecord(mode.moriartyAmplifies)) return false;
     const usedAmpCards = new Set<string>();
     for (const [skillId, att] of Object.entries(mode.moriartyAmplifies)) {
-      if (!isPlainRecord(att) || !hasExactKeys(att, ['amplifyCardId', 'moriartyPlayerId', 'targetSkillId', 'targetOwnerId'])) return false;
+      if (!isPlainRecord(att) || !hasExactKeys(att, ['claimId','amplifyCardId', 'moriartyPlayerId', 'targetSkillId', 'targetOwnerId'])) return false;
       const { amplifyCardId, moriartyPlayerId, targetSkillId, targetOwnerId } = att;
       if (
         typeof amplifyCardId !== 'string' ||

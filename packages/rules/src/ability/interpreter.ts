@@ -42,7 +42,7 @@ import { JINAKO_POWER, JINAKO_POWER_SOURCE,JINAKO_DEPARTURE,jinakoCommittedWorks
 import { TOKIOMI_FIRE, TOKIOMI_CREST_ABILITY, TOKIOMI_BURN_KEY, isTokiomiBurnCandidate, validTokiomiBurnAbility, isTokiomiFireProvision, isTokiomiBurnAward } from './tokiomi-burn-contracts';
 import { trustedTokiomiFireProvision, isNativeTokiomiFire, liveTokiomiCrest, tokiomiBurnCount, tokiomiOwner, BURN_APPLIED, BURN_REMOVED, BURN_PAYMENT, BURN_REMOVE, recordTokiomiBurnBatch, drainTokiomiBurn, isTokiomiBurnRemovalDecision, expectedTokiomiBurnDecision, liveTokiomiBurnOptions, submitTokiomiBurnRemoval, validTokiomiBurnForRestore, type BurnPrice } from './tokiomi-burn';
 import { restartBoundaries } from './round-restart-provenance';
-import { currentNativeAttemptEventAllowed, hasNativeRoundAttemptMarker, isCurrentNativeRoundAttemptEvent, nativeDeploymentKeyNamesActor, recordNativeRoundAttemptDispatch, setNativeRoundAttemptMarker, validNativeRoundAttemptStateForRestore } from './round-attempt-event';
+import { currentNativeAttemptEventAllowed, hasNativeRoundAttemptMarker, isCurrentNativeRoundAttemptEvent, nativeRoundAttempt, nativeDeploymentKeyNamesActor, recordNativeRoundAttemptDispatch, setNativeRoundAttemptMarker, validNativeRoundAttemptStateForRestore } from './round-attempt-event';
 import {canChooseCielAdditionalCremation,isCielAdditionalCremationChoice,validCielCremationStagingForRestore} from './ciel-cremation-mode';
 import {validCielDoctrineRestore} from './ciel-doctrine';
 import { CIEL_SOUL_CRUSH, CIEL_GRANTED_SOUL_CRUSH, SOUL_CRUSH_EFFECT, isAcceptedCielSoulCrush, isGrantedCielSoulCrush, grantedCielSoulCrushAbility } from './ciel-soul-crush';
@@ -331,13 +331,15 @@ import { PUBLIC_TOOL, TOKIOMI_TEACHER, TOKIOMI_TOOLS, toolAbilityId, isPublicToo
 import { provisionPublicTools, trustedPublicToolProvision, publicToolOffer, recordPublicToolCommit, recordPublicToolBookCost, consumePublicToolStage, tokiomiGemAttackDiscount, tokiomiSwordCardBonus, tokiomiSwordTargets, publicToolDecisionStage, isPublicToolPaidStage, isPublicToolDecision, expectedPublicToolDecision, openPublicToolDecision, paidPublicToolContinuation, validPublicToolCommitsForRestore, publicToolHand, bookFirstTargets, bookSecondTargets, bookSearchTargets, type PublicToolSource, type PublicToolStage } from './tokiomi-public-tools';
 import { isOpeningDeckProvisionCandidate, isOpeningDeckProvision, KUZUKI_ASC, KUZUKI_PURGE, isKuzukiHandGrantCandidate, isKuzukiQuick } from './kuzuki-contracts';
 import {
-  MORIARTY,
+  MORIARTY, MORIARTY_S1,
   MORIARTY_S3,
   recordMoriartyPenCommit,
   moriartyPenCommitmentsThisRound,
   moriartyPenRoundCleaned,
   recordMoriartyPenRoundCleanup,
   MORIARTY_AMPLIFY_ABILITY,
+  beginMoriartyAmplifyClaim, finishMoriartyAmplifyDraw, abandonMoriartyAmplify,
+  recordMoriartyAmplifyPicked, recordMoriartyAmplifyAttached, recordMoriartyAmplifyExit, MORIARTY_DRAW_RESUME,
   MORIARTY_AMPLIFY_CARD_TARGET,
   MORIARTY_AMPLIFY_SKILL_TARGET,
   MORIARTY_DETACH_ABILITY,
@@ -3989,18 +3991,29 @@ export function projectTokiomiBurnOptions(s:GameState,d:PendingDecision):{id:str
 function drainTokiomiBurnRemoval(s:GameState):void {
   if(!drainTokiomiBurn(s,tokiomiBurnPrice,p=>nextId(s,p)))reject('invalid_state','Invalid Burn batch or continuation');
 }
+function queueMoriartyCompletedDraw(s:GameState,claimId:string,sourceId:string,actor:string):void {
+  const row=finishMoriartyAmplifyDraw(s,claimId,sourceId,actor);if(!row)reject('invalid_state','Missing Moriarty reveal draw settlement');
+  const queue=(modeState(s).moriartyDeferredAmplifies??=[]) as MoriartyDeferredAmplify[];
+  queue.push(row);drainMoriartyDeferredAmplifies(s);
+}
+// A true new round/attempt ends only still-unopened old continuations.
+// Completed draws, physical attachments and committed Pen obligations remain.
+function abandonMoriartyDeferredAtBoundary(s:GameState):void {
+  const mode=modeState(s),q=mode.moriartyDeferredAmplifies as MoriartyDeferredAmplify[]|undefined;
+  if(!q?.length)return;
+  for(const claim of q)abandonMoriartyAmplify(s,claim.claimId);
+  delete mode.moriartyDeferredAmplifies;
+}
 function drainMoriartyDeferredAmplifies(s: GameState): void {
-  const r = runtime(s);
-  const mode = modeState(s);
-  const q = mode.moriartyDeferredAmplifies as MoriartyDeferredAmplify[] | undefined;
-  if (!q?.length || r.pendingDecision || r.preventEffects) return;
-  while (q.length && !r.pendingDecision) {
-    const next = q.shift()!;
-    if (isNativeMoriartyS1Source(s, next.moriartyId, (st, id) => Boolean(cardTextSuppressionSource(st, id))) !== next.s1Id) continue;
-    const dec = buildMoriartyAmplifyCardDecision(s, next.moriartyId, next.s1Id, next.revealedPlayerId, nextId(s, 'moriarty-amp-card'));
-    if (dec) r.pendingDecision = dec;
+  const r=runtime(s),mode=modeState(s),q=mode.moriartyDeferredAmplifies as MoriartyDeferredAmplify[]|undefined;
+  if(!q?.length||r.pendingDecision||r.responseWindows.length||r.hostRequests.length||r.preventEffects)return;
+  while(q.length&&!r.pendingDecision){
+    const next=q.shift()!;
+    if(isNativeMoriartyS1Source(s,next.moriartyId,(st,id)=>Boolean(cardTextSuppressionSource(st,id)))!==next.s1Id){abandonMoriartyAmplify(s,next.claimId);continue;}
+    const dec=buildMoriartyAmplifyCardDecision(s,next.moriartyId,next.s1Id,next.revealedPlayerId,nextId(s,'moriarty-amp-card'),next.claimId);
+    if(dec)r.pendingDecision=dec;else abandonMoriartyAmplify(s,next.claimId);
   }
-  if (!q.length) delete mode.moriartyDeferredAmplifies;
+  if(!q.length)delete mode.moriartyDeferredAmplifies;
 }
 function chooseTokiomiBurnRemoval(s:GameState,d:PendingDecision,selected:string[]):void {
   if(!exactRestoreValue(d,expectedTokiomiBurnDecision(s,d))||!Array.isArray(selected)||
@@ -12493,12 +12506,12 @@ export function settleMoriartyPhysicalDeparture(s:GameState,id:string,fromZone:s
   if(fromZone===toZone||(fromZone!=='attached'&&toZone!=='removed_from_game'))return;
   const amps=moriartyAmplifies(s);
   if(fromZone==='attached'&&toZone!=='attached'){
-    for(const [skillId,att] of Object.entries(amps))if(att.amplifyCardId===id)delete amps[skillId];
+    for(const [skillId,att] of Object.entries(amps))if(att.amplifyCardId===id){recordMoriartyAmplifyExit(s,att,id,fromZone,toZone);delete amps[skillId];}
   }
   if(fromZone===toZone||toZone!=='removed_from_game')return;
   const att=amps[id];if(!att)return;
   const attached=s.cards.find(c=>c.instanceId===att.amplifyCardId&&c.zone==='attached');
-  delete amps[id];
+  recordMoriartyAmplifyExit(s,att,id,fromZone,toZone);delete amps[id];
   if(attached){moveCard(s,attached.instanceId,'discard');attached.visibility={scope:'public'};}
 }
 function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardId: string; abilityId: string; coldStorage?: true; preservePrivateExile?: true; preserveHiddenGravityPayment?: true; ordinaryDraw?: {claim:OrdinaryDrawChain;context:EffectContext;suffix:RuleNode[]} }): number {
@@ -13798,11 +13811,17 @@ function reveal(s: GameState, controllerId: string, options: { suppressTriggers?
   if (r.revealedServants.includes(controllerId) || blocksServantRevealByConcealment(s,controllerId) ||
       commitArthurServantRevealBlock(s,controllerId)) return;
   completeServantRevealThroughConcealment(s,controllerId);
-  r.revealedServants.push(controllerId); r.events.push({ type: 'servant_package_revealed', playerId: controllerId });
-  publishTrueNameSkillSlots(s,controllerId);
   const everRevealed = (modeState(s).moriartyRevealedServants ??= []) as string[];
-  const revealKey = moriartyRevealedServantKey(controllerId, player(s, controllerId).servantCardId);
-  const isFirstTrueNameRelease = !everRevealed.includes(revealKey) && !everRevealed.includes(controllerId);
+  const servantId=player(s,controllerId).servantCardId;
+  const revealKey=moriartyRevealedServantKey(controllerId,servantId);
+  const isFirstTrueNameRelease=!everRevealed.includes(revealKey)&&!everRevealed.includes(controllerId);
+  r.revealedServants.push(controllerId);const revealIndex=r.events.length;
+  // Extend the real public reveal only in a game containing a physical Moriarty
+  // source. Earlier old/non-Moriarty reveal records never grant new claims.
+  const witnessedMoriarty=servantId&&s.cards.some(c=>c.definitionId===MORIARTY_S1);
+  r.events.push({type:'servant_package_revealed',playerId:controllerId,...(witnessedMoriarty?{roundNumber:s.round.roundNumber,
+    details:{servantDefinitionId:servantId!,firstMoriartyReveal:String(isFirstTrueNameRelease),attempt:String(nativeRoundAttempt(s))}}:{})});
+  publishTrueNameSkillSlots(s,controllerId);
   if (isFirstTrueNameRelease) {
     everRevealed.push(revealKey);
     if (!options.suppressTriggers && !r.preventEffects) {
@@ -13815,14 +13834,11 @@ function reveal(s: GameState, controllerId: string, options: { suppressTriggers?
           s1Card.visibility = { scope: 'public' };
           recordCardExposure(s, s1Id, 'public', [], true);
         }
-        drawCardsWithAutomaticRecycle(s, context(s, s1Id, MORIARTY_AMPLIFY_ABILITY), 1, []);
-        if (!r.pendingDecision) {
-          const dec = buildMoriartyAmplifyCardDecision(s, pl.id, s1Id, controllerId, nextId(s, 'moriarty-amp-card'));
-          if (dec) r.pendingDecision = dec;
-        } else {
-          const deferred = (modeState(s).moriartyDeferredAmplifies ??= []) as MoriartyDeferredAmplify[];
-          deferred.push({ moriartyId: pl.id, s1Id, revealedPlayerId: controllerId });
-        }
+        const claim=beginMoriartyAmplifyClaim(s,nextId(s,'moriarty-amplify-claim'),pl.id,s1Id,controllerId,revealIndex);
+        if(!claim)continue;
+        const ctx=context(s,s1Id,MORIARTY_AMPLIFY_ABILITY);
+        if(!drawCardsWithAutomaticRecycle(s,ctx,1,[{type:MORIARTY_DRAW_RESUME,claimId:claim.claimId}]))
+          queueMoriartyCompletedDraw(s,claim.claimId,s1Id,pl.id);
       }
     }
   }
@@ -17419,6 +17435,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       delete r.pendingShopAuction;
       delete r.postActivationBasicPowerBuffs;
       const curRound = s.round.roundNumber;
+      abandonMoriartyDeferredAtBoundary(s);
       r.processedEvents = pruneProcessedRound(r.processedEvents, curRound);
       for (const [k, roundVal] of Object.entries(r.usedAbilities)) {
         if (roundVal === curRound && !isEventPoolLossPendingKey(k)) delete r.usedAbilities[k];
@@ -18301,6 +18318,11 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       break;
     }
     case 'shuffle_deck': shuffle(s, p.id); break;
+    case MORIARTY_DRAW_RESUME: {
+      const claimId=str(effect.claimId);
+      if(ctx.abilityId!==MORIARTY_AMPLIFY_ABILITY||!claimId)reject('invalid_source','Moriarty draw continuation requires its original ability');
+      queueMoriartyCompletedDraw(s,claimId,ctx.sourceCardId,ctx.controllerId);break;
+    }
     case MORIARTY_RESIDUAL_EFFECT: {
       if (!isNativeMoriartyS2Source(s, ctx.sourceCardId, p.id, ctx.abilityId, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
         reject('invalid_source', 'Requires active native Moriarty S2');
@@ -29883,6 +29905,7 @@ export function advanceAbilityPhase(
     if (ishtarClaims(copy)) delete modeState(copy).ishtarClaims;
   }
   if (round > s.round.roundNumber) {
+    abandonMoriartyDeferredAtBoundary(copy);
     for (const key of Object.keys(runtime(copy).usedAbilities)) {
       if (key.startsWith(MEDUSA_HISTORY_PREFIX) || key.startsWith(MEDUSA_ARM_PREFIX)) delete runtime(copy).usedAbilities[key];
     }
@@ -31888,9 +31911,10 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           ? d.target.revealedPlayerId
           : d.context.selections.revealedPlayerId![0]!;
         const chosenBasicId = selected[0]!;
+        if(!recordMoriartyAmplifyPicked(s,d,chosenBasicId))reject('invalid_state','Missing Moriarty choice authority');
         delete r.pendingDecision;
         const nextDec = buildMoriartyAmplifySkillDecision(s, d.context, revealedPlayerId, chosenBasicId, nextId(s, 'moriarty-amp-skill'));
-        if (nextDec) r.pendingDecision = nextDec;
+        if (nextDec) r.pendingDecision = nextDec;else abandonMoriartyAmplify(s,d.context.selections.amplifyClaimId![0]!);
         break;
       }
       if (d.target.id === MORIARTY_AMPLIFY_SKILL_TARGET) {
@@ -31905,15 +31929,11 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           : d.context.selections.chosenBasicId![0]!;
         const targetSkillId = selected[0]!;
         delete r.pendingDecision;
-        moveCard(s, chosenBasicId, 'attached');
+        if(moveCard(s,chosenBasicId,'attached')!==1)reject('invalid_state','Moriarty attachment must physically leave hand');
         recordCardExposure(s, chosenBasicId, 'public', [], true);
+        const att=recordMoriartyAmplifyAttached(s,d,targetSkillId,chosenBasicId);if(!att)reject('invalid_state','Missing Moriarty attachment authority');
         const amps = (modeState(s).moriartyAmplifies ??= {}) as Record<string, MoriartyAmplifyAttachment>;
-        amps[targetSkillId] = {
-          amplifyCardId: chosenBasicId,
-          moriartyPlayerId: playerId,
-          targetSkillId,
-          targetOwnerId: revealedPlayerId,
-        };
+        amps[targetSkillId]=att;
         break;
       }
       if (d.target.id === MORIARTY_DETACH_TARGET) {
@@ -31922,13 +31942,6 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         }
         const ampCardId = selected[0]!;
         delete r.pendingDecision;
-        const amps = moriartyAmplifies(s);
-        for (const [skillId, att] of Object.entries(amps)) {
-          if (att.amplifyCardId === ampCardId) {
-            delete amps[skillId];
-            break;
-          }
-        }
         const ampCard = card(s, ampCardId);
         const joined = joinAttackArea(s, ampCard, { move: moveCard, controllerId: playerId });
         if (!joined) reject('play_forbidden', 'Detached Amplify card could not join attack area');
