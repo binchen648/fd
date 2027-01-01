@@ -1,5 +1,6 @@
 import { isActiveCardSource } from '../core/card-source-state';
 import type { GameState } from '../schema/game';
+import { sourceStackZone } from './movement-competition-suppression';
 import { appendProcessedKey, doEventsOfType, doHasProcessedEvent, processedKeysWithPrefix } from '../do-incremental-capture';
 import { nativeRoundAttempt } from './round-attempt-event';
 import { DRAW_BONUS_FACT,readOrdinaryDrawChain } from './master-deck-draw-bonus';
@@ -319,7 +320,7 @@ export function moriartyAmplifyGrantedAttributes(
   const attrs: string[] = [];
   const pen = isEffectiveMoriartyPenCopy(state, cardInstanceId, isTextSuppressed);
   if (pen) {
-    const origAttrs = r.pack.cards[pen.originalDefinitionId]?.cardFace.attributes;
+    const origAttrs = moriartyPenArmamentTop(state,cardInstanceId,isTextSuppressed)?.cardFace.attributes??r.pack.cards[pen.originalDefinitionId]?.cardFace.attributes;
     if (Array.isArray(origAttrs)) {
       for (const a of origAttrs) if (typeof a === 'string') attrs.push(a);
     }
@@ -805,6 +806,8 @@ const PEN_NATIVE_CLAUSES: Readonly<Record<string,string>> = {
   'sc-altera-1.attack-protection':'servant.altera.skill.sc-altera-1',
   'servant.carmilla.skill.sc-carmilla-2.activate-opponent-dark-attack':'servant.carmilla.skill.sc-carmilla-2',
   'sc-ishtar-1.exchange-luck':'servant.ishtar.skill.sc-ishtar-1',
+  'sc-enkidu-1.stack':'servant.enkidu.skill.sc-enkidu-1',
+  'sc-enkidu-1.discard-top':'servant.enkidu.skill.sc-enkidu-1',
 };
 const PEN_LIVE_RESIDUALS:Readonly<Record<string,string>>={
   'sc-emiya-1.ubw-residual':'servant.emiya.skill.sc-emiya-1',
@@ -1196,11 +1199,108 @@ function validMoriartyCrownHistory(s:GameState,declarations:SafeEvent[]):boolean
     rows.every(e=>provenMoriartyCrownClose(s,e))&&declarations.filter(e=>e.abilityId===CROWN_PEN).every(d=>
       rows.filter(e=>e.triggerEventId===d.triggerEventId&&e.playerId===d.playerId&&e.sourceCardId===d.sourceCardId).length===1);
 }
+const ARMAMENT_PEN='servant.enkidu.skill.sc-enkidu-1',ARMAMENT_STACK='sc-enkidu-1.stack',ARMAMENT_DISCARD='sc-enkidu-1.discard-top';
+const ARMAMENT_STACKED='moriarty_pen_armament_stacked',ARMAMENT_EXIT='moriarty_pen_armament_exit',ARMAMENT_PROOF='moriarty-pen-armament-proof:';
+function armamentPenProof(e:SafeEvent):string {
+  return ARMAMENT_PROOF+JSON.stringify([e.type,e.roundNumber,e.playerId,e.sourceCardId,e.abilityId,e.triggerEventId,e.cardInstanceId,e.visibility??null,e.details]);
+}
+function armamentHistoryRows(s:GameState,type:string):SafeEvent[]{
+  return s.abilityRuntime?doEventsOfType(s.abilityRuntime.events,type).filter(e=>e.type===type):[];
+}
+function openArmamentStackRows(s:GameState,sourceId:string):SafeEvent[]{
+  const exited=armamentHistoryRows(s,ARMAMENT_EXIT);
+  return armamentHistoryRows(s,ARMAMENT_STACKED).filter(e=>e.sourceCardId===sourceId&&
+    !exited.some(x=>x.sourceCardId===e.sourceCardId&&x.triggerEventId===e.triggerEventId&&x.cardInstanceId===e.cardInstanceId));
+}
+export function moriartyPenArmamentTop(s:GameState,sourceId:string,suppressed?:PenTextSuppression):AuthoringCard|undefined{
+  const r=s.abilityRuntime,source=s.cards.find(c=>c.instanceId===sourceId&&c.definitionId===MORIARTY_S3);
+  if(!r||!source||getActiveMoriartyPenCopy(s,sourceId)?.originalDefinitionId!==ARMAMENT_PEN)return;
+  const copy=liveMoriartyNativeCopy(s,sourceId,source.controllerPlayerId,ARMAMENT_PEN,ARMAMENT_STACK,suppressed);
+  if(!copy)return;
+  const rows=openArmamentStackRows(s,sourceId).filter(e=>e.triggerEventId===copy.receiptId);
+  for(let i=s.cards.length-1;i>=0;i--){
+    const c=s.cards[i]!;
+    if(c.zone!==sourceStackZone(sourceId)||c.ownerPlayerId!==source.ownerPlayerId||c.controllerPlayerId!==source.controllerPlayerId)continue;
+    if(!rows.some(e=>e.cardInstanceId===c.instanceId&&doHasProcessedEvent(r.processedEvents,armamentPenProof(e))))continue;
+    const def=r.pack.cards[c.definitionId];if(def?.cardType==='basic_attack')return def;
+  }
+}
+export function recordMoriartyArmamentStack(s:GameState,sourceId:string,actor:string,cardId:string,receipt:string):boolean{
+  const r=s.abilityRuntime!,card=s.cards.find(c=>c.instanceId===cardId);
+  if(!card||card.zone!==sourceStackZone(sourceId)||card.ownerPlayerId!==actor||card.controllerPlayerId!==actor||
+    r.pack.cards[card.definitionId]?.cardType!=='basic_attack'||card.visibility.scope!=='owner_only'||
+    !currentMoriartyNativeDeclaration(s,sourceId,actor,ARMAMENT_STACK,receipt)||openArmamentStackRows(s,sourceId).some(e=>e.cardInstanceId===cardId))return false;
+  const e:SafeEvent={type:ARMAMENT_STACKED,roundNumber:s.round.roundNumber,sourceCardId:sourceId,playerId:actor,abilityId:ARMAMENT_STACK,
+    triggerEventId:receipt,cardInstanceId:cardId,visibility:actor,details:{attempt:String(nativeRoundAttempt(s)),definitionId:card.definitionId}};
+  if(doHasProcessedEvent(r.processedEvents,armamentPenProof(e)))return false;
+  r.events.push(e);appendProcessedKey(r.processedEvents,armamentPenProof(e));return true;
+}
+export function recordMoriartyArmamentExit(s:GameState,sourceId:string,cardId:string,reason:'discard_prefix'|'round_end'|'restart'|'permanent_exit',
+  grantIds:readonly string[]=[]):boolean{
+  const r=s.abilityRuntime!,stack=openArmamentStackRows(s,sourceId).find(e=>e.cardInstanceId===cardId),card=s.cards.find(c=>c.instanceId===cardId);
+  if(!stack||!card||card.zone!=='discard'||card.ownerPlayerId!==stack.playerId||card.controllerPlayerId!==stack.playerId)return false;
+  if(reason==='discard_prefix'&&!currentMoriartyNativeDeclaration(s,sourceId,stack.playerId!,ARMAMENT_DISCARD,stack.triggerEventId))return false;
+  const e:SafeEvent={type:ARMAMENT_EXIT,roundNumber:stack.roundNumber!,sourceCardId:sourceId,playerId:stack.playerId!,abilityId:ARMAMENT_DISCARD,
+    triggerEventId:stack.triggerEventId!,cardInstanceId:cardId,details:{attempt:stack.details!.attempt!,reason,grants:JSON.stringify(grantIds)}};
+  if(doHasProcessedEvent(r.processedEvents,armamentPenProof(e)))return false;
+  r.events.push(e);appendProcessedKey(r.processedEvents,armamentPenProof(e));return true;
+}
+function validMoriartyArmamentHistory(s:GameState,declarations:SafeEvent[]):boolean{
+ const r=s.abilityRuntime!,stacks=armamentHistoryRows(s,ARMAMENT_STACKED),exits=armamentHistoryRows(s,ARMAMENT_EXIT);
+ const keys=processedKeysWithPrefix(r.processedEvents,ARMAMENT_PROOF),all=[...stacks,...exits];
+ if(all.length!==keys.length||new Set(all.map(armamentPenProof)).size!==all.length||all.some(e=>!keys.includes(armamentPenProof(e))))return false;
+ const unique=(e:SafeEvent)=>JSON.stringify([e.sourceCardId,e.triggerEventId,e.cardInstanceId]),stackKeys=new Set<string>();
+ for(const e of stacks){
+   const d=e.details,at=r.events.indexOf(e),physical=s.cards.find(c=>c.instanceId===e.cardInstanceId);
+   if(!e.sourceCardId||!e.playerId||!e.triggerEventId||!e.roundNumber||!physical||
+      !hasExactKeys(e as unknown as Record<string,unknown>,['type','roundNumber','sourceCardId','playerId','abilityId','triggerEventId','cardInstanceId','visibility','details'])||
+      !d||!hasExactKeys(d,['attempt','definitionId'])||d.definitionId!==physical.definitionId||
+      e.visibility!==e.playerId||e.abilityId!==ARMAMENT_STACK||r.pack.cards[physical.definitionId]?.cardType!=='basic_attack'||
+      d.attempt!==String(nativeRoundAttempt(s,e.roundNumber,at))||
+      !historicalMoriartyNativeDeclaration(s,e.sourceCardId,e.playerId,ARMAMENT_STACK,e.roundNumber,e.triggerEventId,at)||
+      stackKeys.has(unique(e)))return false;
+   stackKeys.add(unique(e));
+ }
+ const ended=new Set<string>(),grants=new Map<string,{actor:string;round:number;attrs:string[]}>();
+ for(const e of exits){
+   const d=e.details,stack=stacks.find(x=>unique(x)===unique(e)),key=unique(e);
+   if(!stack||ended.has(key)||r.events.indexOf(stack)>=r.events.indexOf(e)||!d||!hasExactKeys(d,['attempt','reason','grants'])||
+     !hasExactKeys(e as unknown as Record<string,unknown>,['type','roundNumber','sourceCardId','playerId','abilityId','triggerEventId','cardInstanceId','details'])||
+     e.roundNumber!==stack.roundNumber||e.playerId!==stack.playerId||e.abilityId!==ARMAMENT_DISCARD||d.attempt!==stack.details?.attempt||
+     !['discard_prefix','round_end','restart','permanent_exit'].includes(d.reason??''))return false;
+   ended.add(key);
+   try{
+     const ids:unknown=JSON.parse(d.grants??'null');
+     if(!Array.isArray(ids)||ids.some(id=>typeof id!=='string'||!id.startsWith('moriarty-enkidu-armament-attributes-'))||
+       d.reason!=='discard_prefix'&&ids.length||d.reason==='discard_prefix'&&!historicalMoriartyNativeDeclaration(s,e.sourceCardId!,e.playerId!,ARMAMENT_DISCARD,e.roundNumber!,e.triggerEventId!,r.events.indexOf(e)))return false;
+     const rawAttrs=r.pack.cards[stack.details!.definitionId!]?.cardFace.attributes;
+     const attrs=Array.isArray(rawAttrs)?rawAttrs.filter((a):a is string=>typeof a==='string'):[];
+     for(const id of ids){if(grants.has(id))return false;grants.set(id,{actor:e.playerId!,round:e.roundNumber!,attrs:[...attrs]});}
+   }catch{return false;}
+ }
+ for(const e of stacks.filter(e=>!ended.has(unique(e)))){
+   const c=s.cards.find(c=>c.instanceId===e.cardInstanceId);
+   if(!c||c.zone!==sourceStackZone(e.sourceCardId!)||c.ownerPlayerId!==e.playerId||c.controllerPlayerId!==e.playerId||
+     e.roundNumber!==s.round.roundNumber||e.details?.attempt!==String(nativeRoundAttempt(s))||
+     !s.cards.some(x=>x.instanceId===e.sourceCardId&&x.definitionId===MORIARTY_S3&&x.zone!=='removed_from_game'))return false;
+ }
+ for(const host of s.cards.filter(c=>c.definitionId===MORIARTY_S3))
+   for(const c of s.cards.filter(c=>c.zone===sourceStackZone(host.instanceId)))
+     if(!stacks.some(e=>e.sourceCardId===host.instanceId&&e.cardInstanceId===c.instanceId&&!ended.has(unique(e))))return false;
+ for(const o of r.ongoingEffects.filter(o=>o.id.startsWith('moriarty-enkidu-armament-attributes-'))){
+   const g=grants.get(o.id),m=o.ruleModifiers[0];
+   if(!g||o.controllerId!==g.actor||o.startRound!==g.round||o.duration!=='this_round'||o.expiresAtRound!==g.round+1||
+     o.abilityId!==ARMAMENT_DISCARD||o.sourceMustRemainActive!==true||o.ruleModifiers.length!==1||m?.sourceCardId!==o.sourceCardId||
+     m.controllerId!==g.actor||m.definition.rule!=='card.attributes'||m.definition.operation!=='add'||
+     JSON.stringify(m.definition.attributes)!==JSON.stringify(g.attrs))return false;
+ }
+ return declarations.filter(e=>e.abilityId===ARMAMENT_STACK).every(d=>stacks.filter(e=>e.triggerEventId===d.triggerEventId&&e.sourceCardId===d.sourceCardId).length===1);
+}
 function validMoriartyNativeDeclarations(s:GameState):boolean {
   const r=s.abilityRuntime;if(!r)return true;
   const declarations=doEventsOfType(r.events,MORIARTY_NATIVE_DECLARED).filter(e=>e.type===MORIARTY_NATIVE_DECLARED);
   const keys=declarations.map(nativeDeclarationProof),registered=processedKeysWithPrefix(r.processedEvents,PEN_NATIVE_PROOF);
-  if(!validMoriartyCarmillaHistory(s,declarations)||!validMoriartyCrownHistory(s,declarations))return false;
+  if(!validMoriartyCarmillaHistory(s,declarations)||!validMoriartyCrownHistory(s,declarations)||!validMoriartyArmamentHistory(s,declarations))return false;
   if(keys.length!==registered.length||new Set(keys).size!==keys.length||keys.some(k=>!doHasProcessedEvent(r.processedEvents,k)))return false;
   const seen=new Set<string>();
   for(const e of declarations){

@@ -364,6 +364,9 @@ import {
   currentMoriartyCrownClose,
   currentMoriartyCrownPlayed,
   recordMoriartyCrownPlayed,
+  moriartyPenArmamentTop,
+  recordMoriartyArmamentStack,
+  recordMoriartyArmamentExit,
   getActiveMoriartyPenCopy,
   historicalMoriartyDelegatedCopy,
   isEffectiveMoriartyAmplifiedSkill,
@@ -767,7 +770,8 @@ function enkiduStackContents(s:GameState,source:CardInstance):CardInstance[] {
 }
 function enkiduPrefixCandidates(s:GameState,sourceId:string,a:AuthoringAbility|undefined):string[] {
  const source=card(s,sourceId), p=player(s,source.controllerPlayerId);
- if(!a || !isEnkiduArmamentDiscard(a,source.definitionId) || p.servantCardId!==namedServantForMeltCopy(s,source,'servant.enkidu') ||
+ const copied=source.definitionId===MORIARTY_S3&&!!liveMoriartyNativeCopy(s,sourceId,p.id,ENKIDU_ARMAMENT_CARD,ENKIDU_ARMAMENT_DISCARD,(st,id)=>Boolean(cardTextSuppressionSource(st,id)));
+ if(!a || !isEnkiduArmamentDiscard(a,copied?ENKIDU_ARMAMENT_CARD:source.definitionId) || !copied&&p.servantCardId!==namedServantForMeltCopy(s,source,'servant.enkidu') ||
     p.id!==source.ownerPlayerId || phase(s)!=='action' || runtime(s).preventEffects ||
     !['hand','skill','attack_area','field'].includes(source.zone) || runtime(s).cardState[sourceId]?.faceDown) return [];
  return enkiduStackContents(s,source).map(c=>c.instanceId);
@@ -796,7 +800,8 @@ function enkiduArmamentDefinition(s:GameState, source:CardInstance, original:Aut
 }
 function enkiduStackCandidates(s:GameState, sourceId:string, a:AuthoringAbility|undefined):string[] {
  const source=card(s,sourceId), p=player(s,source.controllerPlayerId);
- if(!a || !isEnkiduArmamentStack(a,source.definitionId) || p.servantCardId!==namedServantForMeltCopy(s,source,'servant.enkidu') ||
+ const copied=source.definitionId===MORIARTY_S3&&!!liveMoriartyNativeCopy(s,sourceId,p.id,ENKIDU_ARMAMENT_CARD,ENKIDU_ARMAMENT_STACK,(st,id)=>Boolean(cardTextSuppressionSource(st,id)));
+ if(!a || !isEnkiduArmamentStack(a,copied?ENKIDU_ARMAMENT_CARD:source.definitionId) || !copied&&p.servantCardId!==namedServantForMeltCopy(s,source,'servant.enkidu') ||
      p.id!==source.ownerPlayerId || phase(s)!=='action' || runtime(s).preventEffects || !active(s,sourceId) ||
      source.zone!=='attack_area' || runtime(s).cardState[sourceId]?.faceDown) return [];
  return s.cards.filter(c=>c.instanceId!==sourceId && c.zone==='hand' && c.ownerPlayerId===p.id && c.controllerPlayerId===p.id &&
@@ -900,6 +905,9 @@ function availableCardAbilities(s: GameState, sourceId: string, activeGrantsOnly
     const origAbilities = runtime(s).pack.cards[penCopy.originalDefinitionId]?.abilities ?? [];
     for (const ab of origAbilities) {
       if (!copiedList.some(a => a.id === ab.id)) copiedList.push(ab);
+    }
+    if(penCopy.originalDefinitionId===ENKIDU_ARMAMENT_CARD)for(const ab of moriartyPenArmamentTop(s,sourceId)?.abilities??[]){
+      if(!copiedList.some(a=>a.id===ab.id))copiedList.push(ab);
     }
     const ampCard = s.cards.find(c => c.instanceId === penCopy.amplifyCardId);
     const ampAbilities = ampCard ? runtime(s).pack.cards[ampCard.definitionId]?.abilities ?? [] : [];
@@ -2517,7 +2525,10 @@ function cardManaCostIncludingAuras(s: GameState, instanceId: string, gilBabylon
     const babylon = isGilBabylonSource(s, instanceId);
     const selectedX = source.zone === 'attack_area' && active(s,instanceId)
       ? runtime(s).cardState[instanceId]?.values?.[BABYLON_CHOICE] : undefined;
-    const printed = babylon ? gilBabylonX ?? selectedX ?? 0 : printedCardManaCost(s, source)+(cremationAdditional?2:0);
+    const armamentTop=source.definitionId===MORIARTY_S3?moriartyPenArmamentTop(s,instanceId,(st,id)=>Boolean(cardTextSuppressionSource(st,id))):undefined;
+    const acquired=armamentTop?.cardFace.cost;
+    if(armamentTop&&(typeof acquired!=='number'||!Number.isFinite(acquired)))reject('invalid_formula','Copied armament needs fixed printed mana cost');
+    const printed = babylon ? gilBabylonX ?? selectedX ?? 0 : printedCardManaCost(s, source)+(typeof acquired==='number'?acquired:0)+(cremationAdditional?2:0);
     const saberDiscount=source.definitionId===SABER_WIND && !physicalTrainingCover(s,instanceId) && source.ownerPlayerId===source.controllerPlayerId &&
       player(s,source.controllerPlayerId).servantCardId===namedServantForMeltCopy(s,source,'servant.saber') &&
       !runtime(s).revealedServants.includes(source.controllerPlayerId) &&
@@ -4229,8 +4240,10 @@ function moriartyPenPrintedPowerQuote(s:GameState,copySourceId:string,originalDe
     catch(error){if(error instanceof RuleRejection)return undefined;throw error;}
   };
   const base=rank(original),bonus=rank(attachment);
-  if(base===undefined||bonus===undefined||!Number.isFinite(base+bonus))return;
-  return base+bonus;
+  const top=originalDefinitionId===ENKIDU_ARMAMENT_CARD?moriartyPenArmamentTop(s,copySourceId):undefined;
+  const acquired=top?rank(top):0;
+  if(base===undefined||bonus===undefined||acquired===undefined||!Number.isFinite(base+bonus+acquired))return;
+  return base+bonus+acquired;
 }
 export function moriartyPenHasPrintedPower(s:GameState,sourceId:string,originalDefinitionId:string,amplifyCardId:string):boolean {
   return moriartyPenPrintedPowerQuote(s,sourceId,originalDefinitionId,amplifyCardId)!==undefined;
@@ -5619,8 +5632,8 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
     return [...(pairs.length?['double']:[]),...(isBattlefield(s,loc)&&!isClosedBattlefield(s,loc)?['lock']:[])];
   }
   if (target.id===DAN_PICK && ctx.abilityId===DAN_PLAY) return danSupplyChoices(s,ctx).map(c=>c.definitionId).filter((id,i,all)=>all.indexOf(id)===i);
-  if (target.id===ENKIDU_ARMAMENT_PREFIX) return enkiduPrefixCandidates(s,ctx.sourceCardId,definition(s,ctx.sourceCardId)?.abilities.find(a=>a.id===ctx.abilityId));
-  if (target.id===ENKIDU_ARMAMENT_HAND) return enkiduStackCandidates(s,ctx.sourceCardId,definition(s,ctx.sourceCardId)?.abilities.find(a=>a.id===ctx.abilityId));
+  if (target.id===ENKIDU_ARMAMENT_PREFIX) return enkiduPrefixCandidates(s,ctx.sourceCardId,(card(s,ctx.sourceCardId).definitionId===MORIARTY_S3?availableCardAbilities(s,ctx.sourceCardId):definition(s,ctx.sourceCardId)?.abilities)?.find(a=>a.id===ctx.abilityId));
+  if (target.id===ENKIDU_ARMAMENT_HAND) return enkiduStackCandidates(s,ctx.sourceCardId,(card(s,ctx.sourceCardId).definitionId===MORIARTY_S3?availableCardAbilities(s,ctx.sourceCardId):definition(s,ctx.sourceCardId)?.abilities)?.find(a=>a.id===ctx.abilityId));
   if (ctx.abilityId===DISCARD_PLAY_PAYMENT && target.id===DISCARD_PLAY_PAYMENT) return discardPlayPaymentCandidates(s,ctx.controllerId);
   if (ctx.abilityId===AKASHA_CLIMAX && target.id===akashaClimaxTarget.id) return akashaClimaxDecision(s,ctx.controllerId,'')?.candidates??[];
   if (ctx.abilityId===SIEG_BALMUNG_COUNTER&&target.id===SIEG_BALMUNG_COUNTER) return siegBalmungCounter(s,ctx.controllerId,ctx.sourceCardId)?.validCards??[];
@@ -12744,6 +12757,14 @@ export function discardRevealedOkitaBattleWeakness(s:GameState,id:string,playerI
 /** A physical card leaving an attachment relation cannot leave an orphaned
  * Amplify row. Preserve independently committed Pen copies and round locks;
  * their historical receipt remains valid even when the original retires. */
+function drainMoriartyArmamentStacks(s:GameState,reason:'round_end'|'restart'|'permanent_exit',sourceId?:string):void{
+  for(const host of s.cards.filter(c=>c.definitionId===MORIARTY_S3&&(!sourceId||c.instanceId===sourceId))){
+    for(const c of enkiduStackContents(s,host)){
+      moveCard(s,c.instanceId,'discard');
+      if(!recordMoriartyArmamentExit(s,host.instanceId,c.instanceId,reason))reject('invalid_state','Copied Armament requires real physical cleanup');
+    }
+  }
+}
 export function settleMoriartyPhysicalDeparture(s:GameState,id:string,fromZone:string,toZone:string):void {
   if(fromZone===toZone||(fromZone!=='attached'&&toZone!=='removed_from_game'))return;
   const amps=moriartyAmplifies(s);
@@ -12751,6 +12772,7 @@ export function settleMoriartyPhysicalDeparture(s:GameState,id:string,fromZone:s
     for(const [skillId,att] of Object.entries(amps))if(att.amplifyCardId===id){recordMoriartyAmplifyExit(s,att,id,fromZone,toZone);delete amps[skillId];}
   }
   if(fromZone===toZone||toZone!=='removed_from_game')return;
+  if(s.cards.some(c=>c.instanceId===id&&c.definitionId===MORIARTY_S3))drainMoriartyArmamentStacks(s,'permanent_exit',id);
   const att=amps[id];if(!att)return;
   const attached=s.cards.find(c=>c.instanceId===att.amplifyCardId&&c.zone==='attached');
   recordMoriartyAmplifyExit(s,att,id,fromZone,toZone);delete amps[id];
@@ -17687,6 +17709,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       delete r.pendingShopAuction;
       delete r.postActivationBasicPowerBuffs;
       const curRound = s.round.roundNumber;
+      drainMoriartyArmamentStacks(s,'restart');
       abandonMoriartyDeferredAtBoundary(s);
       // These unconsumed commitments refer to play in the canceled attempt.
       // A scheduled next-round Crane Wing obligation remains untouched.
@@ -19144,6 +19167,10 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if(!available.length || selected.length!==prefix.length || new Set(selected).size!==selected.length || prefix.some(id=>!selected.includes(id)))
         reject('illegal_target','Enkidu can discard only consecutive cards from the top of this physical stack');
       if(!prefix.length)break;
+      const isPen=card(s,ctx.sourceCardId).definitionId===MORIARTY_S3;
+      if(isPen&&!recordMoriartyNativeDeclaration(s,ctx.sourceCardId,p.id,a.id,(st,id)=>Boolean(cardTextSuppressionSource(st,id))))
+        reject('invalid_source','Copied Armament discard requires real native declaration');
+      const grantIds:string[]=[];
       const attrs=[...new Set(prefix.flatMap(id=>{
         const d=r.pack.cards[card(s,id).definitionId];
         return Array.isArray(d?.cardFace.attributes)?d.cardFace.attributes.filter((v):v is string=>typeof v==='string'):[];
@@ -19158,11 +19185,15 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       }
       if(attrs.length)for(const receiver of s.cards.filter(c=>c.controllerPlayerId===p.id && c.zone==='attack_area' &&
           active(s,c.instanceId) && !r.cardState[c.instanceId]?.faceDown && isAttack(definition(s,c.instanceId)))) {
-        r.ongoingEffects.push({id:nextId(s,'enkidu-armament-attributes'),sourceCardId:receiver.instanceId,abilityId:a.id,controllerId:p.id,
+        const id=nextId(s,isPen?'moriarty-enkidu-armament-attributes':'enkidu-armament-attributes');
+        if(isPen)grantIds.push(id);
+        r.ongoingEffects.push({id,sourceCardId:receiver.instanceId,abilityId:a.id,controllerId:p.id,
           starts:'immediate',duration:'this_round',startRound:s.round.roundNumber,expiresAtRound:s.round.roundNumber+1,
           cleanup:'expire_after_duration',sourceMustRemainActive:true,publicZones:[],
           ruleModifiers:[{sourceCardId:receiver.instanceId,controllerId:p.id,definition:{rule:'card.attributes',operation:'add',scope:{object:'source_card'},attributes:attrs}}]});
       }
+      if(isPen)for(const [i,id] of prefix.entries())if(!recordMoriartyArmamentExit(s,ctx.sourceCardId,id,'discard_prefix',i===0?grantIds:[]))
+        reject('invalid_state','Copied Armament must discard its own real stack');
       break;
     }
     case ENKIDU_ARMAMENT_STACK_EFFECT: {
@@ -19170,6 +19201,10 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if(chosen.length!==1 || !enkiduStackCandidates(s,ctx.sourceCardId,a).includes(chosen[0]!))
         reject('illegal_target','Enkidu can only stack a physical basic attack from their own hand');
       const physical=card(s,chosen[0]!);
+      const isPen=card(s,ctx.sourceCardId).definitionId===MORIARTY_S3;
+      const copied=isPen?liveMoriartyNativeCopy(s,ctx.sourceCardId,p.id,ENKIDU_ARMAMENT_CARD,ENKIDU_ARMAMENT_STACK,(st,id)=>Boolean(cardTextSuppressionSource(st,id))):undefined;
+      if(isPen&&(!copied||!recordMoriartyNativeDeclaration(s,ctx.sourceCardId,p.id,a.id,(st,id)=>Boolean(cardTextSuppressionSource(st,id)))))
+        reject('invalid_source','Copied Armament requires real native stack declaration');
       physical.zone=enkiduStackZone(ctx.sourceCardId);
       physical.visibility={scope:'owner_only',ownerPlayerId:p.id};
       if (namedServantForMeltCopy(s,card(s,ctx.sourceCardId),'servant.enkidu')==='servant.meltryllis')
@@ -19177,8 +19212,12 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           abilityId:a.id,visibility:p.id,details:{round:String(s.round.roundNumber)}});
       // Moving the chosen hand instance to the end records stack order without disturbing the deck or other hand cards.
       s.cards=s.cards.filter(c=>c.instanceId!==physical.instanceId).concat(physical);
-      const top=definition(s,ctx.sourceCardId)?.cardFace.attributes;
-      r.cardState[ctx.sourceCardId]!.attributeOverrides=Array.isArray(top)?[...top]:[];
+      if(copied){
+        if(!recordMoriartyArmamentStack(s,ctx.sourceCardId,p.id,physical.instanceId,copied.receiptId))reject('invalid_state','Copied Armament requires real physical stack receipt');
+      }else{
+        const top=definition(s,ctx.sourceCardId)?.cardFace.attributes;
+        r.cardState[ctx.sourceCardId]!.attributeOverrides=Array.isArray(top)?[...top]:[];
+      }
       break;
     }
     case SHUTEN_PLACE: {
@@ -28327,6 +28366,7 @@ function processEvent(s: GameState, event: AbilityEvent, openingUpkeep?: Opening
   }
   if (event.type === 'round_end' && s.abilityRuntime?.logicalDayCycles) beginLogicalDayBoundary(s);
   if (event.type === 'round_end'&&!moriartyPenRoundCleaned(s)) {
+    drainMoriartyArmamentStacks(s,'round_end');
     const copies=moriartyPenCopies(s),amps=moriartyAmplifies(s),locks=moriartyPenLockedSkills(s);
     const commitments=moriartyPenCommitmentsThisRound(s);
     const consumed=new Set<string>();
@@ -30386,6 +30426,7 @@ export function advanceAbilityPhase(
     if (ishtarClaims(copy)) delete modeState(copy).ishtarClaims;
   }
   if (round > s.round.roundNumber) {
+    drainMoriartyArmamentStacks(copy,'round_end');
     abandonMoriartyDeferredAtBoundary(copy);
     for (const key of Object.keys(runtime(copy).usedAbilities)) {
       if (key.startsWith(MEDUSA_HISTORY_PREFIX) || key.startsWith(MEDUSA_ARM_PREFIX)) delete runtime(copy).usedAbilities[key];
