@@ -5919,7 +5919,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
       !!temporaryCopySource(s, ctx.controllerId, ctx.sourceCardId, c.instanceId,ctx.abilityId)) &&
     (!recallTargetIds || recallTargetIds.has(c.instanceId)) &&
     (!basePowerMatches || basePowerMatches.has(c.instanceId)) &&
-    (!group || group.target !== target.id || canPlayAdvanceGroup(s, ctx, c.instanceId, group)) &&
+    (!group || group.target !== target.id || advanceGroupPlayQuote(s, ctx, c.instanceId, group) !== undefined) &&
     (typeof target.targetsFromBinding !== 'string' || revealBinding?.effectType === 'reveal_hands' &&
       (revealBinding.revealedCards ?? []).some(entry => entry.cardId === c.instanceId && canPlayRevealedHandCard(s, ctx, entry))) &&
     (!needsCoveredServant || (c.zone==="skill" && c.ownerPlayerId===ctx.controllerId && c.controllerPlayerId===ctx.controllerId && runtime(s).pack.cards[c.definitionId]?.cardType==="servant_skill" && !physicalTrainingCover(s,c.instanceId))) &&
@@ -10490,17 +10490,16 @@ function canPlayRevealedHandCard(s: GameState, ctx: EffectContext, entry: Reveal
   card(preview, entry.cardId).controllerPlayerId = ctx.controllerId;
   return playFailure(preview, ctx.controllerId, entry.cardId, false, true, true) === undefined;
 }
-function canPlayAdvanceGroup(s: GameState, ctx: EffectContext, companionId: string, effect: RuleNode): boolean {
-  if (!isApprovedAdvanceGroupEffect(effect) || phase(s) !== 'advance' || companionId === ctx.sourceCardId) return false;
+function advanceGroupPlayQuote(s: GameState, ctx: EffectContext, companionId: string, effect: RuleNode): number | undefined {
+  if (!isApprovedAdvanceGroupEffect(effect) || phase(s) !== 'advance' || companionId === ctx.sourceCardId) return;
   const source = s.cards.find(candidate => candidate.instanceId === ctx.sourceCardId);
   const companion = s.cards.find(candidate => candidate.instanceId === companionId);
   if (!source || !companion || [source, companion].some(candidate => candidate.ownerPlayerId !== ctx.controllerId ||
-      candidate.controllerPlayerId !== ctx.controllerId || !['hand', 'skill'].includes(candidate.zone))) return false;
-  if (faceUpCardPlayLimitReached(s, ctx.controllerId, 2)) return false;
-  if (!cardsCanPlayInAuthoredBatch(s, [source.instanceId, companion.instanceId])) return false;
-  if ([source, companion].some(candidate => playFailure(s, ctx.controllerId, candidate.instanceId, false, true, true, true, false, false, true))) return false;
-  try { return cardPlayManaCost(s, source.instanceId) + cardPlayManaCost(s, companion.instanceId) <= player(s, ctx.controllerId).mana; }
-  catch { return false; }
+      candidate.controllerPlayerId !== ctx.controllerId || !['hand', 'skill'].includes(candidate.zone))) return;
+  try {
+    return effectPlayBatchQuote(s,ctx.controllerId,[source,companion].map(c=>({type:'play_card',cardInstanceId:c.instanceId})),
+      {...effectPlayPolicyFor(['hand','skill']),advanceGroupException:true});
+  } catch { return; }
 }
 function regularAttackOptions(s: GameState, playerId: string): PlayCardAction[][] {
   return s.cards.filter(c => c.controllerPlayerId === playerId && ['hand', 'skill'].includes(c.zone) &&
@@ -16368,7 +16367,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     case 'play_selected_cards': playSelectedAbilityCards(s,ctx,effect); break;
     case 'play_card_group': {
       const selected = ctx.selections[str(effect.target)] ?? [];
-      if (!approvedAdvanceGroup(a) || selected.length !== 1 || !canPlayAdvanceGroup(s, ctx, selected[0]!, effect)) {
+      if (!approvedAdvanceGroup(a) || selected.length !== 1 || advanceGroupPlayQuote(s, ctx, selected[0]!, effect) === undefined) {
         reject('illegal_target', 'Advance group cannot be legally paid and played');
       }
       playBatch(s, p.id, [
@@ -20041,6 +20040,13 @@ function pendingPlayBudget(s: GameState, pending: PendingDecision, choices: stri
       const quote=commanderRecallPaymentQuote(s,pending.controllerId,pending.context.sourceCardId);
       return quote?{mana:quote.mana,costs:Object.fromEntries(choices.map(id=>[id,quote.cost]))}:undefined;
     } catch { return undefined; }
+  }
+  if (first!.type === 'play_card_group' && isApprovedAdvanceGroupEffect(first!)) {
+    return { mana: player(s,pending.controllerId).mana + availableManaPaymentCredit(s,pending.controllerId),
+      costs: Object.fromEntries(choices.flatMap(id=>{
+        const quote=advanceGroupPlayQuote(s,pending.context,id,first!);
+        return quote!==undefined ? [[id,quote] as const] : [];
+      })) };
   }
   const costs: Record<string, number> = {};
   for (const id of choices) {
