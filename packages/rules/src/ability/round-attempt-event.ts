@@ -61,6 +61,34 @@ export function recordNativeRoundAttemptDispatch(s:GameState,event:AbilityEvent)
   if(!r||!event.id.includes(attemptSuffix)||!kinds.some(kind=>event.id.startsWith(kind+':')))return;
   appendProcessedKey(r.processedEvents,dispatchProofPrefix+JSON.stringify([event.id,event.locationId??null]));
 }
+export function clearNativeRoundAttemptMarker(s:GameState,base:string):void {
+  const usage=s.abilityRuntime?.abilityUsage;
+  if(!usage)return;
+  for(const key of new Set([base,nativeRoundAttemptMarker(s,base)])){
+    if(usage[key]===s.round.roundNumber)delete usage[key];
+  }
+}
+/** Exact role-key shape, physical source, actor and verified attempt membership. */
+export function validNativeRoleAttemptMarkersForRestore(
+  s:GameState,prefix:string,definitionId:string,baseFor:(source:string,actor:string)=>string,
+  currentProof:(source:string,actor:string)=>boolean,
+):boolean {
+  const r=s.abilityRuntime;if(!r)return true;
+  for(const [key,value] of Object.entries(r.abilityUsage)){
+    if(!key.startsWith(prefix)||!key.includes(attemptSuffix))continue;
+    const at=key.lastIndexOf(attemptSuffix);
+    const match=/^([1-9][0-9]*):([1-9][0-9]*)$/.exec(key.slice(at+attemptSuffix.length));
+    if(!match)return false;
+    const round=Number(match[1]),attempt=Number(match[2]);
+    if(!Number.isSafeInteger(round)||round>s.round.roundNumber||value!==round||
+      !Number.isSafeInteger(attempt)||attempt>(verifiedAttempts(s,round)??0))return false;
+    const pairs=s.cards.filter(c=>c.definitionId===definitionId).flatMap(c=>
+      s.players.filter(p=>baseFor(c.instanceId,p.id)===key.slice(0,at)).map(p=>({source:c.instanceId,actor:p.id})));
+    if(pairs.length!==1)return false;
+    if(round===s.round.roundNumber&&attempt===nativeRoundAttempt(s)&&!currentProof(pairs[0]!.source,pairs[0]!.actor))return false;
+  }
+  return true;
+}
 export function nativeRoundAttemptMarker(s:GameState,base:string):string {
   const round=s.round.roundNumber,attempt=nativeRoundAttempt(s,round);
   return attempt?`${base}${attemptSuffix}${round}:${attempt}`:base;

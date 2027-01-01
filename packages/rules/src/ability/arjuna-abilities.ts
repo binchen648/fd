@@ -8,6 +8,7 @@ import { alicePhantom } from './alice-play-and-loss';
 import { committedFaceUpAttackPlayIndex } from './attack-entry-facts';
 import { cardMatchesSourceAttribute } from './color-token';
 import { groupedAt } from './moon-merge';
+import { hasNativeRoundAttemptMarker, nativeRoundAttempt, validNativeRoleAttemptMarkersForRestore } from './round-attempt-event';
 import type { EffectContext, PendingDecision, ResponseWindow, RuleNode } from './types';
 
 export const ARJUNA = 'servant.arjuna';
@@ -138,14 +139,33 @@ export function arjunaProphecyArmedKey(sourceCardId: string, controllerId: strin
   return `arjuna-prophecy:${sourceCardId}:${controllerId}`;
 }
 
+function hasCurrentProphecyDeclaration(state:GameState,sourceId:string,actor:string):boolean {
+  const r=state.abilityRuntime,round=state.round.roundNumber;
+  const d=r?.pendingDecision;
+  const guard=r?.pendingCurseGuardResume?.context;
+  return !!r&&isHistoricalArjunaSource(state,sourceId,ARJUNA_S2,actor,round,r.events.length)&&
+    r.usedAbilities[sourceId+':'+ARJUNA_PROPHECY_ABILITY]===round&&
+    r.abilityUsage[`phase_action:${round}:${sourceId}:${ARJUNA_PROPHECY_ABILITY}`]===1&&
+    !(d?.target.id===ARJUNA_PROPHECY_DISCARD_TARGET&&d.context.sourceCardId===sourceId&&d.controllerId===actor)&&
+    !(guard?.abilityId===ARJUNA_PROPHECY_ABILITY&&guard.sourceCardId===sourceId&&guard.controllerId===actor);
+}
+function legacyArjunaProphecyMarker(state:GameState,sourceId:string,actor:string):boolean {
+  return state.abilityRuntime?.abilityUsage[arjunaProphecyArmedKey(sourceId,actor)]===state.round.roundNumber;
+}
 export function isArjunaProphecyArmed(state: GameState, sourceCardId: string, controllerId: string): boolean {
-  const r = state.abilityRuntime;
-  return Boolean(r && r.abilityUsage[arjunaProphecyArmedKey(sourceCardId, controllerId)] === state.round.roundNumber);
+  return hasNativeRoundAttemptMarker(state,arjunaProphecyArmedKey(sourceCardId,controllerId))||
+    (nativeRoundAttempt(state)>0&&legacyArjunaProphecyMarker(state,sourceCardId,controllerId)&&
+      hasCurrentProphecyDeclaration(state,sourceCardId,controllerId));
+}
+export function validArjunaAttemptMarkersForRestore(s:GameState):boolean {
+  return validNativeRoleAttemptMarkersForRestore(s,'arjuna-prophecy:',ARJUNA_S2,arjunaProphecyArmedKey,
+    (source,actor)=>hasCurrentProphecyDeclaration(s,source,actor));
 }
 
 /** Enumerate committed physical sources rather than deriving a native ID from the current owner. */
-export function arjunaArmedSources(s:GameState,actor:string):CardInstance[] {
-  return s.cards.filter(c=>c.definitionId===ARJUNA_S2&&isArjunaProphecyArmed(s,c.instanceId,actor)&&hasCurrentArjunaSource(s,c,actor,ARJUNA_S2));
+export function arjunaArmedSources(s:GameState,actor:string,legacyRestore=false):CardInstance[] {
+  return s.cards.filter(c=>c.definitionId===ARJUNA_S2&&(isArjunaProphecyArmed(s,c.instanceId,actor)||
+    legacyRestore&&legacyArjunaProphecyMarker(s,c.instanceId,actor))&&hasCurrentArjunaSource(s,c,actor,ARJUNA_S2));
 }
 
 /** Builds optional follow-up decision for S1 Blessed Hero: pay 2 extra mana + card cost to play picked card, or keep in hand. */
@@ -273,7 +293,8 @@ export function validArjunaProphecyWindow(
   ) {
     return false;
   }
-  if (!isArjunaProphecyArmed(state, choice.cardInstanceId, window.controllerId)) return false;
+  if (!isArjunaProphecyArmed(state, choice.cardInstanceId, window.controllerId)&&
+      (requireLiveMatch||!legacyArjunaProphecyMarker(state,choice.cardInstanceId,window.controllerId))) return false;
   const src = state.cards.find(c => c.instanceId === choice.cardInstanceId);
   if (
     !src ||

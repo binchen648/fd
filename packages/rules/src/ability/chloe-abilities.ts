@@ -1,10 +1,15 @@
 import { isActiveCardSource } from '../core/card-source-state';
+import { getEnabledLocations } from '../core/map-engine';
 import type { CardInstance } from '../schema/card';
 import type { GameState } from '../schema/game';
-import { committedFaceUpAttackPlayIndex } from './attack-entry-facts';
+import { committedFaceUpAttackPlayIndex, hasFaceUpAttackPlayEventFact } from './attack-entry-facts';
+import { appendProcessedKey, doHasProcessedEvent, processedKeysWithPrefix } from '../do-incremental-capture';
 import { sameColorTokenAttribute } from './color-token';
 import { isHistoricalServantSource } from './servant-source-provenance';
-import type { EffectContext, PendingDecision, RuleNode } from './types';
+import { hasNativeRoundAttemptMarker, nativeRoundAttempt, setNativeRoundAttemptMarker, validNativeRoleAttemptMarkersForRestore } from './round-attempt-event';
+import { groupLocation } from './moon-merge';
+import { workshopActive, workshopSource } from './taiga-stamps';
+import type { AbilityEvent, EffectContext, PendingDecision, RuleNode } from './types';
 
 export type ChloePrintedPowerReader = (state: GameState, card: CardInstance) => number | undefined;
 
@@ -45,6 +50,82 @@ export function chloeCraneWingDueKey(sourceCardId: string, playerId: string): st
 
 export function chloeCraneWingPlayedAtBattlefieldKey(sourceCardId: string, playerId: string): string {
   return `chloe-crane-wing-battlefield-play:${sourceCardId}:${playerId}`;
+}
+
+// A bare old marker never identifies the post-Nursery play location. Store
+// the exact event/site witness only from the actual accepted face-up callback.
+const CRANE_PLAY_PROOF='chloe-crane-wing-attempt-play:';
+type CranePlayProof=[number,number,string,string,string,number,string,string,string|null,number];
+function craneProofKey(row:CranePlayProof):string{return CRANE_PLAY_PROOF+JSON.stringify(row);}
+function validCraneBattlefield(s:GameState,row:CranePlayProof):boolean {
+  const [, , , , , ,location,field,taiga]=row;
+  const enabled=getEnabledLocations(s.map,s.locationConfig);
+  const actual=enabled.find(l=>l.id===location),destination=enabled.find(l=>l.id===field);
+  if(!actual||!destination)return false;
+  // Match the historical canonical direction of groupLocation, independent
+  // of whether Moon Merge is still active now.
+  if(location!==field&&!(location==='moon_holy_grail'&&destination.tags.includes('battlefield')||
+    field==='moon_holy_grail'&&!actual.tags.includes('battlefield')))return false;
+  if(destination.tags.includes('battlefield'))return taiga===null;
+  if(field!=='magic_workshop'||typeof taiga!=='string')return false;
+  const c=s.cards.find(c=>c.instanceId===taiga);
+  return !!c&&c.definitionId==='master.taiga.skill.ascension'&&
+    s.abilityRuntime?.pack.cards[c.definitionId]?.abilities.some(a=>workshopSource(c.definitionId,a))===true;
+}
+export function recordChloeCraneWingBattlefieldPlay(s:GameState,event:AbilityEvent):void {
+  const r=s.abilityRuntime,src=s.cards.find(c=>c.instanceId===event.sourceCardId),actor=event.playerId;
+  if(!r||!src||!actor||src.definitionId!==CHLOE_S3||!hasChloeSourceIdentity(s,src,actor))return;
+  const base=chloeCraneWingPlayedAtBattlefieldKey(src.instanceId,actor),attempt=nativeRoundAttempt(s);
+  if(!attempt){setNativeRoundAttemptMarker(s,base);return;}
+  if(!/^play-[1-9][0-9]*$/.test(event.id)||!hasFaceUpAttackPlayEventFact(event,src.instanceId,actor,'servant_skill'))return;
+  const index=committedFaceUpAttackPlayIndex(s,src,actor),location=s.players.find(p=>p.id===actor)?.locationId;
+  if(index===undefined||!location||hasNativeRoundAttemptMarker(s,base))return;
+  const field=groupLocation(s,location);
+  const taiga=s.map.locations.find(l=>l.id===field)?.tags.includes('battlefield')?null:
+    workshopActive(s,field)?s.cards.find(c=>c.definitionId==='master.taiga.skill.ascension'&&
+      c.ownerPlayerId===c.controllerPlayerId&&(c.zone==='attack_area'||c.zone==='field')&&
+      s.players.some(p=>p.status==='active'&&p.id===c.controllerPlayerId&&p.masterCardId==='master.taiga')&&
+      r.cardState[c.instanceId]?.active===true&&r.cardState[c.instanceId]?.faceDown===false&&
+      r.pack.cards[c.definitionId]?.abilities.some(a=>workshopSource(c.definitionId,a)))?.instanceId:undefined;
+  if(taiga===undefined)return;
+  const row:CranePlayProof=[s.round.roundNumber,attempt,src.instanceId,actor,event.id,index,location,field,taiga,r.events.length];
+  if(!validCraneBattlefield(s,row))return;
+  appendProcessedKey(r.processedEvents,craneProofKey(row));
+  setNativeRoundAttemptMarker(s,base);
+}
+
+function craneCurrentProofs(s:GameState):Map<string,CranePlayProof>|undefined {
+  const r=s.abilityRuntime,found=new Map<string,CranePlayProof>();if(!r)return found;
+  const all=new Set<string>(),playIds=new Set<string>();
+  for(const key of processedKeysWithPrefix(r.processedEvents,CRANE_PLAY_PROOF)){
+    try{
+      const row:unknown=JSON.parse(key.slice(CRANE_PLAY_PROOF.length));
+      if(!Array.isArray(row)||row.length!==10)return;
+      const [round,attempt,source,actor,eventId,index,location,field,taiga,historyIndex]=row;
+      if(!Number.isSafeInteger(round)||round<1||round>s.round.roundNumber||
+        !Number.isSafeInteger(attempt)||attempt<1||attempt>nativeRoundAttempt(s,round)||
+        typeof source!=='string'||typeof actor!=='string'||typeof eventId!=='string'||!/^play-[1-9][0-9]*$/.test(eventId)||
+        !Number.isSafeInteger(index)||index<0||!Number.isSafeInteger(historyIndex)||historyIndex<0||historyIndex>r.events.length||nativeRoundAttempt(s,round,historyIndex)!==attempt||typeof location!=='string'||typeof field!=='string'||
+        taiga!==null&&typeof taiga!=='string'||key!==craneProofKey(row as CranePlayProof)||
+        !doHasProcessedEvent(r.processedEvents,eventId)||!validCraneBattlefield(s,row as CranePlayProof))return;
+      const c=s.cards.find(c=>c.instanceId===source&&c.definitionId===CHLOE_S3);
+      if(!c||!isHistoricalServantSource(s,source,CHLOE_S3,actor,round,historyIndex,CHLOE,[CHLOE_S1,CHLOE_S2,CHLOE_S3]))return;
+      const full=JSON.stringify([round,attempt,source,actor]);
+      if(all.has(full)||playIds.has(eventId))return;all.add(full);playIds.add(eventId);
+      const base=chloeCraneWingPlayedAtBattlefieldKey(source,actor);
+      if(round===s.round.roundNumber&&attempt===nativeRoundAttempt(s)){
+        if(committedFaceUpAttackPlayIndex(s,c,actor,index)===undefined||
+          !hasNativeRoundAttemptMarker(s,base))return;
+        found.set(base,row as CranePlayProof);
+      }
+    }catch{return;}
+  }
+  return found;
+}
+export function validChloeAttemptMarkersForRestore(s:GameState):boolean {
+  const proofs=craneCurrentProofs(s);if(!proofs)return false;
+  return validNativeRoleAttemptMarkersForRestore(s,'chloe-crane-wing-battlefield-play:',CHLOE_S3,chloeCraneWingPlayedAtBattlefieldKey,
+    (source,actor)=>proofs.has(chloeCraneWingPlayedAtBattlefieldKey(source,actor)));
 }
 
 export function chloeUbwUsedRoundKey(sourceCardId: string, playerId: string): string {
@@ -136,7 +217,8 @@ export function isNativeChloeS3CraneWingSource(
     ['attack_area', 'field'].includes(src.zone) &&
     isActiveCardSource(state, sourceCardId) &&
     committedFaceUpAttackPlayIndex(state, src, controllerId) !== undefined &&
-    r.abilityUsage[chloeCraneWingPlayedAtBattlefieldKey(sourceCardId, controllerId)] === state.round.roundNumber,
+    hasNativeRoundAttemptMarker(state,chloeCraneWingPlayedAtBattlefieldKey(sourceCardId,controllerId))&&
+    (!nativeRoundAttempt(state)||craneCurrentProofs(state)?.has(chloeCraneWingPlayedAtBattlefieldKey(sourceCardId,controllerId))),
   );
 }
 
