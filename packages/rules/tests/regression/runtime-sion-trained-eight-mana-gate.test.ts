@@ -1,3 +1,6 @@
+import { retainedSionTerritoryValues as oldPublicRetention } from '../../src/ability/interpreter';
+import { retainedSionTerritoryValues, trainedClassExOriginalName } from '../../src/ability/sion-class-ex-training-source';
+import { clearTransientCardTransformStateCore } from '../../src/ability/card-transient-cleanup';
 import { cardTextSuppressionSource } from '../../src/ability/interpreter';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
@@ -72,6 +75,33 @@ it.each(routes)('Sion + %s cannot normally play trained %s below eight', (servan
   command(owner.id, { type: 'stage_attack_card', cardInstanceId: hand.instanceId, faceDown: true });
   command(owner.id, { type: 'confirm_staged_attack' });
   expect(s.cards.find(c => c.instanceId === originalId)?.zone).toBe('attack_area');
+  if(suffix==='s9') {
+    // Real native school/original training receipt came from the above commands.
+    // A bounded cleanup input supplies only the previously earned value and transient flags,
+    // without claiming an actual three-win match or changing the live session.
+    const checkpoint=structuredClone(s);
+    const physical=checkpoint.cards.find(c=>c.instanceId===originalId)!;
+    const state=checkpoint.abilityRuntime!.cardState[originalId]!;
+    physical.zone='skill';state.active=false;state.faceDown=false;
+    state.values={sionTerritoryWins:3,temporaryPower:17};state.reversed=true;
+    expect(trainedClassExOriginalName(checkpoint,physical)).toBeTruthy();
+    expect(oldPublicRetention).toBe(retainedSionTerritoryValues);
+    expect(retainedSionTerritoryValues(checkpoint,originalId)).toEqual({sionTerritoryWins:3});
+    expect(state.values).toEqual({sionTerritoryWins:3,temporaryPower:17});
+    const missingProof=structuredClone(checkpoint);
+    delete missingProof.abilityRuntime!.cardState[school.instanceId]!.trainingCover;
+    expect(retainedSionTerritoryValues(missingProof,originalId)).toBeUndefined();
+    clearTransientCardTransformStateCore(missingProof,originalId);
+    expect(missingProof.abilityRuntime!.cardState[originalId]!.values).toBeUndefined();
+    clearTransientCardTransformStateCore(checkpoint,originalId);
+    expect(state.values).toEqual({sionTerritoryWins:3});expect(state.reversed).toBeUndefined();
+    clearTransientCardTransformStateCore(checkpoint,originalId);
+    expect(state.values).toEqual({sionTerritoryWins:3});
+    for(const invalid of [-1,1.5,Number.NaN]){
+      state.values={sionTerritoryWins:invalid};
+      expect(retainedSionTerritoryValues(checkpoint,originalId)).toBeUndefined();
+    }
+  }
 }, 20_000);
 
 

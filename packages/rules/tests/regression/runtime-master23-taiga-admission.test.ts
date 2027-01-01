@@ -52,7 +52,11 @@ it('ordinary Taiga: grants the earned stamps, pays once per grant and settles he
         p.locationId = 'magic_workshop';
     s.eventPlacements = [];
     s.currentSituationModifiers = [];
-    s.modeState = {};
+    // Retain the actual same-round basic-play history and its existing processed-event receipts.
+    const seiBasicHistory = structuredClone(s.modeState!.seiBasicHistory);
+    assert.equal((seiBasicHistory as {current:{round:number;rows:unknown[]}}).current.round, s.round.roundNumber);
+    assert.equal((seiBasicHistory as {current:{round:number;rows:unknown[]}}).current.rows.length, 1);
+    s.modeState = { seiBasicHistory };
     const card = Object.values(pack.cards).find(c => c.cardType === 'basic_attack' && c.cardFace.basePower === 5);
     for (let i = 0; i < 3; i++) {
         let instanceId = 'test-winning-attack-' + i;
@@ -85,6 +89,7 @@ it('ordinary Taiga: grants the earned stamps, pays once per grant and settles he
     assert.equal(s.eventPlacements.length, 0);
     const saved = JSON.parse(JSON.stringify(session.serializeSession()));
     const restored = rt.restoreMatchSession(saved);
+    assert.deepEqual(restored.state.modeState!.seiBasicHistory, seiBasicHistory);
     assert.equal(restored.state.abilityRuntime.structuredPlayerFlagsByPlayer[opp.id].taigaTigerStampCount, 4);
     assert.equal(restored.state.players.find(p => p.id === pid).vp, vp + 8);
     const before = JSON.stringify(restored.state.abilityRuntime.structuredPlayerFlagsByPlayer);

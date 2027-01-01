@@ -33,10 +33,20 @@ function nameOf(node: ts.Node): string | undefined {
   }
   return undefined;
 }
-function enclosingFunction(node: ts.Node): string {
-  const names:string[]=[];
-  for(let p:ts.Node|undefined=node.parent;p;p=p.parent){const name=nameOf(p);if(name)names.unshift(name);}
-  return names.join('.')||'<module>';
+type ScopeReader = (node: ts.Node) => string;
+/** Scope names depend only on the immutable SourceFile, not the evolving alias maps. */
+function makeEnclosingFunction(): ScopeReader {
+  const scopes = new WeakMap<ts.Node, string>();
+  function through(node: ts.Node | undefined): string {
+    if (!node) return '';
+    const cached = scopes.get(node);
+    if (cached !== undefined) return cached;
+    const outer = through(node.parent), name = nameOf(node);
+    const scope = name ? (outer ? outer + '.' + name : name) : outer;
+    scopes.set(node, scope);
+    return scope;
+  }
+  return node => through(node.parent) || '<module>';
 }
 /** Token normalization removes trivia, not meaningful string content, operators or identifier spelling. */
 export function normalize(text: string): string {
@@ -45,15 +55,15 @@ export function normalize(text: string): string {
   for(let k=scanner.scan();k!==ts.SyntaxKind.EndOfFileToken;k=scanner.scan()) tokens.push(scanner.getTokenText());
   return tokens.join(' ');
 }
-function aliasedFace(node:ts.Node,aliases:ReadonlyMap<string,ReadonlySet<string>>):boolean {
+function aliasedFace(node:ts.Node,aliases:ReadonlyMap<string,ReadonlySet<string>>,enclosingFunction:ScopeReader):boolean {
   const n=unwrap(node);
   if(ts.isIdentifier(n))return aliases.get(n.text)?.has(enclosingFunction(n))??false;
   return faceFields.has(member(n)??'');
 }
 /** A physical flag read in a predicate; mere field assignments, objects, type declarations and
  * serialization are not predicates. For a comparison/negation report the entire atomic branch. */
-function facePredicate(node:ts.Node,aliases:ReadonlyMap<string,ReadonlySet<string>>):ts.Node|undefined {
-  if(!aliasedFace(node,aliases)) return undefined;
+function facePredicate(node:ts.Node,aliases:ReadonlyMap<string,ReadonlySet<string>>,enclosingFunction:ScopeReader):ts.Node|undefined {
+  if(!aliasedFace(node,aliases,enclosingFunction)) return undefined;
   // Avoid visiting the member's name separately, or a property declaration key.
   if(ts.isIdentifier(node) && (ts.isPropertyAccessExpression(node.parent)&&node.parent.name===node ||
     ts.isPropertyAssignment(node.parent)&&node.parent.name===node || ts.isPropertySignature(node.parent)||ts.isBindingElement(node.parent)||ts.isVariableDeclaration(node.parent)&&node.parent.name===node))return undefined;
@@ -84,28 +94,28 @@ function isObjectIsCall(node:ts.CallExpression):boolean {
 }
 type StaticAliases=ReadonlyMap<string,ReadonlyMap<string,readonly string[]>>;
 /** Only local literal/array/Set bindings, no arbitrary evaluation of program code. */
-function staticValues(node:ts.Node,values:StaticAliases):string[]{
+function staticValues(node:ts.Node,values:StaticAliases,enclosingFunction:ScopeReader):string[]{
   const n=unwrap(node),direct=literal(n);if(direct!==undefined)return [direct];
   if(ts.isIdentifier(n))return [...(values.get(n.text)?.get(enclosingFunction(n))??[])];
-  if(ts.isArrayLiteralExpression(n))return n.elements.flatMap(element=>staticValues(element,values));
-  if(ts.isNewExpression(n)&&ts.isIdentifier(n.expression)&&n.expression.text==='Set'&&n.arguments?.length===1)return staticValues(n.arguments[0]!,values);
+  if(ts.isArrayLiteralExpression(n))return n.elements.flatMap(element=>staticValues(element,values,enclosingFunction));
+  if(ts.isNewExpression(n)&&ts.isIdentifier(n.expression)&&n.expression.text==='Set'&&n.arguments?.length===1)return staticValues(n.arguments[0]!,values,enclosingFunction);
   return [];
 }
-function comparedLiteral(node:ts.Node,aliases:StaticAliases):string[] {
-  if(ts.isBinaryExpression(node)&&comparisons.has(node.operatorToken.kind))return [...staticValues(node.left,aliases),...staticValues(node.right,aliases)];
-  if(ts.isCaseClause(node))return staticValues(node.expression,aliases);
+function comparedLiteral(node:ts.Node,aliases:StaticAliases,enclosingFunction:ScopeReader):string[] {
+  if(ts.isBinaryExpression(node)&&comparisons.has(node.operatorToken.kind))return [...staticValues(node.left,aliases,enclosingFunction),...staticValues(node.right,aliases,enclosingFunction)];
+  if(ts.isCaseClause(node))return staticValues(node.expression,aliases,enclosingFunction);
   if(ts.isCallExpression(node)) {
-    if(isObjectIsCall(node))return node.arguments.flatMap(arg=>staticValues(arg,aliases));
+    if(isObjectIsCall(node))return node.arguments.flatMap(arg=>staticValues(arg,aliases,enclosingFunction));
     const call=unwrap(node.expression);
     if(ts.isPropertyAccessExpression(call)||ts.isElementAccessExpression(call)) {
       const op=member(call);if(!['includes','some','startsWith','endsWith','indexOf','has'].includes(op??''))return [];
-      return [...staticValues(call.expression,aliases),...node.arguments.flatMap(arg=>staticValues(arg,aliases))];
+      return [...staticValues(call.expression,aliases,enclosingFunction),...node.arguments.flatMap(arg=>staticValues(arg,aliases,enclosingFunction))];
     }
   }
   return [];
 }
-function categories(node:ts.Node,aliases:StaticAliases):Category[] {
-  const values=comparedLiteral(node,aliases);
+function categories(node:ts.Node,aliases:StaticAliases,enclosingFunction:ScopeReader):Category[] {
+  const values=comparedLiteral(node,aliases,enclosingFunction);
   const labelComparison=ts.isBinaryExpression(node)&&comparisons.has(node.operatorToken.kind)&&[node.left,node.right].some(value=>member(value)==='typeLabel');
   const labelMethod=ts.isCallExpression(node)&&(ts.isPropertyAccessExpression(node.expression)||ts.isElementAccessExpression(node.expression))&&member(node.expression.expression)==='typeLabel'&&['includes','startsWith','endsWith','indexOf'].includes(member(node.expression)??'');
   const result:Category[]=[];
@@ -115,6 +125,7 @@ function categories(node:ts.Node,aliases:StaticAliases):Category[] {
 }
 export function scanSource(file:string,text:string):Finding[] {
   const source=ts.createSourceFile(file,text,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);
+  const enclosingFunction=makeEnclosingFunction();
     const result:Finding[]=[];const seen=new Set<string>();
   // Local direct aliases and destructured property aliases, not global/interprocedural dataflow.
   // Gather first so later references and simple chained aliases are classified consistently.
@@ -142,7 +153,7 @@ export function scanSource(file:string,text:string):Finding[] {
       }else if(ts.isArrayBindingPattern(name))for(const element of name.elements)if(ts.isBindingElement(element))binding(element.name);};
       const name=ts.isBinaryExpression(declaration)?declaration.left:declaration.name;
       const initializer=ts.isBinaryExpression(declaration)?declaration.right:declaration.initializer;
-      if(ts.isIdentifier(name)&&initializer){if(aliasedFace(initializer,aliases))remember(name.text);rememberLiterals(name.text,staticValues(initializer,literalAliases));}
+      if(ts.isIdentifier(name)&&initializer){if(aliasedFace(initializer,aliases,enclosingFunction))remember(name.text);rememberLiterals(name.text,staticValues(initializer,literalAliases,enclosingFunction));}
       else if(ts.isObjectBindingPattern(name)||ts.isArrayBindingPattern(name))binding(name);
     }
   }
@@ -153,9 +164,9 @@ export function scanSource(file:string,text:string):Finding[] {
   };
   for(const node of candidates){
     if(ts.isPropertyAccessExpression(node)||ts.isElementAccessExpression(node)||ts.isIdentifier(node)){
-      const predicate=facePredicate(node,aliases);if(predicate)add(predicate,'face-state');
+      const predicate=facePredicate(node,aliases,enclosingFunction);if(predicate)add(predicate,'face-state');
     } else {
-      for(const category of categories(node,literalAliases))add(node,category);
+      for(const category of categories(node,literalAliases,enclosingFunction))add(node,category);
     }
   }
   return result;

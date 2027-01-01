@@ -213,3 +213,14 @@ describe('versioned fixture scenario contract and prospective debt boundary',()=
     expect(compareProspectiveFixtureGit(base,merge)).toEqual([]);
   });
 });
+
+
+it('keeps trusted imports and late shadow invalidation distinct from scans with no trusted import',()=>{
+  const trusted=`import {historicalFixtureRoster as roster} from '../../../../e2e/support/fixed-roster-fixture';`;
+  const use=`createMatchSession(roster({seed:1}));`;
+  expect(scan(trusted+use)).toEqual([]);
+  expect(scan(use).map((h:{category:string})=>h.category)).toEqual(['unfixed-roster']);
+  expect(scan(trusted+use+`function shadow(roster:any){return roster}`).map((h:{category:string})=>h.category)).toEqual(['unfixed-roster']);
+  expect(scan(trusted+use+`roster = other`).map((h:{category:string})=>h.category)).toEqual(['unfixed-roster']);
+  expect(scan(trusted+use)).toEqual([]);
+});
