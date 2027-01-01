@@ -6,6 +6,8 @@
 
 **7 人圣杯战争回合制策略卡牌对战平台 · 在线多人联机 / 单人离线 AI / PWA 跨端适配**
 
+[![在线试玩](https://img.shields.io/badge/%F0%9F%8E%AE_%E5%9C%A8%E7%BA%BF%E8%AF%95%E7%8E%A9-fate--domination.top-E4BA60?style=for-the-badge)](https://fate-domination.top)
+
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
 [![Phaser](https://img.shields.io/badge/Phaser-4-8B5CF6?style=flat-square)](https://phaser.io/)
@@ -20,7 +22,7 @@
 
 **Fate/Domination（FD）** 是一款以 **7 人圣杯战争** 为题材的策略卡牌桌面游戏。每局最多 **11 天（回合）**，7 位玩家各自选择 **御主（Master）** 与 **从者（Servant）** 组成阵营，在冬木市的各大地点之间部署、移动、暗置/明置博弈、解放宝具与消耗令咒，争夺**战果**与最终圣杯胜利。
 
-当前仓库已收录 **48 位御主**、**119 位从者** 与 **887 张卡牌数据**，由统一的 TypeScript 规则引擎驱动，同时支持：
+当前仓库已收录 **48 位御主**、**119 位从者** 与 **887 张卡牌数据**，由统一的 TypeScript 规则引擎驱动。可直接访问 [**fate-domination.top**](https://fate-domination.top) 开玩（支持桌面端与手机横竖屏浏览器，亦可安装为 PWA 离线运行），同时支持：
 
 - **🌐 多人在线联机**：基于 Cloudflare Workers + Durable Objects 的权威房间托管与 WebSocket 实时同步，支持断线重连与增量快照持久化。
 - **⚔ 单人离线对战（PWA）**：内置浏览器 Web Worker 离线引擎与启发式 AI 替身，零网络即可完成完整 7 人 11 回合对局与本地自动存档。
