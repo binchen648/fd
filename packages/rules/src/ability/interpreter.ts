@@ -42,7 +42,7 @@ import { JINAKO_POWER, JINAKO_POWER_SOURCE,JINAKO_DEPARTURE,jinakoCommittedWorks
 import { TOKIOMI_FIRE, TOKIOMI_CREST_ABILITY, TOKIOMI_BURN_KEY, isTokiomiBurnCandidate, validTokiomiBurnAbility, isTokiomiFireProvision, isTokiomiBurnAward } from './tokiomi-burn-contracts';
 import { trustedTokiomiFireProvision, isNativeTokiomiFire, liveTokiomiCrest, tokiomiBurnCount, tokiomiOwner, BURN_APPLIED, BURN_REMOVED, BURN_PAYMENT, BURN_REMOVE, recordTokiomiBurnBatch, drainTokiomiBurn, isTokiomiBurnRemovalDecision, expectedTokiomiBurnDecision, liveTokiomiBurnOptions, submitTokiomiBurnRemoval, validTokiomiBurnForRestore, type BurnPrice } from './tokiomi-burn';
 import { restartBoundaries } from './round-restart-provenance';
-import { currentNativeAttemptEventAllowed, hasNativeRoundAttemptMarker, isCurrentNativeRoundAttemptEvent, nativeDeploymentKeyNamesActor, recordNativeRoundAttemptDispatch, setNativeRoundAttemptMarker, validNativeRoundAttemptStateForRestore } from './round-attempt-event';
+import { clearNativeRoundAttemptMarker, currentNativeAttemptEventAllowed, hasNativeRoundAttemptMarker, isCurrentNativeRoundAttemptEvent, nativeDeploymentKeyNamesActor, recordNativeRoundAttemptDispatch, setNativeRoundAttemptMarker, validNativeRoundAttemptStateForRestore } from './round-attempt-event';
 import {canChooseCielAdditionalCremation,isCielAdditionalCremationChoice,validCielCremationStagingForRestore} from './ciel-cremation-mode';
 import {validCielDoctrineRestore} from './ciel-doctrine';
 import { CIEL_SOUL_CRUSH, CIEL_GRANTED_SOUL_CRUSH, SOUL_CRUSH_EFFECT, isAcceptedCielSoulCrush, isGrantedCielSoulCrush, grantedCielSoulCrushAbility } from './ciel-soul-crush';
@@ -412,6 +412,7 @@ import {
   arjunaHandPrintedPowerSum,
   arjunaJudgmentEligibleTargets,
   arjunaProphecyArmedKey,
+  validArjunaAttemptMarkersForRestore,
   arjunaProphecyWindowId,
   buildArjunaBlessedHeroPlayDecision,
   buildArjunaProphecyDiscardDecision,
@@ -443,6 +444,8 @@ import {
   chloeActiveAttackPrintedPowerSum,
   chloeCraneWingDueKey,
   chloeCraneWingPlayedAtBattlefieldKey,
+  validChloeAttemptMarkersForRestore,
+  recordChloeCraneWingBattlefieldPlay,
   chloeProjectionMagicKey,
   chloeUbwCloseCandidates,
   chloeUbwClosedPowerKey,
@@ -17262,6 +17265,17 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       delete r.pendingShopAuction;
       delete r.postActivationBasicPowerBuffs;
       const curRound = s.round.roundNumber;
+      // These unconsumed commitments refer to play in the canceled attempt.
+      // A scheduled next-round Crane Wing obligation remains untouched.
+      for(const c of s.cards){
+        if(c.definitionId!=='servant.arjuna.skill.sc-arjuna-2'&&c.definitionId!==CHLOE_S3)continue;
+        for(const player of s.players){
+          const base=c.definitionId===CHLOE_S3?chloeCraneWingPlayedAtBattlefieldKey(c.instanceId,player.id):
+            arjunaProphecyArmedKey(c.instanceId,player.id);
+          clearNativeRoundAttemptMarker(s,base);
+        }
+      }
+      delete modeState(s).arjunaDeferredProphecyEvents;
       r.processedEvents = pruneProcessedRound(r.processedEvents, curRound);
       for (const [k, roundVal] of Object.entries(r.usedAbilities)) {
         if (roundVal === curRound && !isEventPoolLossPendingKey(k)) delete r.usedAbilities[k];
@@ -18168,7 +18182,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       }
       const handCount = s.cards.filter(c => c.ownerPlayerId === p.id && c.zone === 'hand').length;
       if (handCount === 0) {
-        r.abilityUsage[arjunaProphecyArmedKey(ctx.sourceCardId, p.id)] = s.round.roundNumber;
+        setNativeRoundAttemptMarker(s,arjunaProphecyArmedKey(ctx.sourceCardId,p.id));
       } else if (!r.pendingDecision) {
         r.pendingDecision = buildArjunaProphecyDiscardDecision(s, ctx, nextId(s, 'arjuna-prophecy-discard'));
       }
@@ -19423,7 +19437,7 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
   if(!validColdStorageForRestore(s,d=>d.target.id===AMAKUSA_ENTRY_TARGET&&validBitenPaymentDecision(s,d)))return false;
   if(!validParvatiTrishulaHistory(s,d=>validBitenPaymentDecision(s,d))||!validParvatiDrawHistory(s)||!validParvatiAroundHistory(s))return false;
   if(!validLionKingRemovalHistory(s)||!validLionKingBlessingHistory(s))return false;
-  if(!validNativeRoundAttemptStateForRestore(s)||!validSakuraCorrosionTransfersForRestore(s)||!validEmiyaUbwBuildHistoryForRestore(s))return false;
+  if(!validNativeRoundAttemptStateForRestore(s)||!validArjunaAttemptMarkersForRestore(s)||!validChloeAttemptMarkersForRestore(s)||!validSakuraCorrosionTransfersForRestore(s)||!validEmiyaUbwBuildHistoryForRestore(s))return false;
   if (!validAshwatthamaPhaseHistoryForRestore(s)) return false;
   if (!validTwelveLaborsForRestore(s)) return false;
   if(!validEventPoolLossForRestore(s))return false;
@@ -27601,7 +27615,7 @@ function validArjunaDeferredProphecyEvents(s: GameState): boolean {
     if (!played || unmodifiedPrintedAttackRank(s, played) !== undefined) return false;
     if (r.pendingDecision.context.sourceCardId !== ev.sourceCardId && r.pendingDecision.controllerId !== ev.playerId) return false;
     const hasArmedOpponent = s.players.some(
-      owner => owner.id !== ev.playerId && owner.status === 'active' && arjunaArmedSources(s, owner.id).length>0,
+      owner => owner.id !== ev.playerId && owner.status === 'active' && arjunaArmedSources(s, owner.id,true).length>0,
     );
     if (!hasArmedOpponent) return false;
   }
@@ -27637,7 +27651,7 @@ function processEvent(s: GameState, event: AbilityEvent, openingUpkeep?: Opening
       const loc = player(s, event.playerId).locationId;
       const field = loc && (groupLocation(s, loc) ?? loc);
       if (field && isBattlefield(s, field)) {
-        runtime(s).abilityUsage[chloeCraneWingPlayedAtBattlefieldKey(event.sourceCardId, event.playerId)] = s.round.roundNumber;
+        recordChloeCraneWingBattlefieldPlay(s,event);
       }
     }
   }
@@ -31566,7 +31580,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           moveCard(s, cid, 'discard');
           card(s, cid).visibility = { scope: 'public' };
         }
-        r.abilityUsage[arjunaProphecyArmedKey(d.context.sourceCardId, playerId)] = s.round.roundNumber;
+        setNativeRoundAttemptMarker(s,arjunaProphecyArmedKey(d.context.sourceCardId,playerId));
         break;
       }
       if (d.target.id === ASHWATTHAMA_CURSE_TARGET) {
@@ -33005,7 +33019,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         const handCards = s.cards.filter(c => c.ownerPlayerId === playerId && c.zone === 'hand');
         if (handCards.length < 1) reject('invalid_state', 'Prophecy Shot requires at least 1 hand card to discard');
         r.responseWindows.shift();
-        delete r.abilityUsage[arjunaProphecyArmedKey(command.cardInstanceId, playerId)];
+        clearNativeRoundAttemptMarker(s,arjunaProphecyArmedKey(command.cardInstanceId,playerId));
         for (const hc of handCards) {
           moveCard(s, hc.instanceId, 'discard');
           hc.visibility = { scope: 'public' };
