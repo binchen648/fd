@@ -11089,6 +11089,9 @@ function projectedPendingDecisionMinimum(s:GameState,d:PendingDecision,liveChoic
   return hasPayableFierceMarchPair(s,d.context,d.remainingEffects[0]!,liveChoices)?2:Number(node(d.target.count).min??0);
 }
 function projectedPendingDecisionCandidates(s: GameState, pending: PendingDecision, viewerId = pending.controllerId): string[] {
+  if (pending.target.id === AMAKUSA_MANA_TARGET && pending.sharedAttackPayment) {
+    return pending.candidates.filter(id => id !== AMAKUSA_MANA_SELF || canContinueAmakusaSelfPayment(s, pending));
+  }
   if(isNativeFierceMarchDecision(s,pending))return fierceMarchLiveCandidates(s,pending);
   if (isColdPendingDecision(pending)) return coldPendingDecisionCandidates(s,pending);
   if (pending.target.id === castlePick) return castlePendingCandidates(s, pending);
@@ -30807,7 +30810,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       const unpaidRuler = sealedActivationChoice(s,d) || unpaidPendingRulerGrant(s,d) || staleRestrictedSkillExchange(s,d) || staleVolunteerCloseDecision(s,d);
       // Server-owned synthetic choices use their own validation, not ordinary
       // card-instance targeting. Consume the same owner-only legal action.
-      const usesOwnerLegalChoice = d.target.id===MORGAN_AVALON_PAYMENT || d.target.id==='direct_ruler_seal_option' || isTokiomiBurnRemovalDecision(d) || isPublicToolDecision(d) || isRoundEndHandLimitDecision(d) || isBeastDecision(d) || firstVolunteerCloseDecision(d) ||
+      const usesOwnerLegalChoice = (d.target.id===AMAKUSA_MANA_TARGET && !!d.sharedAttackPayment) || d.target.id===MORGAN_AVALON_PAYMENT || d.target.id==='direct_ruler_seal_option' || isTokiomiBurnRemovalDecision(d) || isPublicToolDecision(d) || isRoundEndHandLimitDecision(d) || isBeastDecision(d) || firstVolunteerCloseDecision(d) ||
         d.context.abilityId===DIVINE_OCEAN_ACTION || d.target.id===indiaRockTakeTarget || d.target.id===indiaRockReplaceTarget ||
         isServerRewardChoiceDecision(d);
       const ownerChoice = usesOwnerLegalChoice ? view.legalActions.find(
@@ -34054,6 +34057,30 @@ type SharePaymentPrompt = BitenPaymentPrompt|AmakusaManaPrompt|AkihaManaPrompt|A
 function isSharePaymentPrompt(error:unknown):error is SharePaymentPrompt {
   return error instanceof BitenPaymentPrompt||error instanceof AmakusaManaPrompt||error instanceof AkihaManaPrompt||error instanceof AmakusaEntryPrompt||error instanceof EffectPlayConversionPrompt||error instanceof EffectMealFoodPrompt||error instanceof EffectBalmungPaymentPrompt;
 }
+/** Replay only the current Amakusa self-payment branch on an isolated state. The
+ * signed opening menu stays unchanged for exact historical restoration. A real
+ * later shared-payment prompt is a valid continuation, not a failed payment. */
+function canContinueAmakusaSelfPayment(s: GameState, decision: PendingDecision): boolean {
+  const saved = decision.sharedAttackPayment;
+  const cost = Number(decision.target.cost), subject = str(decision.target.cardInstanceId);
+  if (!saved || decision.target.id !== AMAKUSA_MANA_TARGET ||
+      decision.context.abilityId !== AMAKUSA_MANA_ABILITY || !subject ||
+      !Number.isSafeInteger(cost) || cost <= 0 || !Array.isArray(saved.receipts) || saved.receipts.length >= 16 ||
+      saved.previousDecision?.sharedAttackPayment) return false;
+  const preview = cloneGameStateSharingPack(s);
+  copyFreshStateAuthorities(s, preview);
+  const continuation = structuredClone(saved);
+  continuation.receipts.push({cardInstanceId:subject,cost,payerId:null});
+  const txn = shareTransaction(continuation.amakusaEntryActorId ?? decision.controllerId, continuation);
+  try {
+    paymentBaseDecision(preview, continuation);
+    bitenPaymentTransactions.set(preview, txn);
+    dispatch(preview, txn.actor, continuation.command);
+    return completeShareTransaction(txn);
+  } catch (error) {
+    return isSharePaymentPrompt(error) && completeShareTransaction(txn);
+  }
+}
 function makeBitenPaymentDecision(s: GameState, actor: string, continuation: ShareContinuation, prompt: SharePaymentPrompt): PendingDecision {
   if(prompt instanceof EffectBalmungPaymentPrompt){
     const ids=[...prompt.modes,EFFECT_PLAY_CANCEL];
@@ -34173,6 +34200,8 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
           !Array.isArray(command.selectedIds) || command.selectedIds.length !== 1 ||
           !pending.candidates.includes(command.selectedIds[0]!)) reject('illegal_decision','Attack payment choice is not available');
       const picked = command.selectedIds[0]!;
+      if (pending.target.id === AMAKUSA_MANA_TARGET && picked === AMAKUSA_MANA_SELF &&
+          !canContinueAmakusaSelfPayment(s, pending)) reject('illegal_decision','Self payment cannot complete this attack payment');
       paymentBaseDecision(copy,share);
       const entryChoice=pending.target.id===AMAKUSA_ENTRY_TARGET;
       commandActor=share.amakusaEntryActorId ?? playerId;
