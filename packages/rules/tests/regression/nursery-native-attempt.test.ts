@@ -5,6 +5,7 @@ import { advanceAbilityPhase, processAbilityEvent } from '../../src/ability/inte
 import { exactVerifiedNurseryRestartReceipt, exactVerifiedNurseryRestartSource } from '../../src/ability/nursery-restart-source';
 import { restartBoundaries } from '../../src/ability/round-restart-provenance';
 import { restoreMatchSession } from '../../src/match-session';
+import { seiComputeSpringInheritance,validSeiBasicHistory } from '../../src/ability/sei-shonagon-abilities';
 import { nativeRoundAttemptEventId,isHistoricalNativeRoundAttemptEvent,validNativeRoundAttemptStateForRestore,currentNativeAttemptEventAllowed } from '../../src/ability/round-attempt-event';
 import { drawLostbeltEvent, LOSTBELT_EVENT_IDS } from '../../src/core/alien-lostbelt-event-pile';
 
@@ -23,7 +24,8 @@ function clearDecisions(session:Session){
  }
  throw new Error('native fixture pending');
 }
-function nativeRestart(bookOwner=false){
+function nativeRestart(scenario:'standard'|'sei-history'|'book-owner'='standard'){
+ const bookOwner=scenario==='book-owner',seiHistory=scenario==='sei-history';
  const session=bookOwner?createPostOpeningSession({...auth,seed:31,humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,
    startingMasterIds:['master.shinji','master.sakura','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
    startingServantIds:['servant.nursery','servant.artoria-alt','servant.achilles','servant.drake','servant.ereshkigal','servant.tomoe','servant.kintoki']}):
@@ -36,7 +38,14 @@ function nativeRestart(bookOwner=false){
  s.currentSituationCardId='situation.turning_point';delete s.currentSituationColorToken;refreshDerivedCardPlayForbids(s);
  dispatch(session,owner!.id,{type:'skip_normal_move'});playPair(session,owner!.id,source.instanceId);clearDecisions(session);
  expect(s.abilityRuntime!.cardState[source.instanceId]).toMatchObject({active:true,faceDown:false,playedRound:1});
+ let previous:ReturnType<typeof seiComputeSpringInheritance>|undefined;
+ if(seiHistory){
+  s.players[1]!.locationId=location;s.players[1]!.mana=12;s.round.prioritySeat=other!.seat;
+  const b=s.cards.find(c=>c.ownerPlayerId===other!.id&&c.definitionId==='card.cardb1')!;expect(b).toBeDefined();b.zone='hand';b.visibility={scope:'owner_only',ownerPlayerId:other!.id};
+  dispatch(session,other!.id,{type:'skip_normal_move'});playPair(session,other!.id,b.instanceId);clearDecisions(session);
+ }
  advanceAbilityPhase(s,'advance',2);
+ if(seiHistory){previous=seiComputeSpringInheritance(s,other!.id);expect(previous.power).toBeGreaterThan(0);expect(validSeiBasicHistory(s)).toBe(true);}
  s.lostbeltEventPile={version:1,remaining:[eventId,...LOSTBELT_EVENT_IDS.filter(id=>id!==eventId)],drawn:[]};
  s.round.prioritySeat=owner!.seat;delete s.players[0]!.locationId;delete s.players[1]!.locationId;
  for(const p of s.players.slice(2)){p.status='eliminated';delete p.locationId;}
@@ -53,7 +62,7 @@ function nativeRestart(bookOwner=false){
  s.players[1]!.mana=20;s.round.prioritySeat=other!.seat;dispatch(session,other!.id,{type:'skip_normal_move'});
  const phantasm=s.cards.find(c=>c.ownerPlayerId===other!.id&&c.definitionId==='servant.artoria-alt.skill.sc-artoria-alt-1')!;
  dispatch(session,other!.id,{type:'stage_attack_card',cardInstanceId:phantasm.instanceId});
- const supplement=session.getPlayerView(other!.id).legalActions.find(a=>a.type==='stage_attack_card'&&a.faceDown)!;
+ const supplement=session.getPlayerView(other!.id).legalActions.find(a=>a.type==='stage_attack_card'&&(seiHistory?!a.faceDown&&s.abilityRuntime!.pack.cards[s.cards.find(c=>c.instanceId===a.cardInstanceId)!.definitionId]?.cardType==='basic_attack':a.faceDown))!;
  dispatch(session,other!.id,supplement);dispatch(session,other!.id,{type:'confirm_staged_attack'});
  s.round.activePhase='action';s.round.startingSeat=owner!.seat;s.round.prioritySeat=other!.seat;
  Object.assign(s.modeState!,{actionTurns:{version:1,round:2,byPlayer:{[owner!.id]:progress,[other!.id]:progress}}});
@@ -66,7 +75,8 @@ function nativeRestart(bookOwner=false){
   clearDecisions(session);if(s.round.activePhase==='preparation')expect(session.passPriority(s.players.find(p=>p.seat===s.round.prioritySeat)!.id).ok).toBe(true);
  }
  expect(s.round.activePhase).toBe('advance');
- return {session,ownerId:owner!.id,otherId:other!.id};
+ if(seiHistory){expect(seiComputeSpringInheritance(s,other!.id)).toEqual(previous);expect(validSeiBasicHistory(s)).toBe(true);expect(s.abilityRuntime!.attackPlayFacts).toEqual([]);}
+ return {session,ownerId:owner!.id,otherId:other!.id,previous};
 }
 it('after a native same-round Nursery restart the actual second ordinary deployment records only the new physical location',()=>{
  const resumed=nativeRestart(),ownerId=resumed.ownerId;
@@ -144,8 +154,15 @@ it('a separate genuine second action attempt rejects missing or forged signed di
  session.state.abilityRuntime!.abilityUsage[marker]=value!;
 });
 
+it('keeps Sei previous-round real play history through the genuine same-numbered restart, dropping only the aborted current attempt',()=>{
+ const {session,otherId,previous}=nativeRestart('sei-history');
+ const restored=restoreMatchSession(session.serializeSession(),auth);
+ expect(seiComputeSpringInheritance(restored.state,otherId)).toEqual(previous);
+ expect(validSeiBasicHistory(restored.state)).toBe(true);
+},20000);
+
 it('a genuine Book retirement after a genuine Nursery restart keeps the verified attempt, but not live authority',()=>{
- const {session,ownerId,otherId}=nativeRestart(true),s=session.state;
+ const {session,ownerId,otherId}=nativeRestart('book-owner'),s=session.state;
  dispatch(session,ownerId,{type:'deploy_player',locationId:'shinto'});
  dispatch(session,otherId,{type:'deploy_player',locationId:'shinto'});clearDecisions(session);
  const rt=s.abilityRuntime!,restart=rt.events.find(e=>e.type==='round_restarted_from_preparation')!;

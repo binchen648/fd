@@ -3,7 +3,7 @@
   "packId": "fd-playtest-v1",
   "summary": {
     "masters": 48,
-    "servants": 119,
+    "servants": 120,
     "events": 80,
     "blockingIssues": 0
   },
@@ -12092,6 +12092,71 @@
       "issueCodes": []
     },
     {
+      "entityId": "servant.sei-shonagon",
+      "displayName": "清少纳言",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/清少纳言.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_160214_634.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.sei-shonagon.overview",
+      "displayName": "清少纳言",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/清少纳言.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_160214_634.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.sei-shonagon.skill.sc-sei-shonagon-1",
+      "displayName": "暮云春树",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/清少纳言.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_160231_713.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.sei-shonagon.skill.sc-sei-shonagon-2",
+      "displayName": "星是昴星",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/清少纳言.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_160224_602.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.sei-shonagon.skill.sc-sei-shonagon-3",
+      "displayName": "枕草子·春曙抄",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/清少纳言.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_160219_491.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
       "entityId": "servant.shakespeare",
       "displayName": "威廉·莎士比亚",
       "entityKind": "servant",
@@ -18244,6 +18309,41 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "servant.saitou.skill.sc-saitou-3 source image was not verified in this checkout: chm-extract/ScreenShot_2025-10-31_212923_293.png",
       "entityId": "servant.saitou.skill.sc-saitou-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.sei-shonagon source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_160214_634.png",
+      "entityId": "servant.sei-shonagon",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.sei-shonagon.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_160214_634.png",
+      "entityId": "servant.sei-shonagon.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.sei-shonagon.skill.sc-sei-shonagon-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_160231_713.png",
+      "entityId": "servant.sei-shonagon.skill.sc-sei-shonagon-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.sei-shonagon.skill.sc-sei-shonagon-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_160224_602.png",
+      "entityId": "servant.sei-shonagon.skill.sc-sei-shonagon-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.sei-shonagon.skill.sc-sei-shonagon-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_160219_491.png",
+      "entityId": "servant.sei-shonagon.skill.sc-sei-shonagon-3",
       "field": "source.imagePath",
       "blocking": false
     },
