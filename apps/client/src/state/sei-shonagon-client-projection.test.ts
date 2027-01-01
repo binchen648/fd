@@ -41,6 +41,15 @@ describe('servant.sei-shonagon V3 client projection', () => {
     pair(s1.instanceId);
     const pending=s.abilityRuntime!.pendingDecision!;
     expect(pending.target.id).toBe(SEI_INHERIT_ABILITY_TARGET);
+    const offered=session.projectToClientState(actor).interactionWindows.find(w=>w.id===pending.id);
+    expect(offered?.title).toContain('尊酒重文');
+    const luckLabel=offered?.candidates.find(c=>c.id==='basic.luck::basic.luck.immune-to-defeat')?.label;
+    expect(luckLabel).toContain('幸运');
+    expect(luckLabel).not.toContain('::');
+    expect(luckLabel).not.toContain('basic.luck');
+    for(const viewer of [s.players[1]!.id,'spectator']){
+      expect(session.projectToClientState(viewer).interactionWindows.some(w=>w.id===pending.id)).toBe(false);
+    }
     perform({type:'choose_target',decisionId:pending.id,selectedIds:['basic.luck::basic.luck.immune-to-defeat']});
     advanceAbilityPhase(s,'battle',2);s.round.prioritySeat=seat;
     const fixture = projectSevenAuthoringSessionFixture(session, actor);

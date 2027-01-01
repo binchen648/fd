@@ -405,7 +405,7 @@ import {
   seiComputeSpringInheritance, seiCopyPerGameKey, seiFullMoonCandidates,
   seiFullMoonSourceKey, seiFullMoonSourceMap, seiInheritedAbilityKey,
   seiInheritedAbilityMap, seiPillowBookEligibleOpponents, seiSpringVpCapKey,
-  validSeiFullMoonDecision, validSeiInheritAbilityDecision, recordSeiPillowCopy, recordSeiBasicPlay, rotateSeiBasicHistory, resetSeiCurrentBasicHistory, recordSeiFullMoonPlay, recordSeiSpringPlay, recordSeiSpringChoice, isSeiPillowPhysicalCopy, seiPillowCopySpent, recordSeiPillowPhysicalPlay,
+  validSeiFullMoonDecision, validSeiInheritAbilityDecision, recordSeiPillowCopy, recordSeiBasicPlay, rotateSeiBasicHistory, resetSeiCurrentBasicHistory, recordSeiFullMoonPlay, recordSeiSpringPlay, recordSeiSpringChoice, drainSeiPendingInherits, isSeiPillowPhysicalCopy, seiPillowCopySpent, recordSeiPillowPhysicalPlay,
 } from './sei-shonagon-abilities';
 export { currentEffectiveServantId } from './arash-stella';
 import {
@@ -18196,7 +18196,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         cs.removeAtRoundEnd = true;
       }
       if (inherited.phaseAbilityOptions.length > 0) {
-        if (!r.pendingDecision) {
+        if (!r.pendingDecision && !r.responseWindows.length && !r.hostRequests.length) {
           r.pendingDecision = buildSeiInheritAbilityDecision(ctx, nextId(s, 'sei-inherit-ability'), inherited.phaseAbilityOptions);
         } else {
           const q = (modeState(s).seiPendingInherits ??= []) as Array<{ ctx: EffectContext; options: string[] }>;
@@ -31805,14 +31805,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           const map = (modeState(s).seiInheritedAbilities ??= {}) as Record<string, string>;
           map[seiInheritedAbilityKey(d.context.sourceCardId, s.round.roundNumber)] = selected[0]!;
         }
-        const pendingQueue = modeState(s).seiPendingInherits as Array<{ ctx: EffectContext; options: string[] }> | undefined;
-        while (pendingQueue?.length && !r.pendingDecision) {
-          const nextItem = pendingQueue.shift()!;
-          if (isNativeSeiS1Source(s, nextItem.ctx.sourceCardId, nextItem.ctx.controllerId, nextItem.ctx.abilityId, (st, id) => Boolean(cardTextSuppressionSource(st, id))) && nextItem.options.length > 0) {
-            r.pendingDecision = buildSeiInheritAbilityDecision(nextItem.ctx, nextId(s, 'sei-inherit-ability'), nextItem.options);
-          }
-        }
-        if (pendingQueue && pendingQueue.length === 0) delete modeState(s).seiPendingInherits;
+        resumeSeiInheritance(s);
         break;
       }
       if (d.target.id === SEI_FULL_MOON_TARGET) {
@@ -33260,7 +33253,13 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
   drainPostScoringWinObligations(s);
   cleanupOngoing(s); checkFormulaTriggers(s); checkAllSkillsFaceUpTrigger(s);
   resumeBattlefieldAttackOfferAfterNestedWork(s); resumeBattleCloseDrawPlayAfterNestedWork(s); resumeSionAether(s);
+  resumeSeiInheritance(s);
   if(drainPostScoringWinObligations(s)){cleanupOngoing(s); checkFormulaTriggers(s); checkAllSkillsFaceUpTrigger(s);}
+}
+function resumeSeiInheritance(s:GameState):void {
+  if (!drainSeiPendingInherits(s,()=>nextId(s,'sei-inherit-ability'),(st,id)=>Boolean(cardTextSuppressionSource(st,id)))) {
+    reject('invalid_state','Invalid committed Spring Trees continuation');
+  }
 }
 /** All eligibility/costs are checked against the pre-payment state; all cards activate before triggers. */
 function recordConsecutivePlay(s: GameState, sourceId: string, faceDown: boolean): void {
@@ -34421,6 +34420,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     settleDefinitionResourceAuditEvents(copy, runtime(s).events.length);
     pruneInvalidWitchEventBoosts(copy);
     drainAmorEliminations(copy);
+    resumeSeiInheritance(copy);
     drainAliceTeslaPlayChoices(copy);
     drainAfterPlayBatches(copy);
     if (copy.round.roundNumber === 11 && phase(copy) === 'preparation') resumeIndiaJudgment(copy);

@@ -12,7 +12,7 @@ import {
   SEI_S2,
   SEI_S3,
   seiCopyPerGameKey,
-  isNativeSeiS1Source,
+  isNativeSeiS1Source, hasActiveSeiFullMoonAura, hasActiveSeiPillowBookCap, drainSeiPendingInherits, validSeiSpringChoices,
   SEI_SPRING_WIN_ABILITY,
   seiComputeSpringInheritance, validSeiBasicHistory, validSeiPillowHistory,
 } from '../../src/ability/sei-shonagon-abilities';
@@ -117,6 +117,19 @@ function generateRealPillowBookCopies(session:ReturnType<typeof createMatchSessi
   return {sourceId:source.instanceId,copies:copies.map(c=>c.instanceId),priorPower:Number(s.abilityRuntime!.pack.cards[basic.definitionId]?.cardFace.basePower),priorOptions:[options(basic.definitionId),second?options(second.definitionId):[]],secondPower:second?Number(s.abilityRuntime!.pack.cards[second.definitionId]?.cardFace.basePower):0};
 }
 
+it('rejects unauthenticated active S2/S3 lookalikes while recognizing native cards',()=>{
+  const session=createSeiSession(20261321),s=session.state,p=s.players[0]!,r=s.abilityRuntime!;
+  for(const [defId,active] of [[SEI_S2,()=>hasActiveSeiFullMoonAura(s)],[SEI_S3,()=>hasActiveSeiPillowBookCap(s,p.id)]] as const){
+    const real=s.cards.find(c=>c.definitionId===defId&&c.ownerPlayerId===p.id)!;
+    const fake={...real,instanceId:'unauthenticated-'+defId,zone:'attack_area' as const};
+    s.cards.push(fake);r.cardState[fake.instanceId]={active:true,faceDown:false,playedRound:s.round.roundNumber};
+    expect(active()).toBe(false);
+    s.cards.pop();delete r.cardState[fake.instanceId];
+    real.zone='attack_area';r.cardState[real.instanceId]={active:true,faceDown:false,playedRound:s.round.roundNumber};
+    expect(active()).toBe(true);
+    r.cardState[real.instanceId]!.active=false;expect(active()).toBe(false);
+  }
+});
 describe('Sei Shonagon (Archer) native production admission', () => {
   it('loads exact Sei Shonagon authoring archive with 12-card deck, attribute-less S1, and canonical 8-mana skill gates', () => {
     const raw = JSON.parse(readFileSync('data/authoring/servants/servant.sei-shonagon.playtest.json', 'utf8'));
@@ -287,6 +300,28 @@ describe('Sei Shonagon (Archer) native production admission', () => {
     finally{selectedMap[key]=originalChoice;}
     expect(JSON.stringify(room.serializeSession())).toBe(secondBytes);
     expect(s.abilityRuntime!.pendingDecision?.id).toBe(second.id);
+    // Bounded scheduling fixture: both Spring Trees above came from real paid Full Moon
+    // play. Move only the second genuine active offer to the idle continuation slot;
+    // this does not claim a naturally reproduced third-party blocking window.
+    for(const sourceClosed of [false,true]){
+      const queued=structuredClone(s),qr=queued.abilityRuntime!,offer=qr.pendingDecision!;
+      queued.modeState!.seiPendingInherits=[{ctx:offer.context,options:[...offer.candidates]}];
+      delete qr.pendingDecision;
+      expect(validSeiSpringChoices(queued)).toBe(true);
+      const originalCount=qr.cardPlayCountByInstance?.[offer.context.sourceCardId];
+      if(sourceClosed)qr.cardState[offer.context.sourceCardId]!.active=false;
+      expect(drainSeiPendingInherits(queued,()=>offer.id)).toBe(true);
+      expect(queued.modeState!.seiPendingInherits).toBeUndefined();
+      expect(qr.cardPlayCountByInstance?.[offer.context.sourceCardId]).toBe(originalCount);
+      expect(validSeiSpringChoices(queued)).toBe(true);
+      if(sourceClosed){
+        expect(qr.pendingDecision).toBeUndefined();
+        expect(qr.events.filter(e=>e.type==='sei_spring_selection_committed'&&e.sourceCardId===offer.context.sourceCardId)).toMatchObject([{details:{choice:''}}]);
+        expect((queued.modeState!.seiInheritedAbilities as Record<string,string>)[offer.context.sourceCardId+':2']).toBeUndefined();
+      }else{
+        expect(qr.pendingDecision).toMatchObject({id:offer.id,candidates:offer.candidates});
+      }
+    }
     expect(room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:first.id,selectedIds:[first.candidates[0]!]}).ok).toBe(false);
     choose([second.candidates[0]!]);
     expect(s.abilityRuntime!.pendingDecision).toBeUndefined();expect(s.players[0]!.mana).toBe(0);

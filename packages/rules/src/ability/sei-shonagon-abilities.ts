@@ -411,14 +411,28 @@ export function recordSeiSpringPlay(state:GameState,ctx:EffectContext,inheritFro
   if(selections)delete selections[seiInheritedAbilityKey(ctx.sourceCardId,state.round.roundNumber)];
   r.events.push(e);appendProcessedKey(r.processedEvents,inheritProof(e));return true;
 }
-export function recordSeiSpringChoice(state:GameState,ctx:EffectContext,selected:string|undefined):boolean {
+function committedSeiSpringOffer(state:GameState,ctx:EffectContext,options:readonly string[]):SafeEvent|undefined {
+  const r=state.abilityRuntime;if(!r||ctx.abilityId!==SEI_SPRING_PLAY_ABILITY||!ctx.event||
+    ctx.event.sourceCardId!==ctx.sourceCardId||ctx.event.playerId!==ctx.controllerId||ctx.event.type!=='on_card_played')return;
+  const rows=playRows(state,INHERIT_START).filter(e=>e.sourceCardId===ctx.sourceCardId&&e.playerId===ctx.controllerId&&
+    e.roundNumber===state.round.roundNumber&&e.triggerEventId===ctx.event!.id&&e.details?.attempt===String(nativeRoundAttempt(state))&&
+    e.details.options===JSON.stringify(options));
+  if(rows.length!==1)return;
+  const start=rows[0]!;
+  if(!doHasProcessedEvent(r.processedEvents,inheritProof(start))||!validNativeInheritanceSource(state,start)||
+    playRows(state,INHERIT_CHOICE).some(e=>choiceRow(e)===choiceRow(start)))return;
+  return start;
+}
+export function recordSeiSpringChoice(state:GameState,ctx:EffectContext,selected:string|undefined,expiredOptions?:readonly string[]):boolean {
   const r=state.abilityRuntime,cs=r?.cardState[ctx.sourceCardId];
-  if(!r||!cs||!ctx.event)return false;
+  if(!r||!ctx.event||(!cs&&!expiredOptions)||expiredOptions&&selected!==undefined)return false;
   const starts=playRows(state,INHERIT_START).filter(e=>e.sourceCardId===ctx.sourceCardId&&e.playerId===ctx.controllerId&&e.roundNumber===state.round.roundNumber&&
-    e.triggerEventId===ctx.event!.id&&e.details?.sequence===String(cs.playedAtSequence)&&e.details.attempt===String(nativeRoundAttempt(state)));
+    e.triggerEventId===ctx.event!.id&&e.details?.attempt===String(nativeRoundAttempt(state))&&
+    (expiredOptions ? e.details.options===JSON.stringify(expiredOptions) : e.details.sequence===String(cs?.playedAtSequence)));
   if(starts.length!==1)return false;
   const start=starts[0]!,options=exactOptions(start.details?.options);
-  if(!options?.length||selected!==undefined&&!options.includes(selected)||playRows(state,INHERIT_CHOICE).some(e=>choiceRow(e)===choiceRow(start)))return false;
+  if(!options?.length||!doHasProcessedEvent(r.processedEvents,inheritProof(start))||!validNativeInheritanceSource(state,start)||
+    selected!==undefined&&!options.includes(selected)||playRows(state,INHERIT_CHOICE).some(e=>choiceRow(e)===choiceRow(start)))return false;
   const e:SafeEvent={type:INHERIT_CHOICE,roundNumber:state.round.roundNumber,playerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,abilityId:SEI_SPRING_PLAY_ABILITY,
     triggerEventId:ctx.event.id,details:{sequence:start.details!.sequence!,attempt:start.details!.attempt!,choice:selected??''}};
   r.events.push(e);appendProcessedKey(r.processedEvents,inheritProof(e));return true;
@@ -520,6 +534,8 @@ export function validSeiInheritAbilityDecision(
   const overrideOwner = seiFullMoonSourceMap(state)[seiFullMoonSourceKey(decision.context.sourceCardId, state.round.roundNumber)];
   const inheritFromPlayerId = typeof overrideOwner === 'string' ? overrideOwner : decision.controllerId;
   const expected = seiComputeSpringInheritance(state, inheritFromPlayerId).phaseAbilityOptions;
+  const start=committedSeiSpringOffer(state,decision.context,decision.candidates);
+  if(!start||start.details?.sequence!==String(state.abilityRuntime?.cardState[decision.context.sourceCardId]?.playedAtSequence))return false;
   return (
     decision.min === 0 &&
     decision.max === 1 &&
@@ -529,6 +545,35 @@ export function validSeiInheritAbilityDecision(
   );
 }
 
+/** Resume exact committed offers after the shared window stack is idle. */
+export function drainSeiPendingInherits(
+  state: GameState,
+  nextDecisionId: () => string,
+  isTextSuppressed?: (state: GameState, cardId: string) => boolean,
+): boolean {
+  const r = state.abilityRuntime;
+  if (!r || r.responseWindows.length || r.hostRequests.length) return true;
+  const mode = modeOfSei(state);
+  const queue = mode.seiPendingInherits as Array<{ctx:EffectContext;options:string[]}> | undefined;
+  while (queue?.length && !r.pendingDecision) {
+    const item = queue[0]!;
+    const start=committedSeiSpringOffer(state,item.ctx,item.options);
+    if(!start)return false;
+    if (!isNativeSeiS1Source(state,item.ctx.sourceCardId,item.ctx.controllerId,item.ctx.abilityId,isTextSuppressed) ||
+        start.details?.sequence!==String(r.cardState[item.ctx.sourceCardId]?.playedAtSequence)) {
+      // Source-dependent delayed effects expire; close the exact authenticated offer with
+      // no awarded ability. Its historical play/physical lifetime receipts remain intact.
+      if (!recordSeiSpringChoice(state,item.ctx,undefined,item.options)) return false;
+    } else {
+      const offer = buildSeiInheritAbilityDecision(item.ctx,nextDecisionId(),item.options);
+      if (!validSeiInheritAbilityDecision(state,offer,isTextSuppressed)) return false;
+      r.pendingDecision = offer;
+    }
+    queue.shift();
+  }
+  if (queue && !queue.length) delete mode.seiPendingInherits;
+  return true;
+}
 /** Opponent skill-zone 【暮云春树】 cards eligible for S2 月是满月. */
 export function seiFullMoonCandidates(
   state: GameState,
@@ -603,12 +648,14 @@ export function hasActiveSeiFullMoonAura(
   state: GameState,
   isTextSuppressed?: (state: GameState, cardId: string) => boolean,
 ): boolean {
-  if (state.abilityRuntime?.preventEffects) return false;
+  const r = state.abilityRuntime;
+  if (!r || r.preventEffects) return false;
   return state.cards.some(c =>
     c.definitionId === SEI_S2 &&
     ['attack_area', 'field'].includes(c.zone) &&
     isActiveCardSource(state, c.instanceId) &&
-    !isTextSuppressed?.(state, c.instanceId),
+    !isTextSuppressed?.(state, c.instanceId) &&
+    isHistoricalSeiSource(state, c.instanceId, c.definitionId, c.controllerPlayerId, state.round.roundNumber, r.events.length),
   );
 }
 
@@ -618,13 +665,15 @@ export function hasActiveSeiPillowBookCap(
   controllerId: string,
   isTextSuppressed?: (state: GameState, cardId: string) => boolean,
 ): boolean {
-  if (state.abilityRuntime?.preventEffects) return false;
+  const r = state.abilityRuntime;
+  if (!r || r.preventEffects) return false;
   return state.cards.some(c =>
     c.definitionId === SEI_S3 &&
     c.controllerPlayerId === controllerId &&
     ['attack_area', 'field'].includes(c.zone) &&
     isActiveCardSource(state, c.instanceId) &&
-    !isTextSuppressed?.(state, c.instanceId),
+    !isTextSuppressed?.(state, c.instanceId) &&
+    isHistoricalSeiSource(state, c.instanceId, c.definitionId, c.controllerPlayerId, state.round.roundNumber, r.events.length),
   );
 }
 
