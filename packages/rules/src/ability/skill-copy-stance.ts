@@ -101,8 +101,13 @@ export function isRedSkillCard(card: AuthoringCard | undefined):card is Authorin
   return !!card && (card.cardType==='servant_skill' ||
     (card.cardType==='master_skill' && card.playTiming?.mode!=='ability_only'));
 }
+/** Shared physical whole-card eligibility; individual copy effects retain their
+ * own role-specific exclusions and execution contracts. */
+export function isWholeCardCopyDefinition(card: AuthoringCard | undefined):card is AuthoringCard {
+  return isRedSkillCard(card) && card.mode==='automatic' && !isArashStellaDefinition(card.id);
+}
 export function isCopyableSkill(card: AuthoringCard | undefined):card is AuthoringCard {
-  return isRedSkillCard(card) && card.mode==='automatic' && card.id!==SKILL_COPY_CARD && !isArashStellaDefinition(card.id);
+  return isWholeCardCopyDefinition(card) && card.id!==SKILL_COPY_CARD;
 }
 export function copiedSkillDefinition(original: AuthoringCard, instanceId:string):AuthoringCard {
   const phaseClauses = new Map<string,{phase:string;active:boolean}>();

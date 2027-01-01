@@ -3,8 +3,9 @@ import type { GameState } from '../schema/game';
 import { alicePhantom } from './alice-play-and-loss';
 import { groupedAt } from './moon-merge';
 import { isHistoricalServantSource } from './servant-source-provenance';
-import { isRedSkillCard } from './skill-copy-stance';
-import type { EffectContext, PendingDecision, RuleNode } from './types';
+import { isRedSkillCard, isWholeCardCopyDefinition } from './skill-copy-stance';
+import { isRulerSealBindingSemantic } from './ruler-seal';
+import type { AuthoringCard, EffectContext, PendingDecision, RuleNode } from './types';
 
 export const MORIARTY = 'servant.moriarty';
 export const MORIARTY_S1 = `${MORIARTY}.skill.sc-moriarty-1`;
@@ -462,8 +463,15 @@ export function validMoriartyDetachDecision(
   );
 }
 
+/** The Evil Pen clones the entire executable card, not Benkei's +3
+ * substitution. Explicit original whole-card no-copy provisions still apply.
+ * The Ruler prohibition is the exact Oberon printed binding, not a class ban. */
+export function isMoriartyPenCopyableDefinition(def:AuthoringCard|undefined):def is AuthoringCard {
+  return isWholeCardCopyDefinition(def)&&def.abilities.every(a=>a.execution.mode==='automatic'&&!isRulerSealBindingSemantic(a));
+}
+export type MoriartyPenPrintedPowerGate=(state:GameState,copySourceId:string,originalDefinitionId:string,amplifyCardId:string)=>boolean;
 /** Inactive amplified skills eligible for S3 Evil Pen copy. */
-export function moriartyPenCandidates(state: GameState): string[] {
+export function moriartyPenCandidates(state: GameState,copySourceId:string,canQuote:MoriartyPenPrintedPowerGate): string[] {
   const activePlayers = new Set(state.players.filter(p => p.status === 'active').map(p => p.id));
   const amps = moriartyAmplifies(state);
   return Object.entries(amps)
@@ -475,16 +483,18 @@ export function moriartyPenCandidates(state: GameState): string[] {
         activePlayers.has(sk.ownerPlayerId) &&
         sk.zone !== 'removed_from_game' &&
         !isActiveCardSource(state, skillId) &&
+        isMoriartyPenCopyableDefinition(state.abilityRuntime?.pack.cards[sk.definitionId]) &&
         ampCard &&
-        ampCard.zone === 'attached',
+        ampCard.zone === 'attached' &&
+        canQuote(state,copySourceId,sk.definitionId,ampCard.instanceId),
       );
     })
     .map(([skillId]) => skillId)
     .sort();
 }
 
-export function buildMoriartyPenDecision(state: GameState, ctx: EffectContext, id: string): PendingDecision {
-  const candidates = moriartyPenCandidates(state);
+export function buildMoriartyPenDecision(state: GameState, ctx: EffectContext, id: string,canQuote:MoriartyPenPrintedPowerGate): PendingDecision {
+  const candidates = moriartyPenCandidates(state,ctx.sourceCardId,canQuote);
   return {
     id,
     controllerId: ctx.controllerId,
@@ -500,13 +510,14 @@ export function buildMoriartyPenDecision(state: GameState, ctx: EffectContext, i
 export function validMoriartyPenDecision(
   state: GameState,
   decision: PendingDecision,
+  canQuote:MoriartyPenPrintedPowerGate,
   isTextSuppressed?: (state: GameState, cardId: string) => boolean,
 ): boolean {
   if (state.abilityRuntime?.preventEffects) return false;
   if (state.round.activePhase !== 'action') return false;
   if (decision.controllerId !== decision.context.controllerId || decision.remainingEffects.length !== 0) return false;
   if (!isNativeMoriartyS3Source(state, decision.context.sourceCardId, decision.controllerId, decision.context.abilityId, isTextSuppressed)) return false;
-  const expected = moriartyPenCandidates(state);
+  const expected = moriartyPenCandidates(state,decision.context.sourceCardId,canQuote);
   return (
     expected.length > 0 &&
     decision.min === 1 &&
@@ -524,7 +535,7 @@ export function validMoriartyPenDecision(
  * 4. moriartyPenCopies
  * 5. moriartyPenLockedSkills
  */
-export function validMoriartyModeStateForRestore(state: GameState): boolean {
+export function validMoriartyModeStateForRestore(state: GameState,canQuote:MoriartyPenPrintedPowerGate): boolean {
   const r = state.abilityRuntime;
   if (!r) return true;
   const mode = modeBag(state);
@@ -613,10 +624,11 @@ export function validMoriartyModeStateForRestore(state: GameState): boolean {
       if (!copyCard || copyCard.definitionId !== MORIARTY_S3) return false;
       if (!isHistoricalMoriartySource(state, copyCardId, MORIARTY_S3, copyCard.controllerPlayerId)) return false;
       const origSkill = cardsById.get(originalSkillId);
-      if (!origSkill || origSkill.definitionId !== originalDefinitionId || !isRedSkillCard(r.pack.cards[origSkill.definitionId])) return false;
+      if (!origSkill || origSkill.definitionId !== originalDefinitionId || !isMoriartyPenCopyableDefinition(r.pack.cards[origSkill.definitionId])) return false;
       const ampCard = cardsById.get(amplifyCardId);
       if (!ampCard || r.pack.cards[ampCard.definitionId]?.cardType !== 'basic_attack') return false;
       if (round === roundNumber) {
+        if(isActiveCardSource(state,copyCardId)&&!canQuote(state,copyCardId,originalDefinitionId,amplifyCardId))return false;
         const lockRound = penLocksRaw ? penLocksRaw[originalSkillId] : undefined;
         if (lockRound !== round) return false;
       }

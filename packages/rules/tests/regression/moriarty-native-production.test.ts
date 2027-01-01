@@ -7,6 +7,7 @@ import {
   initializeActionTurns,
   processAbilityEvent,
 } from '../../src/ability/interpreter';
+import { ARASH_DEVOTION, ARASH_DEVOTION_ABILITY, ARASH_STELLA } from '../../src/ability/arash-stella';
 import { getEffectiveCardAttributes } from '../../src/ability/card-instance-state';
 import { deriveBattleParticipantsFromState } from '../../src/core/combat-resolver';
 import { refreshDerivedCardPlayForbids } from '../../src/ability/color-token';
@@ -73,6 +74,23 @@ function createMoriartySession(seed = 202701) {
     p.mana = 12;
     p.vp = 5;
   }
+  initializeActionTurns(s);
+  return session;
+}
+
+function createMoriartyCopyGateSession() {
+  const session=createMatchSession({...auth,seed:202705,preserveRosterOrder:true,randomizeInitialSeats:false,
+    humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],
+    startingMasterIds:['master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie','master.kayneth','master.waver'],
+    startingServantIds:['servant.moriarty','servant.drake','servant.oberon','servant.arash','servant.tristan','servant.kintoki','servant.jeanne']});
+  finishOpening(session);
+  const s=session.state;
+  advanceAbilityPhase(s,'action',2);
+  s.round.startingSeat=1;s.round.prioritySeat=1;
+  s.eventPlacements=[];s.currentSituationModifiers=[];s.currentSituationCardId='situation.turning_point';
+  delete s.currentSituationColorToken;
+  Object.assign(s.modeState!,{cardPlayForbids:[],closedLocations:[]});refreshDerivedCardPlayForbids(s);
+  for(const player of s.players){player.locationId='miyama_town';player.mana=14;player.vp=5;}
   initializeActionTurns(s);
   return session;
 }
@@ -240,12 +258,11 @@ describe('James Moriarty (Archer) native production admission v2', () => {
     expect(s.cards.find(c => c.instanceId === p1S2.instanceId)!.zone).toBe('skill');
   });
 
-  it('S3 Evil Pen copies inactive amplified X-power skill (sc-drake-3) and card.storedValue X-power skill (sc-oberon-2) without throwing, locks original skill, respects preventEffects, and discards amplify card at round_end', () => {
+  it('S3 Evil Pen copies the real inactive amplified Drake X-power skill, locks original skill, respects preventEffects, and discards amplify at round_end', () => {
     const session = createMoriartySession(202703);
     const s = session.state;
     const p1 = s.players[0]!;
     const p2 = s.players[1]!;
-    const p3 = s.players[2]!;
 
     // Amplify p2's X-power skill sc-drake-3 (movement_distance_this_round * 4)
     s.round.prioritySeat = p2.seat;
@@ -301,18 +318,6 @@ describe('James Moriarty (Archer) native production admission v2', () => {
     expect(isSkillLockedByMoriartyPen(s, p2S3.instanceId)).toBe(true);
     expect(calculateCardPower(s, p1S3.instanceId, 0).value).toBe(4 + ampBp);
 
-    // B2 regression: copying a card.storedValue X-power skill (sc-oberon-2) must NOT throw uninitialized_card_value
-    const p3OberonS2 = s.cards.find(c => c.ownerPlayerId === p3.id && c.definitionId === 'servant.oberon.skill.sc-oberon-2')!;
-    const savedPen = structuredClone(getActiveMoriartyPenCopy(s, p1S3.instanceId)!);
-    (s.modeState!.moriartyPenCopies as Record<string, unknown>)[p1S3.instanceId] = {
-      round: s.round.roundNumber,
-      originalSkillId: p3OberonS2.instanceId,
-      originalDefinitionId: p3OberonS2.definitionId,
-      amplifyCardId: chosenBasic,
-    };
-    expect(calculateCardPower(s, p1S3.instanceId, 0).value).toBe(0 + ampBp);
-    (s.modeState!.moriartyPenCopies as Record<string, unknown>)[p1S3.instanceId] = savedPen;
-
     // Original skill p2S3 is locked from play this round
     s.round.prioritySeat = p2.seat;
     expect(session.dispatchPlayerAction(p2.id, { type: 'skip_normal_move' }).ok).toBe(true);
@@ -342,6 +347,89 @@ describe('James Moriarty (Archer) native production admission v2', () => {
     expect(getActiveMoriartyPenCopy(s, p1S3.instanceId)).toBeUndefined();
     expect(isSkillLockedByMoriartyPen(s, p2S3.instanceId)).toBe(false);
   });
+
+  it('B1/B2: real reveal and amplify keep explicitly uncopyable originals, but Evil Pen rejects those and an unresolved X (including signed restore)',()=>{
+    let room=createMoriartyCopyGateSession();
+    let s=room.state;
+    const source=(owner:string,definition:string)=>s.cards.find(c=>c.ownerPlayerId===owner&&c.definitionId===definition)!.instanceId;
+    const p1S3=source('p1',MORIARTY_S3),drake=source('p2','servant.drake.skill.sc-drake-3'),
+      oberon=source('p3','servant.oberon.skill.sc-oberon-3'),stella=source('p4',ARASH_STELLA),
+      tristan=source('p5','servant.tristan.skill.sc-tristan-2');
+    const send=(actor:string,command:Parameters<typeof room.dispatchPlayerAction>[1])=>{
+      const result=room.dispatchPlayerAction(actor,command);
+      expect(result.ok,JSON.stringify({actor,command,rejection:result.rejection,phase:s.round})).toBe(true);
+    };
+    const amplify=(target:string)=>{
+      const d1=s.abilityRuntime!.pendingDecision!;
+      expect(d1.target.id).toBe(MORIARTY_AMPLIFY_CARD_TARGET);
+      send('p1',{type:'choose_target',decisionId:d1.id,selectedIds:[d1.candidates[0]!]});
+      const d2=s.abilityRuntime!.pendingDecision!;
+      expect(d2.target.id).toBe(MORIARTY_AMPLIFY_SKILL_TARGET);
+      expect(d2.candidates).toContain(target);
+      send('p1',{type:'choose_target',decisionId:d2.id,selectedIds:[target]});
+      const amp=getMoriartyAmplifyForSkill(s,target);
+      expect(amp).toBeDefined();
+      expect(s.cards.find(c=>c.instanceId===amp!.amplifyCardId)?.zone).toBe('attached');
+    };
+    // Real Arash preparation ability reveals native Arash without playing Stella.
+    s.round.activePhase='preparation';s.round.prioritySeat=s.players.find(p=>p.id==='p4')!.seat;
+    send('p4',{type:'activate_ability',cardInstanceId:source('p4',ARASH_DEVOTION),abilityId:ARASH_DEVOTION_ABILITY});
+    amplify(stella);
+    advanceAbilityPhase(s,'action',2);initializeActionTurns(s);
+    const reveal=(actor:string,definition:string,target:string)=>{
+      s.round.prioritySeat=s.players.find(p=>p.id===actor)!.seat;
+      send(actor,{type:'skip_normal_move'});
+      playPair(room,actor,source(actor,definition));
+      amplify(target);
+      // Genuine revealed-name automatic effects/response windows are resolved
+      // using legal commands; the target attachment itself is never fabricated.
+      for(let i=0;i<10;i++){
+        const r=s.abilityRuntime!,d=r.pendingDecision,w=r.responseWindows[0];
+        if(d)send(d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)});
+        else if(w)send(w.controllerId,{type:'decline_this_window',windowId:w.id});
+        else break;
+      }
+    };
+    reveal('p2','servant.drake.skill.sc-drake-2',drake);
+    reveal('p3','servant.oberon.skill.sc-oberon-1',oberon);
+    reveal('p5','servant.tristan.skill.sc-tristan-1',tristan);
+    for(const id of [stella,oberon,tristan,drake])expect(s.cards.find(c=>c.instanceId===id)?.zone).toBe('skill');
+    s.round.prioritySeat=s.players.find(p=>p.id==='p1')!.seat;
+    send('p1',{type:'skip_normal_move'});playPair(room,'p1',p1S3);
+    if(s.abilityRuntime!.pendingDecision?.target.id===MORIARTY_AMPLIFY_CARD_TARGET)amplify(source('p1',MORIARTY_S1));
+    send('p1',{type:'activate_ability',cardInstanceId:p1S3,abilityId:MORIARTY_PEN_ABILITY});
+    const d=s.abilityRuntime!.pendingDecision!;
+    expect(d.target.id).toBe(MORIARTY_PEN_TARGET);
+    expect(d.candidates).toContain(drake);
+    for(const forbidden of [stella,oberon,tristan]){
+      expect(d.candidates).not.toContain(forbidden);
+      const before=structuredClone(s);
+      expect(room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:[forbidden]}).ok).toBe(false);
+      expect(s).toEqual(before);
+    }
+    room=restoreMatchSession(room.serializeSession(),auth);s=room.state;
+    const live=s.abilityRuntime!.pendingDecision!;
+    for(const forbidden of [stella,oberon,tristan])expect(live.candidates).not.toContain(forbidden);
+    const chosen=getMoriartyAmplifyForSkill(s,drake)!.amplifyCardId;
+    send('p1',{type:'choose_target',decisionId:live.id,selectedIds:[drake]});
+    expect(getActiveMoriartyPenCopy(s,p1S3)?.originalSkillId).toBe(drake);
+    const amp=s.cards.find(c=>c.instanceId===chosen)!;
+    expect(calculateCardPower(s,p1S3,0).value).toBe(Number(s.abilityRuntime!.pack.cards[amp.definitionId]!.cardFace.basePower??0));
+    // Proof that even internally re-signed, otherwise well-shaped coupled
+    // ledger changes cannot authorize the disallowed or uninitialized target.
+    const mode=s.modeState!,copies=mode.moriartyPenCopies as Record<string,unknown>,locks=mode.moriartyPenLockedSkills as Record<string,number>;
+    const genuine=structuredClone(copies[p1S3]);
+    try{
+      for(const forbidden of [stella,oberon,tristan]){
+        delete locks[drake];locks[forbidden]=s.round.roundNumber;
+        copies[p1S3]={round:s.round.roundNumber,originalSkillId:forbidden,
+          originalDefinitionId:s.cards.find(c=>c.instanceId===forbidden)!.definitionId,
+          amplifyCardId:getMoriartyAmplifyForSkill(s,forbidden)!.amplifyCardId};
+        expect(()=>restoreMatchSession(room.serializeSession(),auth)).toThrow();
+        delete locks[forbidden];
+      }
+    }finally{copies[p1S3]=genuine;locks[drake]=s.round.roundNumber;}
+  },30000);
 
   it('validates all 5 Moriarty authoritative modeState ledgers on signed restore and rejects each tampered ledger', () => {
     const session = createMoriartySession(202704);

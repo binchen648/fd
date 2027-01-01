@@ -20,7 +20,7 @@ import {juliusSkipsAdvance,establishJuliusStealth,juliusPendingActionDeployment,
 import { isTokiomiBurnRemovalDecision } from './ability/tokiomi-burn';
 import { restartBoundaries } from './ability/round-restart-provenance';
 import { hasNativeRoundAttemptMarker, nativeRoundAttempt, nativeRoundAttemptEventId, setNativeRoundAttemptMarker } from './ability/round-attempt-event';
-import { projectTokiomiBurnOptions, observeEffectiveDefeatGrowth } from './ability/interpreter';
+import { projectTokiomiBurnOptions, observeEffectiveDefeatGrowth, moriartyPenHasPrintedPower } from './ability/interpreter';
 import { PUBLIC_TOOL_TARGET, publicToolDecisionStage } from './ability/tokiomi-public-tools';
 import { armOpeningDeckMembership, finalizeOpeningDeckMembership, isOpeningDeckMembershipShape, validateOpeningDeckMembership,nativeStarterDeckMemberId } from './ability/opening-deck-members';
 import {observeCielRoundVpCredits} from './ability/ciel-doctrine';
@@ -2576,7 +2576,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   const volumenWindows=restoredState.abilityRuntime?.responseWindows.filter(isKaynethVolumenDrawWindow)??[];
   if(new Set(volumenWindows.map(w=>w.id)).size!==volumenWindows.length||
       volumenWindows.some(w=>!validKaynethVolumenWindow(restoredState,w,false,kaynethCurrentOpeningCursor(restoredState))))return false;
-  if (!validShiftedRefillState(restoredState)||!validJuliusStealthForRestore(restoredState)||!validJuliusAgingForRestore(restoredState)||!validMoriartyModeStateForRestore(restoredState)) return false;
+  if (!validShiftedRefillState(restoredState)||!validJuliusStealthForRestore(restoredState)||!validJuliusAgingForRestore(restoredState)||!validMoriartyModeStateForRestore(restoredState,moriartyPenHasPrintedPower)) return false;
   if (!validateManaLossPowerObligationsForRestore(restoredState)) return false;
   if (!isDeferredAbilityRuntimeProvenanceValidForRestore(restoredState) || !isCanonicalBattleStartQueueForRestore(restoredState) || !isCanonicalPostScoringCursorForRestore(restoredState) || !validSionAetherForRestore(restoredState)) return false;
   if (!isCanonicalAfterPlayBatchQueue(restoredState) || !isCanonicalCurseGuardResume(restoredState) || !isCanonicalCurseGuardPlayQueue(restoredState) ||

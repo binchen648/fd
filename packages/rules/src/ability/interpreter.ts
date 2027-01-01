@@ -332,6 +332,7 @@ import { provisionPublicTools, trustedPublicToolProvision, publicToolOffer, reco
 import { isOpeningDeckProvisionCandidate, isOpeningDeckProvision, KUZUKI_ASC, KUZUKI_PURGE, isKuzukiHandGrantCandidate, isKuzukiQuick } from './kuzuki-contracts';
 import {
   MORIARTY,
+  MORIARTY_S3,
   MORIARTY_AMPLIFY_ABILITY,
   MORIARTY_AMPLIFY_CARD_TARGET,
   MORIARTY_AMPLIFY_SKILL_TARGET,
@@ -4130,6 +4131,26 @@ function evaluateOriginalPrintedRank(s:GameState,source:CardInstance,print:unkno
   }
   catch(error){if(isUninitializedCardValue(error))return undefined;throw error;}
 }
+/** Strict shared printed-rank evaluation in the real copying controller and
+ * physical source context. A nonattack with no printed base is distinct from
+ * an unresolved X; no borrower receives the original owner's stored value. */
+function moriartyPenPrintedPowerQuote(s:GameState,copySourceId:string,originalDefinitionId:string,amplifyCardId:string):number|undefined {
+  const r=s.abilityRuntime,copy=s.cards.find(c=>c.instanceId===copySourceId),amp=s.cards.find(c=>c.instanceId===amplifyCardId);
+  const original=r?.pack.cards[originalDefinitionId],attachment=amp&&r?.pack.cards[amp.definitionId];
+  if(!r||!copy||copy.definitionId!==MORIARTY_S3||!original||!amp||attachment?.cardType!=='basic_attack')return;
+  const rank=(definition:AuthoringCard):number|undefined=>{
+    const print=definition.cardFace.basePower;
+    if(print===undefined&&classifyCardPlay(definition).playKind!=='attack')return 0;
+    try{return evaluateOriginalPrintedRank(s,copy,print);}
+    catch(error){if(error instanceof RuleRejection)return undefined;throw error;}
+  };
+  const base=rank(original),bonus=rank(attachment);
+  if(base===undefined||bonus===undefined||!Number.isFinite(base+bonus))return;
+  return base+bonus;
+}
+export function moriartyPenHasPrintedPower(s:GameState,sourceId:string,originalDefinitionId:string,amplifyCardId:string):boolean {
+  return moriartyPenPrintedPowerQuote(s,sourceId,originalDefinitionId,amplifyCardId)!==undefined;
+}
 // The live ordinary ranks are also the exact pair-intake snapshot inputs.
 function muramasaOrdinaryPrintedContributors(s:GameState,source:CardInstance):MuramasaPrintedContributor[] {
   const rt=runtime(s),rows:MuramasaPrintedContributor[]=[];
@@ -4189,27 +4210,9 @@ function printedCardPower(s: GameState, instanceId: string, useEventBase=false, 
   const penCopy = isEffectiveMoriartyPenCopy(s, instanceId, (st, id) => Boolean(cardTextSuppressionSource(st, id, battleLocation)));
   let result: { value: number; lines: CalculationLine[] };
   if (penCopy) {
-    const origDef = runtime(s).pack.cards[penCopy.originalDefinitionId];
-    let origEval: { value: number; lines: CalculationLine[] };
-    try {
-      origEval = evaluateFormulaWithCopyPowerDefault(origDef?.cardFace.basePower ?? 0, s,
-        source.controllerPlayerId, instanceId, {}, {}, true);
-    } catch (error) {
-      if (isUninitializedCardValue(error)) {
-        origEval = { value: 0, lines: [{ label: MORIARTY_PEN_ABILITY, value: 0 }] };
-      } else {
-        throw error;
-      }
-    }
-    const ampCard = s.cards.find(c => c.instanceId === penCopy.amplifyCardId);
-    const ampDef = ampCard ? runtime(s).pack.cards[ampCard.definitionId] : undefined;
-    const ampEval = evaluateFormulaWithCopyPowerDefault(ampDef?.cardFace.basePower ?? 0, s,
-      source.controllerPlayerId, instanceId, {}, {}, true);
-    const totalCopiedBase = origEval.value + ampEval.value;
-    result = {
-      value: totalCopiedBase,
-      lines: [...origEval.lines, { label: MORIARTY_PEN_ABILITY, value: totalCopiedBase }],
-    };
+    const total=moriartyPenPrintedPowerQuote(s,instanceId,penCopy.originalDefinitionId,penCopy.amplifyCardId);
+    if(total===undefined)reject('uninitialized_card_value','Evil Pen copied power is not established');
+    result={value:total,lines:[{label:MORIARTY_PEN_ABILITY,value:total}]};
   } else {
     result = evaluateFormulaWithCopyPowerDefault(unresolvedRemoval ? 0 : def?.cardFace.basePower ?? 0, s,
       source.controllerPlayerId, instanceId, {}, {}, !!physical?.temporaryAttack?.copiedFrom);
@@ -7520,7 +7523,7 @@ function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbilit
    if (!isNativeMoriartyS3Source(s, sourceId, ctx.controllerId, a.id, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
      return {code:'invalid_source',message:'Requires active native Moriarty S3'};
    }
-   if (moriartyPenCandidates(s).length === 0) {
+   if (moriartyPenCandidates(s,ctx.sourceCardId,moriartyPenHasPrintedPower).length === 0) {
      return {code:'no_target',message:'No inactive amplified skill available'};
    }
  }
@@ -11205,7 +11208,7 @@ function projectedPendingDecisionCandidates(s: GameState, pending: PendingDecisi
     return validMoriartyDetachDecision(s, pending, (st, id) => Boolean(cardTextSuppressionSource(st, id))) ? pending.candidates : [];
   }
   if (pending.target.id === MORIARTY_PEN_TARGET) {
-    return validMoriartyPenDecision(s, pending, (st, id) => Boolean(cardTextSuppressionSource(st, id))) ? pending.candidates : [];
+    return validMoriartyPenDecision(s, pending, moriartyPenHasPrintedPower,(st, id) => Boolean(cardTextSuppressionSource(st, id))) ? pending.candidates : [];
   }
   if (pending.context.abilityId === MORDRED_HELM_PLAY) return mordredHelmPendingCandidates(s, pending);
   if (pending.context.abilityId === DIVINE_OCEAN_ACTION) return validOceanDecision(s, pending) ? pending.candidates : [];
@@ -11281,7 +11284,7 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
     if (pending.target.id === MORIARTY_DETACH_TARGET)
       return validMoriartyDetachDecision(s, pending, (st, id) => Boolean(cardTextSuppressionSource(st, id))) ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...pending.candidates], min: pending.min, max: pending.max }] : [];
     if (pending.target.id === MORIARTY_PEN_TARGET)
-      return validMoriartyPenDecision(s, pending, (st, id) => Boolean(cardTextSuppressionSource(st, id))) ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...pending.candidates], min: pending.min, max: pending.max }] : [];
+      return validMoriartyPenDecision(s, pending, moriartyPenHasPrintedPower,(st, id) => Boolean(cardTextSuppressionSource(st, id))) ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...pending.candidates], min: pending.min, max: pending.max }] : [];
     if (pending.target.id === ASHWATTHAMA_CURSE_TARGET)
       return validAshwatthamaCurseDecision(s, pending, (st, id) => Boolean(cardTextSuppressionSource(st, id)))
         ? [{ type: 'choose_target', decisionId: pending.id, candidates: ashwatthamaCurseLiveCandidates(s, pending.controllerId), min: pending.min, max: pending.max }]
@@ -18320,8 +18323,8 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (!isNativeMoriartyS3Source(s, ctx.sourceCardId, p.id, ctx.abilityId, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
         reject('invalid_source', 'Requires active native Moriarty S3');
       }
-      if (moriartyPenCandidates(s).length > 0 && !r.pendingDecision) {
-        r.pendingDecision = buildMoriartyPenDecision(s, ctx, nextId(s, 'moriarty-pen'));
+      if (moriartyPenCandidates(s,ctx.sourceCardId,moriartyPenHasPrintedPower).length > 0 && !r.pendingDecision) {
+        r.pendingDecision = buildMoriartyPenDecision(s, ctx, nextId(s, 'moriarty-pen'),moriartyPenHasPrintedPower);
       }
       break;
     }
@@ -20642,7 +20645,7 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
   if (decision.target.id === MORIARTY_AMPLIFY_CARD_TARGET) return validMoriartyAmplifyCardDecision(s, decision, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
   if (decision.target.id === MORIARTY_AMPLIFY_SKILL_TARGET) return validMoriartyAmplifySkillDecision(s, decision, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
   if (decision.target.id === MORIARTY_DETACH_TARGET) return validMoriartyDetachDecision(s, decision, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
-  if (decision.target.id === MORIARTY_PEN_TARGET) return validMoriartyPenDecision(s, decision, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
+  if (decision.target.id === MORIARTY_PEN_TARGET) return validMoriartyPenDecision(s, decision, moriartyPenHasPrintedPower,(st, id) => Boolean(cardTextSuppressionSource(st, id)));
   if (decision.target.id === ASHWATTHAMA_CURSE_TARGET) return validAshwatthamaCurseDecision(s, decision, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
   if (decision.target.id === ASHWATTHAMA_EXTRA_SITUATION_TARGET) return validAshwatthamaExtraSituationDecision(s, decision);
   if (decision.target.id === ASHWATTHAMA_DUST_TARGET) return validAshwatthamaDustDecision(s, decision, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
@@ -31915,7 +31918,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         break;
       }
       if (d.target.id === MORIARTY_PEN_TARGET) {
-        if (!validMoriartyPenDecision(s, d, (st, id) => Boolean(cardTextSuppressionSource(st, id))) || selected.length !== 1 || !d.candidates.includes(selected[0]!)) {
+        if (!validMoriartyPenDecision(s, d, moriartyPenHasPrintedPower,(st, id) => Boolean(cardTextSuppressionSource(st, id))) || selected.length !== 1 || !d.candidates.includes(selected[0]!)) {
           reject('illegal_target', 'Select one inactive amplified skill to copy');
         }
         const targetSkillId = selected[0]!;
