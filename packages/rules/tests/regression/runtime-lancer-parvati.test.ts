@@ -421,12 +421,47 @@ describe('Lancer Batch 2b: Parvati (帕尔瓦蒂)', () => {
     s.eventPlacements=[];s.currentSituationModifiers=[];delete s.currentSituationCardId;
     for(const x of s.players){x.locationId=['p1','p2','p3'].includes(x.id)?'miyama_town':'magic_workshop';x.mana=20;}
     const source='p1-servant.parvati.skill.sc-parvati-3',astolfo='p2-servant.astolfo.skill.sc-astolfo-3';
-    setActionTurn(m,'p1');stageAndConfirmSkill(m,'p1',source);
+    // This fixture already removes the opening situation; also remove exactly its cached mode rules.
+    const openingMode=(s as {modeState?:Record<string,unknown>}).modeState!;
+    const shadow='situation.angra_mainyu_shadow';
+    const openingForbids=openingMode.cardPlayForbids as {sourceId?:string}[]|undefined;
+    if(openingForbids)openingMode.cardPlayForbids=openingForbids.filter(rule=>rule.sourceId!==shadow);
+    if(openingMode.situationPowerSourceId===shadow){delete openingMode.situationPowerSourceId;delete openingMode.situationPowerLocations;}
+    // Bound this fixture before either real play. Keep all other committed mode histories.
+    const enterFixtureAction=(actor:string)=>{
+      const pl=playerOf(m,actor), round=1;
+      s.round={roundNumber:round,activePhase:'action',prioritySeat:pl.seat};
+      const stateWithMode=s as typeof s & {modeState?:Record<string,unknown>};
+      const mode=stateWithMode.modeState??={};
+      const previous=mode.actionTurns as {round?:number;byPlayer?:Record<string,unknown>}|undefined;
+      mode.actionTurns={version:1,round,byPlayer:{...(previous?.round===round?previous.byPlayer??{}:{}),
+        [actor]:{movement:'skipped',regularPlay:'pending'}}};
+    };
     const arts=s.cards.filter(c=>c.ownerPlayerId==='p1'&&c.definitionId==='card.carda3');
-    expect(arts).toHaveLength(3);for(const c of arts)c.zone='hand';
+    expect(arts).toHaveLength(3);
+    const artIds=arts.map(c=>c.instanceId);
+    for(const c of arts){c.zone='hand';c.visibility={scope:'owner_only',ownerPlayerId:'p1'};}
+    // A different basic is the regular dark supplement; never put a played Arts back in hand.
+    const extra=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.zone==='hand'&&!artIds.includes(c.instanceId)&&
+      s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack')??
+      s.cards.find(c=>c.ownerPlayerId==='p1'&&c.zone==='deck'&&!artIds.includes(c.instanceId)&&
+        s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack');
+    expect(extra).toBeDefined();
+    extra!.zone='hand';extra!.visibility={scope:'owner_only',ownerPlayerId:'p1'};
+    enterFixtureAction('p1');
+    const staged=m.dispatchPlayerAction('p1',{type:'stage_attack_card',cardInstanceId:source,faceDown:false});
+    expect(staged.ok,JSON.stringify(staged.rejection)).toBe(true);
+    if(!getLegalActions(s,'p1').some(a=>a.type==='confirm_staged_attack')){
+      const second=getLegalActions(s,'p1').find(a=>a.type==='stage_attack_card'&&a.faceDown===true&&
+        a.cardInstanceId===extra!.instanceId);
+      expect(second).toBeDefined();
+      expect(m.dispatchPlayerAction('p1',second!).ok).toBe(true);
+    }
+    expect(m.dispatchPlayerAction('p1',{type:'confirm_staged_attack'}).ok).toBe(true);
+    expect(artIds.every(id=>cardOf(m,id).zone==='hand')).toBe(true);
     expect(m.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:source,abilityId:'sc-parvati-3.trishula-play'}).ok).toBe(true);
     expect(m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:s.abilityRuntime!.pendingDecision!.id,selectedIds:arts.map(c=>c.instanceId)}).ok).toBe(true);
-    setActionTurn(m,'p2');stageAndConfirmSkill(m,'p2',astolfo);
+    enterFixtureAction('p2');stageAndConfirmSkill(m,'p2',astolfo);
     s.round.activePhase='battle';
     if(when==='after'){
       s.round.prioritySeat=p.seat;
