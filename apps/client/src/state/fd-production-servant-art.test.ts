@@ -206,6 +206,20 @@ describe('production servant art identity', () => {
     }
   });
 
+  it('binds the Sei Shonagon overview and each skill to its reviewed original image', () => {
+    const hashes: Record<string, string> = {
+      'servant.sei-shonagon': 'a54eda71e1e63d8335fef03911226d94e4a79d8d4d0da29603546d97f6221ac1',
+      'servant.sei-shonagon.skill.sc-sei-shonagon-1': '4cad50b781138e6c53029da8fb6096d2fc24d40cdf934fcbcd4b1d9c70abb80a',
+      'servant.sei-shonagon.skill.sc-sei-shonagon-2': '39ceadab94611d3bc99c3ee89f182b487cebb135344d2fd3a41778cc3162a666',
+      'servant.sei-shonagon.skill.sc-sei-shonagon-3': '340dcc0c6fbf91315665a82c22fa60a4587df6a3cd0491c302f680592d32e9aa',
+    };
+    for (const [definitionId, digest] of Object.entries(hashes)) {
+      const url = definitionId === 'servant.sei-shonagon' ? resolveEntityImageUrl('servant', definitionId) : resolveCardImageUrl({ definitionId });
+      expect(url, definitionId).toBe(`/assets/fd/real/production-servants/${definitionId}.png`);
+      expect(createHash('sha256').update(readFileSync(resolve(__dirname, '../../public', '.' + url))).digest('hex'), definitionId).toBe(digest);
+    }
+  });
+
   it('binds the Moriarty overview and each skill to its reviewed original image', () => {
     const hashes: Record<string, string> = {
       'servant.moriarty': '4e061ce6a050aa75ebc61e5e0103a91bef1f41b53f30d3f2a5105ce1b0b5f5e9',

@@ -120,6 +120,7 @@
     "servant.lionking": "/assets/fd/real/production-servants/servant.lionking.png",
     "servant.chloe": "/assets/fd/real/production-servants/servant.chloe.png",
     "servant.arash": "/assets/fd/real/production-servants/servant.arash.png",
+    "servant.sei-shonagon": "/assets/fd/real/production-servants/servant.sei-shonagon.png",
     "servant.moriarty": "/assets/fd/real/production-servants/servant.moriarty.png"
   },
   "cards": {
@@ -676,6 +677,11 @@
     "servant.arash.skill.sc-arash-1": "/assets/fd/real/production-servants/servant.arash.skill.sc-arash-1.png",
     "servant.arash.skill.sc-arash-2": "/assets/fd/real/production-servants/servant.arash.skill.sc-arash-2.png",
     "servant.arash.skill.sc-arash-3": "/assets/fd/real/production-servants/servant.arash.skill.sc-arash-3.png",
+    "servant.sei-shonagon.overview": "/assets/fd/real/production-servants/servant.sei-shonagon.png",
+    "servant.sei-shonagon": "/assets/fd/real/production-servants/servant.sei-shonagon.png",
+    "servant.sei-shonagon.skill.sc-sei-shonagon-1": "/assets/fd/real/production-servants/servant.sei-shonagon.skill.sc-sei-shonagon-1.png",
+    "servant.sei-shonagon.skill.sc-sei-shonagon-2": "/assets/fd/real/production-servants/servant.sei-shonagon.skill.sc-sei-shonagon-2.png",
+    "servant.sei-shonagon.skill.sc-sei-shonagon-3": "/assets/fd/real/production-servants/servant.sei-shonagon.skill.sc-sei-shonagon-3.png",
     "servant.moriarty.overview": "/assets/fd/real/production-servants/servant.moriarty.png",
     "servant.moriarty": "/assets/fd/real/production-servants/servant.moriarty.png",
     "servant.moriarty.skill.sc-moriarty-1": "/assets/fd/real/production-servants/servant.moriarty.skill.sc-moriarty-1.png",

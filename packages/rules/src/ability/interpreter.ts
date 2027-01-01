@@ -448,6 +448,19 @@ import {
   hasHigherActiveVpPlayer, isArashServantDead, isNativeArashClairvoyanceSource,
   isNativeArashDevotionSource, isNativeArashStellaSource, validArashDeathForRestore,
 } from './arash-stella';
+import {
+  SEI, SEI_FULL_MOON_ABILITY, SEI_FULL_MOON_EFFECT, SEI_FULL_MOON_TARGET,
+  SEI_INHERIT_ABILITY_TARGET, SEI_PILLOW_BOOK_ABILITY, SEI_PILLOW_BOOK_EFFECT,
+  SEI_S1, SEI_SPRING_PLAY_ABILITY, SEI_SPRING_PLAY_EFFECT, SEI_SPRING_POWER_KEY,
+  SEI_SPRING_WIN_EFFECT,
+  buildSeiFullMoonDecision, buildSeiInheritAbilityDecision,
+  hasActiveSeiFullMoonAura, hasActiveSeiPillowBookCap,
+  isNativeSeiS1Source, isNativeSeiS2Source, isNativeSeiS3Source,
+  seiComputeSpringInheritance, seiCopyPerGameKey, seiFullMoonCandidates,
+  seiFullMoonSourceKey, seiFullMoonSourceMap, seiInheritedAbilityKey,
+  seiInheritedAbilityMap, seiPillowBookEligibleOpponents, seiSpringVpCapKey,
+  validSeiFullMoonDecision, validSeiInheritAbilityDecision, recordSeiPillowCopy, recordSeiBasicPlay, rotateSeiBasicHistory, resetSeiCurrentBasicHistory, recordSeiFullMoonPlay, recordSeiSpringPlay, recordSeiSpringChoice, drainSeiPendingInherits, isSeiPillowPhysicalCopy, seiPillowCopySpent, recordSeiPillowPhysicalPlay,
+} from './sei-shonagon-abilities';
 export { currentEffectiveServantId } from './arash-stella';
 import {
   ARJUNA_BLESSED_HERO_ABILITY,
@@ -850,6 +863,17 @@ function availableCardAbilities(s: GameState, sourceId: string, activeGrantsOnly
   if (def && !LUCK_IDS.includes(def.id) && (hasStoryLuck(s,sourceId) || hasCrownLuck(s,sourceId))) {
     const luck = runtime(s).pack.cards['basic.luck']?.abilities.find(a => a.id === 'basic.luck.immune-to-defeat');
     if (luck && !list.some(a => a.id === luck.id)) list.push(luck);
+  }
+  if (def?.id === SEI_S1 && active(s, sourceId) && !cardTextSuppressionSource(s, sourceId)) {
+    const inherited = seiInheritedAbilityMap(s)[seiInheritedAbilityKey(sourceId, s.round.roundNumber)];
+    if (typeof inherited === 'string' && inherited.includes('::')) {
+      const [srcDefId, srcAbId] = inherited.split('::');
+      const srcDef = srcDefId ? runtime(s).pack.cards[srcDefId] : undefined;
+      const srcAb = srcDef?.cardType === 'basic_attack'
+        ? srcDef.abilities.find(a => a.id === srcAbId && a.kind === 'phase_action')
+        : undefined;
+      if (srcAb && !list.some(a => a.id === srcAb.id)) list.push(srcAb);
+    }
   }
   const penCopy = isEffectiveMoriartyPenCopy(s, sourceId, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
   if (penCopy) {
@@ -4685,6 +4709,18 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
       result.lines.push({ label: CHLOE_PROJECTION_ABILITY, value: result.value });
     }
   }
+  if (source.definitionId === SEI_S1 && active(s, sourceId)) {
+    const inheritedPower = Number(runtime(s).cardState[sourceId]?.values?.[SEI_SPRING_POWER_KEY] ?? 0);
+    if (Number.isFinite(inheritedPower) && inheritedPower > 0) {
+      result.value += inheritedPower;
+      result.lines.push({ label: SEI_SPRING_PLAY_ABILITY, value: result.value });
+    }
+    if (hasActiveSeiFullMoonAura(s, (st, id) => Boolean(cardTextSuppressionSource(st, id))) &&
+        getEffectiveCardAttributes(s, sourceId).length <= 1) {
+      result.value += 3;
+      result.lines.push({ label: SEI_FULL_MOON_ABILITY, value: result.value });
+    }
+  }
   if (trace) for(const line of result.lines.slice(firstPlayerLine)) {
     // Domain calculation labels can contain private instance IDs. Do not forward them.
     trace.push({stage:'player_card',labelZh:'玩家牌修正',before:trace[trace.length-1]!.after,after:line.value});
@@ -4748,6 +4784,13 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
     result.lines.push({ label: str(m.printedClause) || str(m.id), value: result.value });
   }
   applyCombatGrowth();
+  if (source.definitionId === SEI_S1 && active(s, sourceId) &&
+      hasActiveSeiPillowBookCap(s, source.controllerPlayerId, (st, id) => Boolean(cardTextSuppressionSource(st, id))) &&
+      result.value > 0) {
+    if (trace) trace.push({ stage: 'player_card', labelZh: '玩家牌：《枕草子·春曙抄》上限', before: result.value, after: 0 });
+    result.value = 0;
+    result.lines.push({ label: SEI_PILLOW_BOOK_ABILITY, value: 0 });
+  }
   return finish(result);
 }
 
@@ -7586,6 +7629,24 @@ function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbilit
      return {code:'no_target',message:'No basic card available in deck or discard'};
    }
  }
+ if (a.id === SEI_FULL_MOON_ABILITY || a.effects.some(e => e.type === SEI_FULL_MOON_EFFECT)) {
+   if (!isNativeSeiS2Source(s, sourceId, ctx.controllerId, a.id, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
+     return {code:'invalid_source',message:'Full Moon requires active native Pleiades'};
+   }
+   const isProt = (ownerId: string, cid: string) => isProtectedFromEffectContext(s, ctx, ownerId) || protectedOpponentCard(s, card(s, cid), ctx.controllerId);
+   if (seiFullMoonCandidates(s, ctx.controllerId, isProt, canPlaySeiFullMoonCard).length === 0) {
+     return {code:'no_target',message:'No playable opponent skill-zone Spring Trees available'};
+   }
+ }
+ if (a.id === SEI_PILLOW_BOOK_ABILITY || a.effects.some(e => e.type === SEI_PILLOW_BOOK_EFFECT)) {
+   if (!isNativeSeiS3Source(s, sourceId, ctx.controllerId, a.id, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
+     return {code:'invalid_source',message:'Pillow Book requires active native Pillow Book'};
+   }
+   const bf = player(s, ctx.controllerId).locationId && groupLocation(s, player(s, ctx.controllerId).locationId!);
+   if (!bf || !isBattlefield(s, bf)) {
+     return {code:'invalid_state',message:'Pillow Book requires controller at a battlefield'};
+   }
+ }
  if (a.id === ARJUNA_PROPHECY_ABILITY || a.effects.some(e => e.type === ARJUNA_PROPHECY_EFFECT)) {
    if (!isArjunaS2AbilitySource(s, sourceId, ctx.controllerId, a.id, (st,id)=>Boolean(cardTextSuppressionSource(st,id)))) {
      return {code:'invalid_source',message:'Prophecy Shot requires active native Agni Gandiva'};
@@ -10252,6 +10313,7 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   if (isSkillCopyId(sourceId) && (faceDown || runtime(s).abilityUsage[copyPlayKey(sourceId)] ||
       runtime(s).abilityUsage[copyUsageKey(sourceId)] ||
       (copyPhysicalUseRound(s,sourceId)!>=1&&copyPhysicalUseRound(s,sourceId)!<s.round.roundNumber))) return 'card_limit_reached';
+  if (seiPillowCopySpent(s,sourceId)) return 'card_limit_reached';
   if (faceDown && situationNoblePlayForbidden(s, p, sourceId)) return 'play_forbidden';
   const forbidRules = ongoingCardPlayForbidRules(s, p, sourceId, faceDown);
   const faceDownAttributeException = faceDown && !ignoreTiming && !!regularTurn(s, p) && c.zone === 'hand' && allHandFaceUpForbiddenByEffect(s, p);
@@ -10935,7 +10997,7 @@ function drainCurseGuardPlayQueue(s: GameState, onlyBatch?:string):void {
       if(q.cursor%2===0){q.guardChecked=false;delete q.guardProtection;}
     });
     if(!q.guardEligible&&e.type==='on_card_played'){
-      recordFrankFormalPlayReceipt(s,e);recordEventPoolLossPlayReceipt(s,e);recordParvatiFormalDrawPlay(s,e);recordLionKingActualPlay(s,e);
+      recordFrankFormalPlayReceipt(s,e);recordSeiBasicPlay(s,e);recordEventPoolLossPlayReceipt(s,e);recordParvatiFormalDrawPlay(s,e);recordLionKingActualPlay(s,e);
     }
     if(dark)appendProcessedKey(runtime(s).processedEvents,e.id);
     else processEvent(s,guard?{...e,curseGuardPlayProtection:guard}:e);
@@ -11235,6 +11297,35 @@ function arjunaBlessedHeroProjectedCandidates(s: GameState, pending: PendingDeci
     ? [`play:${pickedCardId}`, 'keep']
     : ['keep'];
 }
+const SEI_FULL_MOON_PLAY_POLICY: EffectPlayPolicy = {
+  waiveManaCost: false,
+  advanceGroupException: false,
+  sourceZones: ['skill'],
+  ignoreRestrictedDrawLock: false,
+  manaDiscount: 0,
+  waiveEightManaGate: true,
+};
+function previewSeiFullMoonControl(s: GameState, playerId: string, ids: readonly string[]): GameState {
+  const preview = cloneGameStateSharingPack(s);
+  for (const id of ids) {
+    const c = preview.cards.find(entry => entry.instanceId === id);
+    if (c) c.controllerPlayerId = playerId;
+  }
+  return preview;
+}
+function seiFullMoonCardQuote(s: GameState, playerId: string, cardInstanceId: string): number | undefined {
+  const preview = previewSeiFullMoonControl(s, playerId, [cardInstanceId]);
+  return effectPlayModeQuote(preview, playerId, { type: 'play_card', cardInstanceId, faceDown: false }, SEI_FULL_MOON_PLAY_POLICY);
+}
+function canPlaySeiFullMoonCard(s: GameState, playerId: string, cardInstanceId: string): boolean {
+  return seiFullMoonCardQuote(s, playerId, cardInstanceId) !== undefined;
+}
+function canPlaySeiFullMoonBatch(s: GameState, playerId: string, selectedIds: readonly string[]): boolean {
+  if (selectedIds.length === 0) return true;
+  const preview = previewSeiFullMoonControl(s, playerId, selectedIds);
+  const choices: BabylonPlay[] = selectedIds.map(id => ({ type: 'play_card', cardInstanceId: id, faceDown: false }));
+  return effectPlayBatchQuote(preview, playerId, choices, SEI_FULL_MOON_PLAY_POLICY) !== undefined;
+}
 function isNativeFierceMarchDecision(s:GameState,d:PendingDecision):boolean {
   return d.target.id==='play-cards'&&d.controllerId===d.context.controllerId&&
     nativeFierceMarchEffect(s,d.context,d.remainingEffects[0]);
@@ -11270,6 +11361,15 @@ function projectedPendingDecisionCandidates(s: GameState, pending: PendingDecisi
   if (isColdPendingDecision(pending)) return coldPendingDecisionCandidates(s,pending);
   if (pending.target.id === castlePick) return castlePendingCandidates(s, pending);
   if (pending.target.id === slayerChoice) return slayerPendingCandidates(s,pending);
+  if (pending.target.id === SEI_INHERIT_ABILITY_TARGET) {
+    return validSeiInheritAbilityDecision(s, pending, (st, id) => Boolean(cardTextSuppressionSource(st, id)))
+      ? [...pending.candidates] : [];
+  }
+  if (pending.target.id === SEI_FULL_MOON_TARGET) {
+    const isProt = (ownerId: string, cid: string) => isProtectedFromEffectContext(s, pending.context, ownerId) || protectedOpponentCard(s, card(s, cid), pending.controllerId);
+    if (!validSeiFullMoonDecision(s, pending, (st, id) => Boolean(cardTextSuppressionSource(st, id)), isProt)) return [];
+    return pending.candidates.filter(id => seiFullMoonCardQuote(s, pending.controllerId, id) !== undefined);
+  }
   if (pending.target.id === CHLOE_UBW_PLAY_TARGET) {
     if (!validChloeUbwPlayDecision(s, pending, unmodifiedPrintedAttackRank, canPlayEffectFromHandOrDeck)) return [];
     const targetBasePower = typeof pending.target.targetBasePower === 'number' ? pending.target.targetBasePower : undefined;
@@ -11334,9 +11434,10 @@ function projectedPendingDecisionMaximum(
   s: GameState, pending: PendingDecision, liveChoices: readonly string[],
   projectedBudget?: ReturnType<typeof pendingPlayBudget>,
 ): number {
+  const seiFullMoon = pending.target.id === SEI_FULL_MOON_TARGET;
   const spec = optionalEffectPlaySpec(pending.target.id);
-  if (!spec) return pending.max;
-  let max = Math.min(pending.max, spec.max, liveChoices.length);
+  if (!spec && !seiFullMoon) return pending.max;
+  let max = Math.min(pending.max, seiFullMoon ? liveChoices.length : spec!.max, liveChoices.length);
   while (max > 0 && faceUpCardPlayLimitReached(s, pending.controllerId, max)) max--;
   if (max <= 1) return max;
 
@@ -11351,7 +11452,9 @@ function projectedPendingDecisionMaximum(
   }).sort((a,b) => a.cost-b.cost);
   max = Math.min(max, ranked.length);
   const canComplete = (start: number, left: number, mana: number, selected: string[]): boolean => {
-    if (left === 0) return canPlayEffectBatch(s, pending.controllerId, selected, spec.sourceZones, spec.allowsFace);
+    if (left === 0) return seiFullMoon
+      ? canPlaySeiFullMoonBatch(s, pending.controllerId, selected)
+      : canPlayEffectBatch(s, pending.controllerId, selected, spec!.sourceZones, spec!.allowsFace);
     if (ranked.length-start < left || ranked.slice(start,start+left).reduce((sum, row) => sum+row.cost,0) > mana) return false;
     for (let i=start; i<=ranked.length-left; i++) {
       const row = ranked[i]!;
@@ -16386,7 +16489,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       }
       processEvent(s, { id: nextId(s, 'declare'), type: 'on_use_declared', playerId: p.id, sourceCardId: ctx.sourceCardId, playedCards: [{ instanceId: ctx.sourceCardId, controllerId: p.id, cardType: definition(s, ctx.sourceCardId)!.cardType, faceDown: effect.face === 'face_down' }] });
       const playEvent:AbilityEvent={ id: nextId(s, 'play'), type: 'on_card_played', playerId: p.id, sourceCardId: ctx.sourceCardId, playedCards: [{ instanceId: ctx.sourceCardId, controllerId: p.id, cardType: definition(s, ctx.sourceCardId)!.cardType, faceDown: effect.face === 'face_down' }] };
-      recordFrankFormalPlayReceipt(s,playEvent);recordParvatiFormalDrawPlay(s,playEvent);
+      recordFrankFormalPlayReceipt(s,playEvent);recordSeiBasicPlay(s,playEvent);recordParvatiFormalDrawPlay(s,playEvent);
       recordEventPoolLossPlayReceipt(s,playEvent);recordLionKingActualPlay(s,playEvent);
       processEvent(s,playEvent);
       break;
@@ -17171,6 +17274,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const nurseryBookRetirement = ctx.abilityId===SHINJI_BOOK_ABILITY && previousServantDefinitionId==='servant.nursery';
       const retiredNurserySkills = nurseryBookRetirement ? originalNurseryBookSlots(s,p.id) : undefined;
       const arashBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && (previousServantDefinitionId===ARASH || servantId===ARASH);
+      const seiBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId===SEI;
       const moriartyBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && (previousServantDefinitionId===MORIARTY || servantId===MORIARTY);
       const retiredFrankSkills = frankBookReplacement&&previousServantDefinitionId==='servant.frank' ?
         s.cards.filter(c=>c.ownerPlayerId===p.id&&!c.generatedBy&&
@@ -17257,7 +17361,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         sourceCardId: ctx.sourceCardId,
         abilityId: ctx.abilityId,
         movedCount: drawnCount,
-        ...((frankBookReplacement||emiyaBookReplacement||lionKingBookReplacement||ashwatthamaBookReplacement||arjunaBookReplacement||chloeBookReplacement||arashBookReplacement||moriartyBookReplacement||nurseryBookRetirement)?{roundNumber:s.round.roundNumber,visibility:p.id,details:{
+        ...((frankBookReplacement||emiyaBookReplacement||lionKingBookReplacement||ashwatthamaBookReplacement||arjunaBookReplacement||chloeBookReplacement||arashBookReplacement||seiBookReplacement||moriartyBookReplacement||nurseryBookRetirement)?{roundNumber:s.round.roundNumber,visibility:p.id,details:{
           servantDefinitionId:servantId,previousServantDefinitionId,
           skillInstances:JSON.stringify(provisionedSkillIds.map((id,i)=>[id,skillCardIds[i]])),
           ...(retiredFrankSkills?{retiredFrankSkillInstances:JSON.stringify(retiredFrankSkills)}:{}),
@@ -17546,6 +17650,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       clearManaLossPowerObligations(s);
       clearAfterPlayBatchWitnesses(s);
       r.pendingPreBattleDefeats = [];
+      resetSeiCurrentBasicHistory(s);
       r.attackPlayFacts = [];r.deploymentHistoryThisRound={round:curRound,byPlayer:{}};
       delete r.manaSpentThisRound;
       delete r.restrictedActionTurnPlayByPlayer;
@@ -18408,6 +18513,95 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           playedAtSequence: String(playedAtSequence),
         },
       });
+      break;
+    }
+    case SEI_SPRING_PLAY_EFFECT: {
+      if (!isNativeSeiS1Source(s, ctx.sourceCardId, p.id, ctx.abilityId, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
+        reject('invalid_source', 'Spring Trees inheritance requires active Spring Trees');
+      }
+      const overrideOwner = seiFullMoonSourceMap(s)[seiFullMoonSourceKey(ctx.sourceCardId, s.round.roundNumber)];
+      const inheritFromPlayerId = typeof overrideOwner === 'string' ? overrideOwner : p.id;
+      const inherited = seiComputeSpringInheritance(s, inheritFromPlayerId);
+      if(!recordSeiSpringPlay(s,ctx,inheritFromPlayerId,inherited.phaseAbilityOptions,inherited.power))reject('invalid_source','Missing committed Spring Trees play');
+      const cs = r.cardState[ctx.sourceCardId] ?? (r.cardState[ctx.sourceCardId] = { active: true, faceDown: false, playedRound: s.round.roundNumber });
+      cs.values = { ...(cs.values ?? {}), [SEI_SPRING_POWER_KEY]: inherited.power };
+      if (inherited.attributes.length > 0) {
+        cs.attributeOverrides = [...inherited.attributes];
+      }
+      if (r.abilityUsage[seiCopyPerGameKey(ctx.sourceCardId)] === 1) {
+        cs.removeAtRoundEnd = true;
+      }
+      if (inherited.phaseAbilityOptions.length > 0) {
+        if (!r.pendingDecision && !r.responseWindows.length && !r.hostRequests.length) {
+          r.pendingDecision = buildSeiInheritAbilityDecision(ctx, nextId(s, 'sei-inherit-ability'), inherited.phaseAbilityOptions);
+        } else {
+          const q = (modeState(s).seiPendingInherits ??= []) as Array<{ ctx: EffectContext; options: string[] }>;
+          q.push({ ctx: { ...ctx }, options: [...inherited.phaseAbilityOptions] });
+        }
+      }
+      break;
+    }
+    case SEI_SPRING_WIN_EFFECT: {
+      if (!isNativeSeiS1Source(s, ctx.sourceCardId, p.id, ctx.abilityId, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
+        reject('invalid_source', 'Spring Trees win VP requires active Spring Trees');
+      }
+      const seiOwner = s.players.find(pl => pl.status === 'active' && currentEffectiveServantId(s, pl.id) === SEI);
+      const seiCapKey = seiOwner ? seiSpringVpCapKey(seiOwner.id, s.round.roundNumber) : undefined;
+      const seiEarned = seiCapKey && typeof r.abilityUsage[seiCapKey] === 'number' ? r.abilityUsage[seiCapKey]! : 0;
+      if (seiOwner && seiOwner.id === p.id) {
+        const grant = Math.max(0, Math.min(2, 3 - seiEarned));
+        if (grant > 0 && !isLocationResourceGainForbidden(s, p.id, 'vp')) {
+          const proof = commitEffectVictoryPoints(s, ctx, p.id, p.vp + grant, { requestedDelta: grant, emitZero: false });
+          if (proof.delta > 0) r.abilityUsage[seiCapKey!] = seiEarned + proof.delta;
+        }
+      } else {
+        if (!isLocationResourceGainForbidden(s, p.id, 'vp')) {
+          commitEffectVictoryPoints(s, ctx, p.id, p.vp + 2, { requestedDelta: 2, emitZero: false });
+        }
+        if (seiOwner && seiCapKey) {
+          const grant = Math.max(0, Math.min(2, 3 - seiEarned));
+          if (grant > 0 && !isLocationResourceGainForbidden(s, seiOwner.id, 'vp')) {
+            const proof = commitEffectVictoryPoints(s, ctx, seiOwner.id, seiOwner.vp + grant, { requestedDelta: grant, emitZero: false });
+            if (proof.delta > 0) r.abilityUsage[seiCapKey] = seiEarned + proof.delta;
+          }
+        }
+      }
+      break;
+    }
+    case SEI_FULL_MOON_EFFECT: {
+      if (!isNativeSeiS2Source(s, ctx.sourceCardId, p.id, ctx.abilityId, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
+        reject('invalid_source', 'Full Moon requires active native Pleiades');
+      }
+      const isProt = (ownerId: string, cid: string) => isProtectedFromEffectContext(s, ctx, ownerId) || protectedOpponentCard(s, card(s, cid), p.id);
+      if (seiFullMoonCandidates(s, p.id, isProt, canPlaySeiFullMoonCard).length > 0 && !r.pendingDecision) {
+        r.pendingDecision = buildSeiFullMoonDecision(s, ctx, nextId(s, 'sei-full-moon'), isProt, canPlaySeiFullMoonCard);
+      }
+      break;
+    }
+    case SEI_PILLOW_BOOK_EFFECT: {
+      if (!isNativeSeiS3Source(s, ctx.sourceCardId, p.id, ctx.abilityId, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
+        reject('invalid_source', 'Pillow Book requires active native Pillow Book');
+      }
+      const bf = p.locationId && groupLocation(s, p.locationId);
+      if (!bf || !isBattlefield(s, bf)) {
+        reject('invalid_state', 'Pillow Book requires controller at a battlefield');
+      }
+      const opps = seiPillowBookEligibleOpponents(s, p.id, bf, targetId => isProtectedFromEffectContext(s, ctx, targetId));
+      for (const oppId of opps) {
+        const copyId = `${oppId}-${SEI_S1}-copy-${nextId(s, 'sei-copy')}`;
+        s.cards.push({
+          instanceId: copyId,
+          definitionId: SEI_S1,
+          ownerPlayerId: oppId,
+          controllerPlayerId: oppId,
+          zone: 'skill',
+          visibility: { scope: 'public' },
+          generatedBy: ctx.sourceCardId,
+        });
+        r.cardState[copyId] = { active: false, faceDown: false, playedRound: 0 };
+        r.abilityUsage[seiCopyPerGameKey(copyId)] = 1;
+        recordSeiPillowCopy(s,ctx,copyId,oppId,bf);
+      }
       break;
     }
     case 'shuffle_deck': shuffle(s, p.id); break;
@@ -19615,6 +19809,15 @@ function pendingPlayBudget(s: GameState, pending: PendingDecision, choices: stri
     const a = restoredAbility(s,pending.context.sourceCardId,pending.context.abilityId);
     if (a) return { mana: player(s,pending.controllerId).mana, costs: bradamanteRingQuotes(s,pending.context,a) };
   }
+  if (pending.target.id === SEI_FULL_MOON_TARGET) {
+    return {
+      mana: player(s, pending.controllerId).mana + availableManaPaymentCredit(s, pending.controllerId),
+      costs: Object.fromEntries(choices.flatMap(id => {
+        const quoted = seiFullMoonCardQuote(s, pending.controllerId, id);
+        return quoted !== undefined ? [[id, quoted] as const] : [];
+      })),
+    };
+  }
   const spec = optionalEffectPlaySpec(pending.target.id);
   if (spec) {
     const policy = effectPlayPolicyFor(spec.sourceZones, spec.allowsFace);
@@ -20769,6 +20972,12 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
   if(isPublicToolDecision(decision))return exactRestoreValue(decision,expectedPublicToolDecision(s,decision.id));
   if(decision.indiaRockTake!==undefined&&decision.target.id!==indiaRockTakeTarget)return false;
   if (isRoundEndHandLimitDecision(decision)) return validateRoundEndHandLimitDecision(s,decision,orderedRoundPlayers(s));
+  if (decision.target.id === SEI_INHERIT_ABILITY_TARGET) {
+    return validSeiInheritAbilityDecision(s, decision, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
+  }
+  if (decision.target.id === SEI_FULL_MOON_TARGET) {
+    return validSeiFullMoonDecision(s, decision, (st, id) => Boolean(cardTextSuppressionSource(st, id)), (ownerId, cid) => isProtectedFromEffectContext(s, decision.context, ownerId) || protectedOpponentCard(s, card(s, cid), decision.controllerId));
+  }
   if (decision.target.id === SAITOU_FLAG_CLOSE_ATTRIBUTE) {
     const expected = saitouFlagCloseDecision(s, decision.id);
     return !!expected && exactRestoreValue(expected, decision);
@@ -24678,12 +24887,14 @@ function recordPhysicalCardPlayCount(s: GameState, instanceId: string, faceDown:
     if (played.zone === 'attack_area') recordMasterAscensionUsage(s,instanceId,played.controllerPlayerId);
   }
   if (!faceDown) markRoundSkillUse(s, card(s, instanceId).controllerPlayerId, instanceId);
-  if (!definition(s, instanceId)?.abilities.some(ability =>
+  const pillow=isSeiPillowPhysicalCopy(s,instanceId);
+  if (!pillow && !definition(s, instanceId)?.abilities.some(ability =>
     isAcceptedPhysicalCardReplayGrowthAbility(ability) || (!faceDown && isSourcePlayVpLossAbility(ability)))) return;
   const counts = (runtime(s).cardPlayCountByInstance ??= {});
   const next = (counts[instanceId] ?? 0) + 1;
-  if (!Number.isSafeInteger(next) || next < 1) reject('invalid_state', 'Physical replay-growth play count is invalid');
+  if (!Number.isSafeInteger(next) || next < 1 || pillow && next!==1) reject('invalid_state', 'Physical replay-growth play count is invalid');
   counts[instanceId] = next;
+  if(pillow&&!recordSeiPillowPhysicalPlay(s,instanceId,faceDown))reject('invalid_state','Invalid committed Pillow Book physical play');
 }
 
 function executePhysicalReplayGrowth(s: GameState, ctx: EffectContext, ability: AuthoringAbility): void {
@@ -30077,6 +30288,7 @@ export function advanceAbilityPhase(
     clearAfterPlayBatchWitnesses(copy);
     runtime(copy).pendingSourceCardReturns = runtime(copy).pendingSourceCardReturns.filter((entry) => entry.round >= round);
     runtime(copy).pendingPreBattleDefeats = [];
+    rotateSeiBasicHistory(copy,round);
     runtime(copy).attackPlayFacts = [];
     for (const source of Object.values(runtime(copy).cardState)) delete source.sourceLocationBasicBasePowerMultiplier;
     for (const source of Object.values(runtime(copy).cardState)) delete source.jointPlayPower;
@@ -32026,6 +32238,55 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         }
         break;
       }
+      if (d.target.id === SEI_INHERIT_ABILITY_TARGET) {
+        if (!validSeiInheritAbilityDecision(s, d, (st, id) => Boolean(cardTextSuppressionSource(st, id))) || selected.length > 1 || selected.some(id => !d.candidates.includes(id))) {
+          reject('illegal_target', 'Select 0 or 1 inherited phase ability');
+        }
+        if(!recordSeiSpringChoice(s,d.context,selected[0]))reject('illegal_decision','Missing committed Spring Trees selection');
+        delete r.pendingDecision;
+        if (selected.length === 1) {
+          const map = (modeState(s).seiInheritedAbilities ??= {}) as Record<string, string>;
+          map[seiInheritedAbilityKey(d.context.sourceCardId, s.round.roundNumber)] = selected[0]!;
+        }
+        resumeSeiInheritance(s);
+        break;
+      }
+      if (d.target.id === SEI_FULL_MOON_TARGET) {
+        const isProt = (ownerId: string, cid: string) => isProtectedFromEffectContext(s, d.context, ownerId) || protectedOpponentCard(s, card(s, cid), d.controllerId);
+        const liveChoices = projectedPendingDecisionCandidates(s, d, playerId);
+        if (!validSeiFullMoonDecision(s, d, (st, id) => Boolean(cardTextSuppressionSource(st, id)), isProt) ||
+            selected.length > liveChoices.length || new Set(selected).size !== selected.length ||
+            selected.some(id => !liveChoices.includes(id)) ||
+            !canPlaySeiFullMoonBatch(s, playerId, selected)) {
+          reject('illegal_target', 'Select distinct playable opponent skill-zone Spring Trees cards');
+        }
+        delete r.pendingDecision;
+        if (selected.length > 0) {
+          const srcMap = (modeState(s).seiFullMoonSources ??= {}) as Record<string, string>;
+          for (const cid of selected) {
+            const targetCard = card(s, cid);
+            srcMap[seiFullMoonSourceKey(cid, s.round.roundNumber)] = targetCard.ownerPlayerId;
+            recordSeiFullMoonPlay(s,d.context,cid,targetCard.ownerPlayerId);
+            targetCard.controllerPlayerId = playerId;
+          }
+          playBatch(
+            s,
+            playerId,
+            selected.map(cid => ({ type: 'play_card', cardInstanceId: cid, faceDown: false })),
+            'effect',
+            false,
+            false,
+            ['skill'],
+            false,
+            0,
+            undefined,
+            undefined,
+            false,
+            true,
+          );
+        }
+        break;
+      }
       if (d.target.id === MORIARTY_AMPLIFY_CARD_TARGET) {
         if (!validMoriartyAmplifyCardDecision(s, d, (st, id) => Boolean(cardTextSuppressionSource(st, id))) || selected.length !== 1 || !d.candidates.includes(selected[0]!)) {
           reject('illegal_target', 'Select one basic attack card from hand as Amplify card');
@@ -33505,7 +33766,13 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
   drainPostScoringWinObligations(s);
   cleanupOngoing(s); checkFormulaTriggers(s); checkAllSkillsFaceUpTrigger(s);
   resumeBattlefieldAttackOfferAfterNestedWork(s); resumeBattleCloseDrawPlayAfterNestedWork(s); resumeSionAether(s);
+  resumeSeiInheritance(s);
   if(drainPostScoringWinObligations(s)){cleanupOngoing(s); checkFormulaTriggers(s); checkAllSkillsFaceUpTrigger(s);}
+}
+function resumeSeiInheritance(s:GameState):void {
+  if (!drainSeiPendingInherits(s,()=>nextId(s,'sei-inherit-ability'),(st,id)=>Boolean(cardTextSuppressionSource(st,id)))) {
+    reject('invalid_state','Invalid committed Spring Trees continuation');
+  }
 }
 /** All eligibility/costs are checked against the pre-payment state; all cards activate before triggers. */
 function recordConsecutivePlay(s: GameState, sourceId: string, faceDown: boolean): void {
@@ -34379,7 +34646,7 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
       ])};
     const r=runtime(s);
     (r.pendingCurseGuardPlayQueue??=[]).unshift(frame);
-    if(hasGuardOpportunity)for(const pair of frame.pairs){recordFrankFormalPlayReceipt(s,pair[1]);recordEventPoolLossPlayReceipt(s,pair[1]);recordParvatiFormalDrawPlay(s,pair[1]);recordLionKingActualPlay(s,pair[1]);}
+    if(hasGuardOpportunity)for(const pair of frame.pairs){recordFrankFormalPlayReceipt(s,pair[1]);recordSeiBasicPlay(s,pair[1]);recordEventPoolLossPlayReceipt(s,pair[1]);recordParvatiFormalDrawPlay(s,pair[1]);recordLionKingActualPlay(s,pair[1]);}
     drainCurseGuardPlayQueue(s,frame.batch.id);
   }
   if(afterBatch) {
@@ -34710,6 +34977,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     settleDefinitionResourceAuditEvents(copy, runtime(s).events.length);
     pruneInvalidWitchEventBoosts(copy);
     drainAmorEliminations(copy);
+    resumeSeiInheritance(copy);
     drainAliceTeslaPlayChoices(copy);
     drainAfterPlayBatches(copy);
     if (copy.round.roundNumber === 11 && phase(copy) === 'preparation') resumeIndiaJudgment(copy);

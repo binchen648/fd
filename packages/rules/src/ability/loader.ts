@@ -21,6 +21,7 @@ import { SHUTEN_DECK_EFFECT, isShutenDeckFraction } from './shuten-deck-fraction
 export { SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 import { TWELVE_LABORS_EFFECT, isTwelveLaborsCandidate, isTwelveLaborsAbility } from './twelve-labors';
 import { ARASH_CLAIRVOYANCE_EFFECT, ARASH_DEVOTION_EFFECT, ARASH_STELLA_DEATH_EFFECT } from './arash-stella';
+import { SEI, SEI_S1, SEI_SPRING_PLAY_ABILITY, SEI_SPRING_POWER_KEY, SEI_FULL_MOON_EFFECT, SEI_PILLOW_BOOK_EFFECT, SEI_SPRING_PLAY_EFFECT, SEI_SPRING_WIN_EFFECT } from './sei-shonagon-abilities';
 import {
   ARJUNA_BLESSED_HERO_EFFECT,
   ARJUNA_JUDGMENT_EFFECT,
@@ -96,7 +97,7 @@ import {
 import { ARM_BATTLE_CO_VICTORY, isPaidBattleCoVictory } from './battle-co-victory';
 import { OPPONENT_CARD_ZONE_PROTECTION, isOpponentCardZoneProtectionScope } from './opponent-card-zone-protection';
 import { DECLARE_ECHO_COLLECTION, DECLARE_ECHO_HUNT, isPowerEchoAbility } from './power-echoes';
-import { SKILL_COPY_EFFECT, USE_STANCE_EFFECT, validSharedSkillNode } from './skill-copy-stance';
+import { SKILL_COPY_EFFECT, USE_STANCE_EFFECT, validSharedSkillNode, isRedSkillCard } from './skill-copy-stance';
 import { ANDERSEN_STORY, STORY_RESIDUAL, BASE_VP_RULE, BASIC_LUCK_RULE, isStoryModifier } from './andersen-story-contract';
 import { containsTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSuppression } from '../core/rule-overrides';
 import { TIMED_GLOBAL_RESOURCE_SUPPRESSION } from '../core/resource-suppression-id';
@@ -1013,6 +1014,13 @@ export function declaredStoredCardValueIds(card: RuleNode): Set<string> {
   const beastId=beast999StoredPowerId(card);
   if (isStoredCardValueId(beastId)) ids.add(beastId);
   if (isGilBabylonChoiceCost(str(card.id), node(card.cardFace))) ids.add(GIL_BABYLON_CHOICE);
+  if(card.id===SEI_S1&&isRedSkillCard(card as unknown as AuthoringCard)&&
+    (card.ownerId===SEI||node(card.owner).type==='servant'&&node(card.owner).id===SEI)&&nodes(card.abilities).some(a=>{
+    const activation=node(a.activation),effects=nodes(a.effects);
+    return a.id===SEI_SPRING_PLAY_ABILITY&&a.kind==='forced_trigger'&&node(a.execution).mode==='automatic'&&
+      activation.trigger==='on_card_played'&&activation.opens==='immediate'&&activation.requiresSourceState==='active'&&Object.keys(activation).length===3&&
+      effects.length===1&&effects[0]?.type===SEI_SPRING_PLAY_EFFECT&&Object.keys(effects[0]!).length===1;
+  }))ids.add(SEI_SPRING_POWER_KEY);
   const visit = (input: unknown, role: UsageRole): void => {
     if (Array.isArray(input)) { for (const value of input) visit(value, role); return; }
     if (!input || typeof input !== 'object') return;
@@ -1202,6 +1210,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   // HSR-S2-01: HassanSer S2 Kiss of Death close same-battlefield basic card & both lose VP
   'close_same_battlefield_basic_and_both_lose_vp', 'close_same_location_magic_basic_gain_printed_power', 'gain_total_power_from_same_battlefield_printed_attack_mana', 'assign_self_defeat_next_round_start',
   ARASH_DEVOTION_EFFECT, ARASH_CLAIRVOYANCE_EFFECT, ARASH_STELLA_DEATH_EFFECT,
+  SEI_SPRING_PLAY_EFFECT, SEI_SPRING_WIN_EFFECT, SEI_FULL_MOON_EFFECT, SEI_PILLOW_BOOK_EFFECT,
   // NOB-S1-01: Nobunaga S1 voluntary upkeep, permanent power cap +7, defeat+close attribute controllers
   'optional_pay_mana_or_close_source', 'increment_source_permanent_power',
   'defeat_and_close_attribute_controllers_at_battlefield',
