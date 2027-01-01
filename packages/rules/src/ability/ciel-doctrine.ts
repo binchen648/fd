@@ -74,7 +74,7 @@ export function observeCielRoundVpCredits(s:GameState):void {
   const prior=physical[0];
   if(prior&&!nativeCielScriptureGrant(s,prior.instanceId,owner.id))return;
   const returned=commitOwnedMasterSkillDefinitionReturn(s,owner.id,sourceId,CIEL_DOCTRINE,CIEL_SCRIPTURE,
-    (state,id)=>clearTransientCardTransformStateCore(state,id,()=>undefined),owner.id);
+    clearTransientCardTransformStateCore,owner.id);
   if(returned&&r.cardState[returned])delete r.cardState[returned]!.removeAtRoundEnd;
   // The once-per-game play ledger deliberately remains untouched on the physical card.
 }
