@@ -1,4 +1,4 @@
-import {exactNurseryRestartSource} from './nursery-restart-source';
+import {exactNurseryRestartSource,exactNativeNurseryRestartReceipt} from './nursery-restart-source';
 export {exactNurseryRestartSource} from './nursery-restart-source';
 import { groupedAt } from './moon-merge';
 import type { LocationId } from '../schema/location';
@@ -315,7 +315,7 @@ export function isHistoricalCarmillaNurseryPayment(s:GameState,payment:SafeEvent
   for (let i=paidIndex+1; i<r.events.length; i++) {
     const restart=r.events[i]!;
     if (restart.type!=='round_restarted_from_preparation' || restart.abilityId!==NURSERY_RESTART || !restart.playerId ||
-        !restart.sourceCardId || !exactNurseryRestartSource(s,restart.playerId,restart.sourceCardId)) continue;
+        !restart.sourceCardId || !exactNativeNurseryRestartReceipt(s,restart)) continue;
     for (const field of s.map.locations) {
       if (!field.tags.includes('battlefield')) continue;
       if (doHasProcessedEvent(r.processedEvents, nurseryHistoryKey(round,restart.playerId,restart.sourceCardId,field.id,i,payment,paidIndex))) return true;
