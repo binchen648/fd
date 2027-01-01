@@ -541,7 +541,7 @@ import {
   recordPenCraneTerminal,
 } from './chloe-abilities';
 import {
-  EMIYA_RHO_AIAS_ABILITY, EMIYA_RHO_AIAS_MODIFIER_ID, EMIYA_UBW_BUILD_ABILITY,
+  EMIYA_RHO_AIAS, EMIYA_RHO_AIAS_ABILITY, EMIYA_RHO_AIAS_MODIFIER_ID, EMIYA_UBW_BUILD_ABILITY,
   EMIYA_UBW_BUILD_EFFECT, EMIYA_UBW_HAND_TARGET, EMIYA_UBW_RESIDUAL_ABILITY,
   emiyaUbwActiveSource, emiyaUbwBuildCandidates, hasActiveEmiyaUbw, isEmiyaUbwBuildPending,
   isExactEmiyaRhoAiasRoute, isNativeEmiyaUbwSource, recordEmiyaUbwBuild, hasCompletedEmiyaUbwBuild, validEmiyaUbwBuildHistoryForRestore,
@@ -9011,7 +9011,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
   if (isAnyLocationExceptWorkshopMovementCandidate(a) && !isAnyLocationExceptWorkshopMovementSemantic(a)) return false;
   if (isResultBindingProductionBridgeRouteCandidate(a) && !isResultBindingProductionBridgeSemantic(a)) return false;
   if (isResultBindingProductionBridgeSemantic(a) && !hasMandatoryTargetAvailability(s, context(s, sourceId, a.id, event), a)) return false;
-  if (isMagicResistancePowerModifierCandidate(a) && !isMagicResistancePowerModifierSemantic(a, definition(s, sourceId)?.id)) return false;
+  if (isMagicResistancePowerModifierCandidate(a) && !isMagicResistancePowerModifierSemantic(a, magicResistanceRuntimeSourceDefinition(s,sourceId,a))) return false;
   if (isPresenceConcealmentAssassinationCandidate(a) && !isPresenceConcealmentAssassinationSemantic(a)) return false;
   if (isPreBattleDefeatCandidate(a) && !isAcceptedPreBattleDefeatAbility(a, 'compiled')) return false;
   if (isTwelveLaborsCandidate(a) && (!isTwelveLaborsAbility(a) || !twelveLaborsSourceKind(s, card(s, sourceId), card(s, sourceId).controllerPlayerId) || !hasTwelveLaborsLiveAttackEntry(s,card(s,sourceId)))) return false;
@@ -23259,6 +23259,13 @@ export function isMagicResistancePowerModifierCandidate(a: AuthoringAbility): bo
   });
 }
 
+function magicResistanceRuntimeSourceDefinition(s:GameState,sourceId:string,a:AuthoringAbility):string|undefined {
+  const physical=definition(s,sourceId)?.id;
+  if(physical===MORIARTY_S3&&a.id===EMIYA_RHO_AIAS_ABILITY&&
+    liveMoriartyNativeCopy(s,sourceId,card(s,sourceId).controllerPlayerId,EMIYA_RHO_AIAS,a.id,(st,id)=>Boolean(cardTextSuppressionSource(st,id))))return EMIYA_RHO_AIAS;
+  return physical;
+}
+
 export function isMagicResistancePowerModifierSemantic(a: AuthoringAbility, sourceDefinitionId?: string): boolean {
   if (isMeltStrengthCapAbility(a, sourceDefinitionId)) return true;
   if (!isMagicResistancePowerModifierCandidate(a)) return false;
@@ -26350,7 +26357,10 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     cleanupOngoing(s);
     return;
   }
-  if (isMagicResistancePowerModifierSemantic(a, definition(s, ctx.sourceCardId)?.id)) {
+  if (isMagicResistancePowerModifierSemantic(a, magicResistanceRuntimeSourceDefinition(s,ctx.sourceCardId,a))) {
+    if(card(s,ctx.sourceCardId).definitionId===MORIARTY_S3&&a.id===EMIYA_RHO_AIAS_ABILITY&&
+      !recordMoriartyNativeDeclaration(s,ctx.sourceCardId,ctx.controllerId,a.id,(st,id)=>Boolean(cardTextSuppressionSource(st,id))))
+      reject('invalid_source','Copied Rho Aias declaration is not committed');
     installOngoing(s, ctx, a);
     cleanupOngoing(s);
     return;
@@ -27565,7 +27575,7 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
   if (isAnyLocationExceptWorkshopMovementCandidate(a) && !isAnyLocationExceptWorkshopMovementSemantic(a)) {
     reject('resolution_failed', 'Unsupported any-location-except-workshop movement semantic shape');
   }
-  if (isMagicResistancePowerModifierCandidate(a) && !isMagicResistancePowerModifierSemantic(a, definition(s, ctx.sourceCardId)?.id)) {
+  if (isMagicResistancePowerModifierCandidate(a) && !isMagicResistancePowerModifierSemantic(a, magicResistanceRuntimeSourceDefinition(s,ctx.sourceCardId,a))) {
     reject('resolution_failed', 'Unsupported magic-resistance power modifier semantic shape');
   }
   if (isPresenceConcealmentAssassinationCandidate(a) && !isPresenceConcealmentAssassinationSemantic(a)) {

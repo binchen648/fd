@@ -800,6 +800,7 @@ const PEN_NATIVE_CLAUSES: Readonly<Record<string,string>> = {
   'sc-chloe-1.ubw-exchange':'servant.chloe.skill.sc-chloe-1',
   'sc-chloe-3.passive-play':'servant.chloe.skill.sc-chloe-3',
   'sc-chloe-3.crane-wing':'servant.chloe.skill.sc-chloe-3',
+  'sc-emiya-3.rho-aias':'servant.emiya.skill.sc-emiya-3',
 };
 const PEN_LIVE_RESIDUALS:Readonly<Record<string,string>>={
   'sc-emiya-1.ubw-residual':'servant.emiya.skill.sc-emiya-1',
@@ -1084,6 +1085,17 @@ function validMoriartyNativeDeclarations(s:GameState):boolean {
     if(!declaration||o.id!==copiedPhaseUseKey(o.sourceCardId,o.controllerId,o.abilityId)||o.starts!=='immediate'||
       o.duration!=='this_round'||o.expiresAtRound!==o.startRound+1||o.startRound!==s.round.roundNumber||o.cleanup!==''||
       declaration.details?.attempt!==String(nativeRoundAttempt(s))||o.ruleModifiers.length||o.publicZones.length)return false;
+  }
+  const rho='sc-emiya-3.rho-aias',rhoGrants=new Set<string>();
+  for(const o of r.ongoingEffects){
+    if(o.abilityId!==rho||!s.cards.some(c=>c.instanceId===o.sourceCardId&&c.definitionId===MORIARTY_S3))continue;
+    const d=declarations.find(e=>e.sourceCardId===o.sourceCardId&&e.playerId===o.controllerId&&e.abilityId===rho&&e.roundNumber===o.startRound);
+    const authored=r.pack.cards[PEN_NATIVE_CLAUSES[rho]!]?.abilities.find(a=>a.id===rho);
+    if(!d||!authored||rhoGrants.has(o.id)||o.id!==copiedPhaseUseKey(o.sourceCardId,o.controllerId,rho)||o.starts!=='immediate'||o.duration!=='this_round'||
+      o.expiresAtRound!==o.startRound+1||o.startRound!==s.round.roundNumber||o.cleanup!==''||o.sourceMustRemainActive===false||
+      o.installedPhase!=='battle'||o.publicZones.length||o.ruleModifiers.length!==1||o.ruleModifiers[0]!.sourceCardId!==o.sourceCardId||
+      o.ruleModifiers[0]!.controllerId!==o.controllerId||JSON.stringify(o.ruleModifiers[0]!.definition)!==JSON.stringify(authored.ruleModifiers[0]))return false;
+    rhoGrants.add(o.id);
   }
   const arashAbility='sc-arash-2.clairvoyance-power';
   const arashRows=doEventsOfType(r.events,'arash_clairvoyance_discarded').filter(e=>e.type==='arash_clairvoyance_discarded'&&e.details?.copyReceiptId!==undefined);
