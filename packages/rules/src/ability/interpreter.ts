@@ -8697,15 +8697,14 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     const effect = a.effects[0]!;
     const controllerId = card(s, sourceId).controllerPlayerId;
     const balance = reactionCounterValue(s, controllerId, str(effect.counterKey));
-    if (isAcceptedReactionCounterGainAbility(a) && player(s, controllerId).mana < 1) return false;
+    if (isAcceptedReactionCounterGainAbility(a) && quoteOwnManaPayment(s,controllerId,Number(effect.manaCost))===undefined &&
+        player(s,controllerId).mana+availableManaPaymentCredit(s,controllerId)<Number(effect.manaCost)) return false;
     if (isAcceptedReactionCounterMoveAbility(a) &&
         (balance < Number(effect.amount) || !reactionMoveDestination(s, controllerId, effect.direction as 'forward' | 'backward'))) return false;
     if (isAcceptedReactionCounterPlayTopAbility(a)) {
       const top = s.cards.find(entry => entry.ownerPlayerId === controllerId && entry.controllerPlayerId === controllerId && entry.zone === 'deck');
       if (balance < 4 || !top) return false;
-      try {
-        playBatch(cloneGameStateSharingPack(s), controllerId, [{type: 'play_card', cardInstanceId: top.instanceId}], 'effect', false, false, ['deck']);
-      } catch { return false; }
+      if (!canPreviewPaidEffectPlay(s,controllerId,{type:'play_card',cardInstanceId:top.instanceId},['deck'])) return false;
     }
     if (isAcceptedReactionCounterPlayHandAbility(a) &&
         (balance < 7 || !hasMandatoryTargetAvailability(s, context(s, sourceId, a.id), a))) return false;
@@ -33222,6 +33221,24 @@ function effectPlayModeQuote(s:GameState,actor:string,choice:BabylonPlay,policy:
   const paid=fixedPlayPaymentQuote(s,actor,quoted);
   const own=shared?bitenPlanningCost(s,actor,choice.cardInstanceId,paid):paid;
   return own<=player(s,actor).mana+availableManaPaymentCredit(s,actor)?own:undefined;
+}
+/** A fixed-source paid effect play is offered only when the ordinary quote and
+ * isolated commit both agree. Shared payment prompts are legitimate suspension,
+ * not errors; replay a private copy of the current receipts during validation. */
+function canPreviewPaidEffectPlay(s:GameState,actor:string,choice:BabylonPlay,sourceZones:readonly string[]):boolean {
+  const preview=cloneGameStateSharingPack(s);
+  copyFreshStateAuthorities(s,preview);
+  const transaction=bitenPaymentTransactions.get(s);
+  const previewTransaction:ShareTransaction=transaction?structuredClone(transaction):{actor,receipts:[],cursor:0};
+  if(transaction||bitenManaSource(s,actor)||availableManaPaymentCredit(s,actor)>0)
+    bitenPaymentTransactions.set(preview,previewTransaction);
+  try {
+    if(effectPlayBatchQuote(preview,actor,[choice],effectPlayPolicyFor(sourceZones))===undefined||!requiredPlayClosures(preview,actor,[choice]))return false;
+    playBatch(preview,actor,[choice],'effect',false,false,sourceZones);
+    return true;
+  } catch(error) {
+    return bitenPaymentTransactions.has(preview)&&isSharePaymentPrompt(error);
+  }
 }
 /** Preserve the original selector's constraints; only expand its ordinary play quote when an allowed converted face can be chosen. */
 function canChooseConvertedEffectHandAttack(s:GameState,actor:string,id:string,waiveManaCost=false,allowsFace?:EffectPlayPolicy['allowsFace']):boolean {
