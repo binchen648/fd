@@ -176,3 +176,39 @@ it('revalidates Boudica shared credit before commitment, and a valid empty choic
  f.choose([]);
  expect(resources(f.room,[surveil])).toEqual(before);
 },20000);
+
+it.each(['empty','free-survivor'] as const)('Suzuka confirms a still-legal %s after its shared credit becomes unavailable, without reopening its signed menu',mode=>{
+ const f=make('suzuka'),source=f.id(replayCard),surveil=f.id('basic.surveil');
+ const second=f.id(mode==='empty'?'basic.preparation':'card.cardb1');
+ f.putInHand(surveil);f.putInHand(second);f.play([surveil,second]);
+ advanceAbilityPhase(f.s,'round_end',1);
+ (f.room as unknown as {discardRoundAttackAreaCards():void}).discardRoundAttackAreaCards();
+ for(const id of [surveil,second])expect(f.s.cards.find(c=>c.instanceId===id)?.zone).toBe('discard');
+ f.phase(2);
+ const comp=f.s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='card.cardb1'&&c.instanceId!==second)!.instanceId;
+ f.putInHand(comp);f.play([source,comp],true);
+ f.s.players[0]!.mana=0;
+ expect(cardManaCost(f.s,surveil)).toBe(1);
+ expect(cardManaCost(f.s,second)).toBe(mode==='empty'?1:0);
+ f.send({type:'activate_ability',cardInstanceId:source,abilityId:replay});f.choose(['counter:0']);
+ const pending=f.s.abilityRuntime!.pendingDecision!;
+ expect(pending.candidates).toEqual(expect.arrayContaining([surveil,second]));
+ const raw=[...pending.candidates],id=pending.id;
+ // Bounded resource change only, not a fabricated historical payment or
+ // a claim of simultaneous actions in the server's serialized window.
+ f.s.players[6]!.mana=0;
+ expect(quoteAmakusaMana(f.s,'p1')).toBeUndefined();
+ const live=f.room.getPlayerView('p1').pendingDecision!;
+ expect(live.candidates).toEqual(mode==='empty'?[]:[second]);
+ expect(live.max).toBe(mode==='empty'?0:1);
+ expect(f.s.abilityRuntime!.pendingDecision!.candidates).toEqual(raw);
+ const before=resources(f.room,[surveil,second]);
+ rejectAtomically(f.room,'p1',{type:'choose_target',decisionId:id,selectedIds:[surveil]});
+ expect(resources(f.room,[surveil,second])).toEqual(before);
+ f.choose(mode==='empty'?[]:[second]);
+ expect(f.s.abilityRuntime!.pendingDecision).toBeUndefined();
+ expect(f.s.players[0]!.mana).toBe(0);expect(f.s.players[6]!.mana).toBe(0);
+ expect(f.s.cards.find(c=>c.instanceId===surveil)?.zone).toBe('discard');
+ expect(f.s.cards.find(c=>c.instanceId===second)?.zone).toBe(mode==='empty'?'discard':'attack_area');
+ f.restore();
+},20000);

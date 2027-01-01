@@ -32643,19 +32643,27 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           const effect = ability?.effects[0];
           const currentCounter = structuredCounterValue(s, meta.controllerId, meta.counterKey);
           const currentCandidates = controllerDiscardBasicAttackIds(s, meta.controllerId);
-          const expectedMax = Math.min(3 + meta.counterSpent, currentCandidates.length);
+          const spec=optionalEffectPlaySpec(d);
+          // The server-owned raw inventory is the same opening decision, not
+          // a new affordability quote. A spent credit may narrow it before
+          // confirmation; keep its original size and authenticate its exact
+          // ordered physical discard identities before selecting the live subset.
+          const rawIds=new Set(d.candidates);
+          const orderedPhysical=spec?s.cards.filter(c=>rawIds.has(c.instanceId)&&c.ownerPlayerId===meta.controllerId&&
+            c.controllerPlayerId===meta.controllerId&&c.zone==='discard'&&
+            r.pack.cards[c.definitionId]?.cardType==='basic_attack').map(c=>c.instanceId):currentCandidates;
+          const expectedMax = Math.min(3 + meta.counterSpent, orderedPhysical.length);
           if (!source || source.controllerPlayerId !== meta.controllerId || !active(s, source.instanceId) || !ability || !isAcceptedDiscardBasicReplayCounterAbility(ability) ||
               str(effect?.counterKey) !== meta.counterKey || meta.counterSpent < 0 || meta.counterSpent > 2 || currentCounter < meta.counterSpent ||
               d.controllerId !== meta.controllerId || playerId !== meta.controllerId || d.context.controllerId !== meta.controllerId ||
               d.context.sourceCardId !== meta.sourceCardInstanceId || d.context.abilityId !== meta.abilityId || meta.createdRevision !== r.revision ||
               meta.continuationRef !== `${d.id}:continuation` || meta.baseCount !== 3 || meta.constraints.kind !== 'target' ||
               meta.constraints.targetKind !== 'card' || meta.constraints.min !== 0 || meta.constraints.max !== expectedMax || d.min !== 0 || d.max !== expectedMax ||
-              !sameSuzukaIds(meta.candidateIds, currentCandidates) || !sameSuzukaIds(d.candidates, currentCandidates) ||
+              !sameSuzukaIds(meta.candidateIds, orderedPhysical) || !sameSuzukaIds(d.candidates, orderedPhysical) ||
               !Array.isArray(selected) || selected.length > expectedMax || new Set(selected).size !== selected.length ||
               selected.some((id) => !currentCandidates.includes(id))) {
             reject('resolution_failed', 'Corrupt or stale discard-basic replay interaction state');
           }
-          const spec=optionalEffectPlaySpec(d);
           if(spec){
             const live=projectedPendingDecisionCandidates(s,d,playerId);
             if(selected.length>projectedPendingDecisionMaximum(s,d,live)||!selected.every(id=>live.includes(id))||
