@@ -804,10 +804,12 @@ const PEN_NATIVE_CLAUSES: Readonly<Record<string,string>> = {
   'sc-emiya-2.caladbolg-win-vp':'servant.emiya.skill.sc-emiya-2',
   'sc-altera-1.attack-protection':'servant.altera.skill.sc-altera-1',
   'servant.carmilla.skill.sc-carmilla-2.activate-opponent-dark-attack':'servant.carmilla.skill.sc-carmilla-2',
+  'sc-ishtar-1.exchange-luck':'servant.ishtar.skill.sc-ishtar-1',
 };
 const PEN_LIVE_RESIDUALS:Readonly<Record<string,string>>={
   'sc-emiya-1.ubw-residual':'servant.emiya.skill.sc-emiya-1',
   'sc-emiya-2.caladbolg-win-vp.settle':'servant.emiya.skill.sc-emiya-2',
+  'sc-ishtar-1.designate-luck':'servant.ishtar.skill.sc-ishtar-1',
 };
 const PEN_DELEGATED_CLAUSES:Readonly<Record<string,string>>={
   'sc-parvati-3.trishula-play':'servant.parvati.skill.sc-parvati-3',
@@ -1120,11 +1122,85 @@ function validMoriartyCarmillaHistory(s:GameState,declarations:SafeEvent[]):bool
     declarations.filter(e=>e.abilityId===CARMILLA_PEN).every(d=>rows.filter(e=>e.details?.copyReceiptId===d.triggerEventId&&
       e.playerId===d.playerId&&e.sourceCardId===d.sourceCardId).length===1);
 }
+const CROWN_PEN='sc-ishtar-1.exchange-luck',CROWN_PEN_CLOSE='moriarty_pen_crown_closed',CROWN_PEN_PROOF='moriarty-pen-crown-proof:';
+function crownPenProof(e:SafeEvent):string {
+  return CROWN_PEN_PROOF+JSON.stringify([e.type,e.roundNumber,e.sourceCardId,e.playerId,e.abilityId,e.triggerEventId,e.cardInstanceId??null,e.visibility??null,e.details]);
+}
+export function recordMoriartyCrownClose(s:GameState,sourceId:string,actor:string,receipt:string,spent:string,picked:string,closeStart:number):boolean{
+  const r=s.abilityRuntime!,round=s.round.roundNumber;
+  const closeIndex=r.events.findIndex((e,i)=>i>=closeStart&&e.type==='attack_closed'&&e.sourceCardId===spent&&e.playerId===actor&&e.abilityId===CROWN_PEN);
+  if(closeIndex<0||spent===picked||!historicalMoriartyNativeDeclaration(s,sourceId,actor,CROWN_PEN,round,receipt,closeIndex)||
+    doEventsOfType(r.events,CROWN_PEN_CLOSE).some(e=>e.type===CROWN_PEN_CLOSE&&e.triggerEventId===receipt))return false;
+  const e:SafeEvent={type:CROWN_PEN_CLOSE,roundNumber:round,sourceCardId:sourceId,playerId:actor,abilityId:CROWN_PEN,
+    triggerEventId:receipt,cardInstanceId:spent,visibility:actor,details:{picked,attempt:String(nativeRoundAttempt(s)),closeIndex:String(closeIndex)}};
+  r.events.push(e);appendProcessedKey(r.processedEvents,crownPenProof(e));return true;
+}
+function provenMoriartyCrownClose(s:GameState,e:SafeEvent):boolean{
+  const r=s.abilityRuntime,at=r?.events.indexOf(e)??-1,d=e.details;
+  if(!r||at<0||e.type!==CROWN_PEN_CLOSE||e.abilityId!==CROWN_PEN||!e.sourceCardId||!e.playerId||!e.triggerEventId||
+    !e.cardInstanceId||e.visibility!==e.playerId||!Number.isSafeInteger(e.roundNumber)||e.roundNumber!<1||e.roundNumber!>s.round.roundNumber||
+    !d?.picked||d.picked===e.cardInstanceId||d.attempt!==String(nativeRoundAttempt(s,e.roundNumber!,at))||
+    !hasExactKeys(e as unknown as Record<string,unknown>,['type','roundNumber','sourceCardId','playerId','abilityId','triggerEventId','cardInstanceId','visibility','details'])||
+    !hasExactKeys(d,['picked','attempt','closeIndex'])||!/^(0|[1-9][0-9]*)$/.test(d.closeIndex??'')||
+    !Number.isSafeInteger(Number(d.closeIndex))||!doHasProcessedEvent(r.processedEvents,crownPenProof(e)))return false;
+  const closeIndex=Number(d.closeIndex),close=r.events[closeIndex];
+  return closeIndex<at&&!!historicalMoriartyNativeDeclaration(s,e.sourceCardId,e.playerId,CROWN_PEN,e.roundNumber!,e.triggerEventId,closeIndex)&&
+    close?.type==='attack_closed'&&close.sourceCardId===e.cardInstanceId&&close.playerId===e.playerId&&close.abilityId===CROWN_PEN&&
+    s.cards.some(c=>c.instanceId===e.cardInstanceId)&&s.cards.some(c=>c.instanceId===d.picked);
+}
+export function currentMoriartyCrownClose(s:GameState,sourceId:string,actor:string,receipt:string,spent:string,picked:string):boolean{
+  const r=s.abilityRuntime;
+  return !!r&&doEventsOfType(r.events,CROWN_PEN_CLOSE).some(e=>e.type===CROWN_PEN_CLOSE&&e.sourceCardId===sourceId&&
+    e.playerId===actor&&e.triggerEventId===receipt&&e.cardInstanceId===spent&&e.details?.picked===picked&&
+    e.roundNumber===s.round.roundNumber&&e.details.attempt===String(nativeRoundAttempt(s))&&provenMoriartyCrownClose(s,e));
+}
+const CROWN_PEN_PLAY='ishtar_luck_exchanged';
+export function recordMoriartyCrownPlayed(s:GameState,sourceId:string,actor:string,receipt:string,spent:string,picked:string,firstFact:number):boolean{
+  const r=s.abilityRuntime!,facts=r.attackPlayFacts??[];
+  const index=facts.findIndex((f,i)=>i>=firstFact&&f.instanceId===picked&&f.playerId===actor&&f.round===s.round.roundNumber&&!f.faceDown);
+  if(index<0||!currentMoriartyCrownClose(s,sourceId,actor,receipt,spent,picked)||
+    doEventsOfType(r.events,CROWN_PEN_PLAY).some(e=>e.type===CROWN_PEN_PLAY&&e.triggerEventId===receipt))return false;
+  const e:SafeEvent={type:CROWN_PEN_PLAY,roundNumber:s.round.roundNumber,playerId:actor,sourceCardId:sourceId,abilityId:CROWN_PEN,
+    triggerEventId:receipt,cardInstanceId:picked,details:{attempt:String(nativeRoundAttempt(s)),attackFactIndex:String(index),spent}};
+  r.events.push(e);appendProcessedKey(r.processedEvents,crownPenProof(e));return true;
+}
+function provenMoriartyCrownPlayed(s:GameState,e:SafeEvent):boolean{
+  const r=s.abilityRuntime!,at=r.events.indexOf(e),d=e.details;
+  if(at<0||!e.sourceCardId||!e.playerId||e.abilityId!==CROWN_PEN||!e.triggerEventId||!e.cardInstanceId||!e.roundNumber||
+    !d?.spent||d.attempt!==String(nativeRoundAttempt(s,e.roundNumber,at))||
+    !hasExactKeys(e as unknown as Record<string,unknown>,['type','roundNumber','playerId','sourceCardId','abilityId','triggerEventId','cardInstanceId','details'])||
+    !hasExactKeys(d,['attempt','attackFactIndex','spent'])||!/^(0|[1-9][0-9]*)$/.test(d.attackFactIndex??'')||
+    !Number.isSafeInteger(Number(d.attackFactIndex))||!doHasProcessedEvent(r.processedEvents,crownPenProof(e)))return false;
+  const close=doEventsOfType(r.events,CROWN_PEN_CLOSE).find(c=>c.type===CROWN_PEN_CLOSE&&c.triggerEventId===e.triggerEventId&&
+    c.sourceCardId===e.sourceCardId&&c.playerId===e.playerId&&c.roundNumber===e.roundNumber&&c.details?.attempt===d.attempt&&
+    c.cardInstanceId===d.spent&&c.details?.picked===e.cardInstanceId);
+  if(!close||r.events.indexOf(close)>=at||!provenMoriartyCrownClose(s,close))return false;
+  if(e.roundNumber===s.round.roundNumber&&d.attempt===String(nativeRoundAttempt(s))){
+    const f=r.attackPlayFacts?.[Number(d.attackFactIndex)];
+    if(!f||f.instanceId!==e.cardInstanceId||f.playerId!==e.playerId||f.round!==e.roundNumber||f.faceDown)return false;
+  }
+  return true;
+}
+export function currentMoriartyCrownPlayed(s:GameState,sourceId:string,actor:string,receipt:string,picked:string):boolean{
+  return !!s.abilityRuntime&&doEventsOfType(s.abilityRuntime.events,CROWN_PEN_PLAY).some(e=>e.type===CROWN_PEN_PLAY&&e.sourceCardId===sourceId&&
+    e.playerId===actor&&e.triggerEventId===receipt&&e.cardInstanceId===picked&&e.roundNumber===s.round.roundNumber&&
+    e.details?.attempt===String(nativeRoundAttempt(s))&&provenMoriartyCrownPlayed(s,e));
+}
+function validMoriartyCrownHistory(s:GameState,declarations:SafeEvent[]):boolean{
+  const r=s.abilityRuntime!,rows=doEventsOfType(r.events,CROWN_PEN_CLOSE).filter(e=>e.type===CROWN_PEN_CLOSE);
+  const played=doEventsOfType(r.events,CROWN_PEN_PLAY).filter(e=>e.type===CROWN_PEN_PLAY&&
+    (e.triggerEventId!==undefined||s.cards.some(c=>c.instanceId===e.sourceCardId&&c.definitionId===MORIARTY_S3)));
+  const keys=processedKeysWithPrefix(r.processedEvents,CROWN_PEN_PROOF);
+  return rows.length+played.length===keys.length&&new Set(rows.map(e=>e.triggerEventId)).size===rows.length&&
+    new Set(played.map(e=>e.triggerEventId)).size===played.length&&played.every(e=>provenMoriartyCrownPlayed(s,e))&&
+    rows.every(e=>provenMoriartyCrownClose(s,e))&&declarations.filter(e=>e.abilityId===CROWN_PEN).every(d=>
+      rows.filter(e=>e.triggerEventId===d.triggerEventId&&e.playerId===d.playerId&&e.sourceCardId===d.sourceCardId).length===1);
+}
 function validMoriartyNativeDeclarations(s:GameState):boolean {
   const r=s.abilityRuntime;if(!r)return true;
   const declarations=doEventsOfType(r.events,MORIARTY_NATIVE_DECLARED).filter(e=>e.type===MORIARTY_NATIVE_DECLARED);
   const keys=declarations.map(nativeDeclarationProof),registered=processedKeysWithPrefix(r.processedEvents,PEN_NATIVE_PROOF);
-  if(!validMoriartyCarmillaHistory(s,declarations))return false;
+  if(!validMoriartyCarmillaHistory(s,declarations)||!validMoriartyCrownHistory(s,declarations))return false;
   if(keys.length!==registered.length||new Set(keys).size!==keys.length||keys.some(k=>!doHasProcessedEvent(r.processedEvents,k)))return false;
   const seen=new Set<string>();
   for(const e of declarations){

@@ -360,6 +360,10 @@ import {
   getMoriartyAmplifyForSkill,
   provenMoriartyCarmillaOutcome,
   recordMoriartyCarmillaOutcome,
+  recordMoriartyCrownClose,
+  currentMoriartyCrownClose,
+  currentMoriartyCrownPlayed,
+  recordMoriartyCrownPlayed,
   getActiveMoriartyPenCopy,
   historicalMoriartyDelegatedCopy,
   isEffectiveMoriartyAmplifiedSkill,
@@ -22441,6 +22445,7 @@ function ishtarChoice(s:GameState,ctx:EffectContext,id:string,spent?:string):Pen
      s.players.some(q=>q.status==='active'&&q.locationId===l.id)).map(l=>l.id);
  } else if (ctx.abilityId===CROWN_PLAY) {
    if (claim||crownSource(s,owner)?.instanceId!==ctx.sourceCardId||!ishtarMarker(s,CROWN_CARD,CROWN_PLAY)||
+       card(s,ctx.sourceCardId).definitionId===MORIARTY_S3&&!liveMoriartyNativeCopy(s,ctx.sourceCardId,owner,CROWN_CARD,CROWN_PLAY,(st,id)=>Boolean(cardTextSuppressionSource(st,id)))||
        cardTextSuppressionSource(s,ctx.sourceCardId)||runtime(s).usedAbilities[phaseAbilityUseKey(s,ctx.sourceCardId,CROWN_PLAY)]===s.round.roundNumber) return;
    const closable=s.cards.filter(c=>c.controllerPlayerId===owner&&c.ownerPlayerId===owner&&
      ['attack_area','field'].includes(c.zone)&&active(s,c.instanceId)&&matchesLuckName(s,c.instanceId,c.definitionId)&&
@@ -22476,22 +22481,39 @@ function finishIshtarChoice(s:GameState,d:PendingDecision,selected:string[]):voi
  }
  const spent=ctx.selections[ISHTAR_CROWN_CLOSE]![0]!;
  r.usedAbilities[phaseAbilityUseKey(s,ctx.sourceCardId,CROWN_PLAY)]=s.round.roundNumber;
- modeState(s).ishtarCrownContinuation={round:s.round.roundNumber,owner,sourceId:ctx.sourceCardId,spent,picked,nextAction:0,played:false};
+ const isPen=card(s,ctx.sourceCardId).definitionId===MORIARTY_S3;
+ const copied=isPen?liveMoriartyNativeCopy(s,ctx.sourceCardId,owner,CROWN_CARD,CROWN_PLAY,(st,id)=>Boolean(cardTextSuppressionSource(st,id))):undefined;
+ if(isPen){
+   const key='phase_action:'+s.round.roundNumber+':'+ctx.sourceCardId+':'+CROWN_PLAY;
+   r.abilityUsage[key]=(r.abilityUsage[key]??0)+1;
+   if(!copied||!recordMoriartyNativeDeclaration(s,ctx.sourceCardId,owner,CROWN_PLAY,(st,id)=>Boolean(cardTextSuppressionSource(st,id))))
+     reject('invalid_source','Copied Crown requires an actual paid selection');
+ }
+ modeState(s).ishtarCrownContinuation={round:s.round.roundNumber,owner,sourceId:ctx.sourceCardId,spent,picked,nextAction:0,played:false,
+   ...(copied?{copyReceiptId:copied.receiptId,attempt:copied.attempt}:{})};
  reveal(s,owner);
- closeOwnAttack(s,owner,spent);
+ const closeStart=r.events.length;
+ closeOwnAttack(s,owner,spent,false,copied?CROWN_PLAY:undefined);
+ if(copied&&!recordMoriartyCrownClose(s,ctx.sourceCardId,owner,copied.receiptId,spent,picked,closeStart))
+   reject('invalid_state','Copied Crown requires actual closed payment');
  finishIshtarCrownContinuation(s);
 }
-type CrownContinuation={round:number;owner:string;sourceId:string;spent:string;picked:string;nextAction:number;played:boolean};
+type CrownContinuation={round:number;owner:string;sourceId:string;spent:string;picked:string;nextAction:number;played:boolean;copyReceiptId?:string;attempt?:number};
 function validIshtarCrownContinuation(s:GameState):boolean {
  const q=(s as GameState & {modeState?:{ishtarCrownContinuation?:CrownContinuation}}).modeState?.ishtarCrownContinuation;
  if(q===undefined) return true;
- if(!q || typeof q!=='object'|| !exactRestoreValue(Object.keys(q).sort(),['nextAction','owner','picked','played','round','sourceId','spent'])||
+ if(!q || typeof q!=='object'|| !exactRestoreValue(Object.keys(q).sort(),q.copyReceiptId===undefined?['nextAction','owner','picked','played','round','sourceId','spent']:['attempt','copyReceiptId','nextAction','owner','picked','played','round','sourceId','spent'])||
     q.round!==s.round.roundNumber || phase(s)!=='combat'||q.spent===q.picked ||
     !Number.isSafeInteger(q.nextAction)||q.nextAction<0||typeof q.played!=='boolean'|| !q.played&&q.nextAction!==0||
     !s.cards.some(c=>c.instanceId===q.spent&&c.ownerPlayerId===q.owner)||
     !s.cards.some(c=>c.instanceId===q.picked&&c.ownerPlayerId===q.owner)||
     q.nextAction>crownActionAbilities(s,q.picked).length) return false;
- const source=s.cards.find(c=>c.instanceId===q.sourceId&&c.definitionId===CROWN_CARD&&c.ownerPlayerId===q.owner);
+ const source=s.cards.find(c=>c.instanceId===q.sourceId&&c.ownerPlayerId===q.owner);
+ if(source?.definitionId===MORIARTY_S3)return typeof q.copyReceiptId==='string'&&q.attempt===nativeRoundAttempt(s)&&
+   currentMoriartyCrownClose(s,q.sourceId,q.owner,q.copyReceiptId,q.spent,q.picked)&&
+   (!q.played||currentMoriartyCrownPlayed(s,q.sourceId,q.owner,q.copyReceiptId,q.picked))&&
+   runtime(s).usedAbilities[phaseAbilityUseKey(s,q.sourceId,CROWN_PLAY)]===q.round;
+ if(q.copyReceiptId!==undefined||source?.definitionId!==CROWN_CARD)return false;
  return !!source&&player(s,q.owner).servantCardId===namedServantForMeltCopy(s,source,ISHTAR) &&
    ishtarMarker(s,CROWN_CARD,CROWN_PLAY)&&runtime(s).usedAbilities[phaseAbilityUseKey(s,q.sourceId,CROWN_PLAY)]===q.round;
 }
@@ -22616,8 +22638,11 @@ function finishIshtarCrownContinuation(s:GameState):void {
      return;
    }
    q.played=true;
+   const firstFact=runtime(s).attackPlayFacts?.length??0;
    playBatch(s,owner,[{type:'play_card',cardInstanceId:picked}],'effect',false,false,['hand','skill'],false,0,undefined,undefined,true,false,crownPaidFaceAllowed);
-   runtime(s).events.push({type:'ishtar_luck_exchanged',playerId:owner,sourceCardId:sourceId,abilityId:CROWN_PLAY,cardInstanceId:picked});
+   if(q.copyReceiptId){
+     if(!recordMoriartyCrownPlayed(s,sourceId,owner,q.copyReceiptId,spent,picked,firstFact))reject('invalid_state','Copied Crown requires actual paid attack play');
+   }else runtime(s).events.push({type:'ishtar_luck_exchanged',playerId:owner,sourceCardId:sourceId,abilityId:CROWN_PLAY,cardInstanceId:picked});
  }
  const actions=crownActionAbilities(s,picked);
  while((q=modeState(s).ishtarCrownContinuation as CrownContinuation|undefined)&&q.nextAction<actions.length&&!blocked()) {

@@ -1,3 +1,4 @@
+import { liveMoriartyNativeCopy,MORIARTY_S3 } from './moriarty-abilities';
 import type { SafeEvent } from './types';
 import { doEventPositionsOfTypesInOrder } from '../do-incremental-capture';
 import { nativeRoundAttempt } from './round-attempt-event';
@@ -33,7 +34,8 @@ export function crownSource(s:GameState,id:string) {
  if (!holder||!ishtarMarker(s,CROWN_CARD,CROWN_PASSIVE)) return;
  return s.cards.find(c=>c.definitionId===CROWN_CARD&&c.controllerPlayerId===id&&c.ownerPlayerId===id&&
    holder.servantCardId===namedServantForMeltCopy(s,c,ISHTAR)&&
-   ['hand','skill','attack_area','field'].includes(c.zone)&&!s.abilityRuntime?.cardState[c.instanceId]?.faceDown);
+   ['hand','skill','attack_area','field'].includes(c.zone)&&!s.abilityRuntime?.cardState[c.instanceId]?.faceDown)??
+   s.cards.find(c=>c.definitionId===MORIARTY_S3&&!!liveMoriartyNativeCopy(s,c.instanceId,id,CROWN_CARD,CROWN_PASSIVE));
 }
 export function ishtarClaimSource(s:GameState,id:string,sourceId:string) {
  const source=s.cards.find(c=>c.instanceId===sourceId&&c.definitionId===ISHTAR_NP&&
