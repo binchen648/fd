@@ -1,3 +1,4 @@
+import { liveMoriartyNativeCopy,MORIARTY_S3 } from './moriarty-abilities';
 import { isActiveCardSource } from '../core/card-source-state';
 import { doHasProcessedEvent } from '../do-incremental-capture';
 import type { CardInstance } from '../schema/card';
@@ -55,11 +56,13 @@ export function emiyaUbwActiveSource(
 ): CardInstance | undefined {
   if (state.abilityRuntime?.preventEffects) return undefined;
   return state.cards.find(c =>
-    c.definitionId === EMIYA_UBW &&
+    (c.definitionId === EMIYA_UBW &&
     c.controllerPlayerId === playerId &&
     ['attack_area', 'field'].includes(c.zone) &&
     isActiveCardSource(state, c.instanceId) &&
-    !isTextSuppressed?.(state, c.instanceId),
+    !isTextSuppressed?.(state, c.instanceId))||
+    (c.definitionId===MORIARTY_S3&&c.controllerPlayerId===playerId&&
+      !!liveMoriartyNativeCopy(state,c.instanceId,playerId,EMIYA_UBW,EMIYA_UBW_RESIDUAL_ABILITY,isTextSuppressed)),
   );
 }
 

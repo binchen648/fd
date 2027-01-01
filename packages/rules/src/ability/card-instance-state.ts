@@ -1,9 +1,10 @@
 import {rocheBetrayalUpgrade} from './master-deck-draw-bonus';
 import {activeJinakoAscension} from './jinako-basic-conversion';
 import { brynMultiplier } from './brynhildr-bond';
+import { isEffectiveMoriartyPenCopy, moriartyAmplifyGrantedAttributes } from './moriarty-abilities';
 import { activeCardColorToken, mapReplaceableAttributes, sameColorTokenAttribute } from './color-token';
 import { matchesLuckName } from './andersen-story';
-import { retainedAttackAttributes, retainedSionTerritoryValues, lionKingHasActiveRoundTable } from './interpreter';
+import { cardTextSuppressionSource, retainedAttackAttributes, retainedSionTerritoryValues, lionKingHasActiveRoundTable } from './interpreter';
 import { conditionalRevealedSourceAttributes } from './revealed-card-mechanics';
 import { isActiveCardSource } from '../core/card-source-state';
 import { effectiveCardDefinition } from './temporary-attacks';
@@ -68,7 +69,9 @@ export function getEffectiveCardAttributes(state: GameState, cardInstanceId: str
     ? (runtime?.amakusaDeckLoans ?? []).filter(loan => loan.sourceId === cardInstanceId &&
       loan.controllerId === card.controllerPlayerId && loan.round === state.round.roundNumber).flatMap(loan => loan.attributes)
     : [];
-  const effective=[...base,...gained,...passiveGranted,...borrowedAttributes,...conditionalRevealedSourceAttributes(state, cardInstanceId),...(rocheBetrayalUpgrade(state,card)!==undefined?['魔术']:[]),...(activeSource && runtime?.cardState[cardInstanceId]?.garethOverloadStrengthRound===state.round.roundNumber?['力量']:[])];
+  const isTextSuppressed = (st: GameState, id: string) => Boolean(cardTextSuppressionSource(st, id, battleLocation));
+  const penCopyActive = Boolean(isEffectiveMoriartyPenCopy(state, cardInstanceId, isTextSuppressed));
+  const effective=[...(penCopyActive ? [] : base),...gained,...passiveGranted,...borrowedAttributes,...conditionalRevealedSourceAttributes(state, cardInstanceId),...(rocheBetrayalUpgrade(state,card)!==undefined?['魔术']:[]),...(activeSource && runtime?.cardState[cardInstanceId]?.garethOverloadStrengthRound===state.round.roundNumber?['力量']:[]),...moriartyAmplifyGrantedAttributes(state, cardInstanceId, isTextSuppressed)];
   const transformed=brynMultiplier(state,card)===2
     ? (colorToken
         ? [...effective, colorToken]

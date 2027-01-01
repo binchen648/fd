@@ -1,3 +1,4 @@
+import { currentMoriartyNativeDeclaration,liveMoriartyNativeCopy,MORIARTY_S3 } from './moriarty-abilities';
 import { isActiveCardSource } from '../core/card-source-state';
 import type { GameState } from '../schema/game';
 import { namedServantForMeltCopy } from './meltryllis-copy-origin';
@@ -166,9 +167,16 @@ export function alteraProtectsAttack(s:GameState,instanceId:string): boolean {
     if (e.abilityId!==ALTERA_PROTECTION || e.controllerId!==target.controllerPlayerId ||
         e.duration!=='this_round' || e.startRound!==round || e.expiresAtRound!==round+1 ||
         e.sourceValidityPolicyId || e.sourceMustRemainActive===false) return false;
-    const source=s.cards.find(c=>c.instanceId===e.sourceCardId && c.definitionId===ALTERA_SWORD &&
+    const source=s.cards.find(c=>c.instanceId===e.sourceCardId &&
       c.controllerPlayerId===e.controllerId && c.ownerPlayerId===e.controllerId);
-    if (!source) return false;
+    if(source?.definitionId===MORIARTY_S3){
+      const copy=liveMoriartyNativeCopy(s,source.instanceId,e.controllerId,ALTERA_SWORD,ALTERA_PROTECTION);
+      const authored=r.pack.cards[ALTERA_SWORD]?.abilities.find(a=>isAlteraProtectionAbility(ALTERA_SWORD,a));
+      return !!copy&&!!authored&&!!currentMoriartyNativeDeclaration(s,source.instanceId,e.controllerId,ALTERA_PROTECTION,copy.receiptId)&&
+        e.ruleModifiers.length===authored.ruleModifiers.length&&e.ruleModifiers.every((m,i)=>m.sourceCardId===source.instanceId&&
+          m.controllerId===e.controllerId&&JSON.stringify(m.definition)===JSON.stringify(authored.ruleModifiers[i]));
+    }
+    if (!source||source.definitionId!==ALTERA_SWORD) return false;
     const named=namedServantForMeltCopy(s,source,ALTERA);
     if ((named===ALTERA && source.generatedBy) ||
         !s.players.some(p=>p.id===e.controllerId && p.servantCardId===named)) return false;

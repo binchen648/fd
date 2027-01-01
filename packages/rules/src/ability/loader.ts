@@ -11,6 +11,12 @@ import {
   ASHWATTHAMA_TIME_EFFECT,
 } from './ashwatthama-abilities';
 import {ARTOIRA_BASIC_EFFECT,ARTOIRA_CLIMAX_EFFECT,isArtoiraRevisedCandidate,isArtoiraRevisedAuthoringSource,MURAMASA_PRINT_REF,isMuramasaEnvelope} from './artoira-revised-contracts';
+import {
+  MORIARTY_DETACH_EFFECT,
+  MORIARTY_PEN_EFFECT,
+  MORIARTY_RESIDUAL_EFFECT,
+  MORIARTY_SETTLE_EFFECT,
+} from './moriarty-abilities';
 import { SHUTEN_DECK_EFFECT, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 export { SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 import { TWELVE_LABORS_EFFECT, isTwelveLaborsCandidate, isTwelveLaborsAbility } from './twelve-labors';
@@ -1124,6 +1130,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   'controller_servant_revealed', 'choice_is', 'hide_servant_true_name', 'close_source_card',
   'controller_at_battlefield_with_exactly_one_opponent',
   CHLOE_UBW_EFFECT, CHLOE_PROJECTION_EFFECT, CHLOE_PASSIVE_PLAY_EFFECT, CHLOE_CRANE_WING_EFFECT,
+  MORIARTY_RESIDUAL_EFFECT, MORIARTY_SETTLE_EFFECT, MORIARTY_DETACH_EFFECT, MORIARTY_PEN_EFFECT,
   'reverse_situation_and_event_power_modifiers', 'prevent_positive_environment_attack_power', CURSE_GUARD_MARKER,
   'controller_played_highest_cost_noble_phantasm_in_battle_this_round',
   'source_phase_ability_used_this_round',
