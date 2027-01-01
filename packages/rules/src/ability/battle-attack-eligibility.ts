@@ -2,7 +2,7 @@ import { isActiveCardSource } from '../core/card-source-state';
 import type { CardInstance } from '../schema/card';
 import type { GameState } from '../schema/game';
 import type { AuthoringCard, SafeEvent } from './types';
-import { appendProcessedKey, doEventsOfType, doHasProcessedEvent, processedKeysWithPrefix } from '../do-incremental-capture';
+import { appendProcessedKey, doEventsOfType, doSomeEventOfType, doHasProcessedEvent, processedKeysWithPrefix } from '../do-incremental-capture';
 import { committedFaceUpAttackPlayIndex } from './attack-entry-facts';
 import { exactVerifiedNurseryRestartReceipt } from './nursery-restart-source';
 import { ALTERA_ORBITAL, ALTERA_PLACEMENT, ALTERA_SWORD, ALTERA_TEAR, isAlteraTearCard } from './altera-tear';
@@ -90,7 +90,7 @@ export function planAlteraTearRelocation(s:GameState,target:CardInstance,source:
   const anchor=readAlteraPlacementAnchor(s,target),playIndex=committedFaceUpAttackPlayIndex(s,source,target.ownerPlayerId),sequence=sourceState.playedAtSequence;
   if(!anchor||face?.playedRound!==anchor.placedRound||face.boardLocationId!==anchor.locationId||locationId===anchor.locationId||
     playIndex===undefined||!Number.isSafeInteger(sequence)||sequence!<1||sequence!>r.sequence||
-    doEventsOfType(r.events,ALTERA_TEAR_RELOCATED).some(e=>e.type===ALTERA_TEAR_RELOCATED&&e.sourceCardId===source.instanceId&&e.details?.playSequence===String(sequence)))return;
+    doSomeEventOfType(r.events,ALTERA_TEAR_RELOCATED,e=>e.type===ALTERA_TEAR_RELOCATED&&e.sourceCardId===source.instanceId&&e.details?.playSequence===String(sequence)))return;
   return {type:ALTERA_TEAR_RELOCATED,playerId:target.ownerPlayerId,sourceCardId:source.instanceId,abilityId:ALTERA_PLACEMENT,
     cardInstanceId:target.instanceId,fromZone:'field',toZone:'field',roundNumber:s.round.roundNumber,
     details:{placedRound:String(anchor.placedRound),fromLocationId:anchor.locationId,locationId,attackPlayIndex:String(playIndex),playSequence:String(sequence)}};

@@ -2,6 +2,8 @@ import { refreshDerivedCardPlayForbids } from '../../src/ability/color-token';
 import { expect,it } from 'vitest';
 import { createPostOpeningSession, humans, playPair, dispatch } from '../acceptance/seven-roster-test-helpers';
 import { advanceAbilityPhase, processAbilityEvent } from '../../src/ability/interpreter';
+import { exactVerifiedNurseryRestartReceipt, exactVerifiedNurseryRestartSource } from '../../src/ability/nursery-restart-source';
+import { restartBoundaries } from '../../src/ability/round-restart-provenance';
 import { restoreMatchSession } from '../../src/match-session';
 import { seiComputeSpringInheritance,validSeiBasicHistory } from '../../src/ability/sei-shonagon-abilities';
 import { nativeRoundAttemptEventId,isHistoricalNativeRoundAttemptEvent,validNativeRoundAttemptStateForRestore,currentNativeAttemptEventAllowed } from '../../src/ability/round-attempt-event';
@@ -22,8 +24,12 @@ function clearDecisions(session:Session){
  }
  throw new Error('native fixture pending');
 }
-function nativeRestart(seiHistory=false){
- const session=createPostOpeningSession({...auth,seed:31,humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,
+function nativeRestart(scenario:'standard'|'sei-history'|'book-owner'='standard'){
+ const bookOwner=scenario==='book-owner',seiHistory=scenario==='sei-history';
+ const session=bookOwner?createPostOpeningSession({...auth,seed:31,humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,
+   startingMasterIds:['master.shinji','master.sakura','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+   startingServantIds:['servant.nursery','servant.artoria-alt','servant.achilles','servant.drake','servant.ereshkigal','servant.tomoe','servant.kintoki']}):
+   createPostOpeningSession({...auth,seed:31,humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,
    startingMasterIds:['master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
    startingServantIds:['servant.nursery','servant.artoria-alt','servant.achilles','servant.drake','servant.ereshkigal','servant.tomoe','servant.kintoki']});
  const s=session.state,[owner,other]=s.players,source=s.cards.find(c=>c.ownerPlayerId===owner!.id&&c.definitionId===sourceDefinition)!;
@@ -149,8 +155,83 @@ it('a separate genuine second action attempt rejects missing or forged signed di
 });
 
 it('keeps Sei previous-round real play history through the genuine same-numbered restart, dropping only the aborted current attempt',()=>{
- const {session,otherId,previous}=nativeRestart(true);
+ const {session,otherId,previous}=nativeRestart('sei-history');
  const restored=restoreMatchSession(session.serializeSession(),auth);
  expect(seiComputeSpringInheritance(restored.state,otherId)).toEqual(previous);
  expect(validSeiBasicHistory(restored.state)).toBe(true);
 },20000);
+
+it('a genuine Book retirement after a genuine Nursery restart keeps the verified attempt, but not live authority',()=>{
+ const {session,ownerId,otherId}=nativeRestart('book-owner'),s=session.state;
+ dispatch(session,ownerId,{type:'deploy_player',locationId:'shinto'});
+ dispatch(session,otherId,{type:'deploy_player',locationId:'shinto'});clearDecisions(session);
+ const rt=s.abilityRuntime!,restart=rt.events.find(e=>e.type==='round_restarted_from_preparation')!;
+ const scoped='action-turn-start:2:'+ownerId+':nursery-attempt:1';
+ expect(exactVerifiedNurseryRestartReceipt(s,restart)).toBe(true);
+ expect(nativeRoundAttemptEventId(s,'action-turn-start',ownerId)).toBe(scoped);
+ expect(validNativeRoundAttemptStateForRestore(s)).toBe(true);
+ // Bounded current action-turn setup, but actual last Seal and round-end commands commit the Book.
+ const owner=s.players.find(p=>p.id===ownerId)! as (typeof s.players)[number] & {commandSpells:number};
+ owner.mana=6;owner.commandSpells=1;s.round.prioritySeat=owner.seat;owner.locationId='miyama_town';
+ const lastSeal={type:'activate_ability',cardInstanceId:ownerId+'-master.shinji.command-spell',abilityId:'command-spell.gain-mana'} as const;
+ expect(session.getPlayerView(ownerId).legalActions).toContainEqual(expect.objectContaining(lastSeal));
+ dispatch(session,ownerId,lastSeal);clearDecisions(session);
+ s.round.activePhase='battle';s.round.startingSeat=owner.seat;s.round.prioritySeat=s.players.find(p=>p.id===otherId)!.seat;
+ s.currentSituationModifiers=[];s.eventPlacements=[];
+ for(const p of s.players)p.locationId='magic_workshop';
+ expect(session.passPriority(otherId).ok).toBe(true);
+ const after=session.state,r=after.abilityRuntime!,event=r.events.find(e=>e.type==='round_restarted_from_preparation')!;
+ const record=r.events.find(e=>e.type==='servant_replaced'&&e.playerId===ownerId)!;
+ const retired=after.cards.find(c=>c.instanceId===event.sourceCardId)!;
+ expect(after.round.activePhase).toBe('round_end');
+ const newId=after.players.find(p=>p.id===ownerId)!.servantCardId;
+ expect(newId).not.toBe('servant.nursery');
+ expect(after.servantOwnership!['servant.nursery']).toBeNull();
+ expect(retired.zone).toBe('removed_from_game');
+ expect(r.events.indexOf(record)).toBeGreaterThan(r.events.indexOf(event));
+ expect(exactVerifiedNurseryRestartSource(after,ownerId,retired.instanceId,2,r.events.length)).toBe(false);
+ expect(r.cardState[ownerId+'-servant.nursery.skill.sc-nursery-2']).toBeUndefined();
+ expect(r.cardState[ownerId+'-servant.nursery.skill.sc-nursery-3']).toBeUndefined();
+ expect(exactVerifiedNurseryRestartReceipt(after,event)).toBe(true);
+ expect(exactVerifiedNurseryRestartReceipt(after,structuredClone(event))).toBe(false);
+ expect(nativeRoundAttemptEventId(after,'action-turn-start',ownerId)).toBe(scoped);
+ expect(restartBoundaries(after)?.get(2)).toEqual([r.events.indexOf(event)]);
+ expect(validNativeRoundAttemptStateForRestore(after)).toBe(true);
+ for(const viewer of [otherId,'spectator:nursery-book']){
+   const payload=JSON.stringify(session.projectToClientState(viewer));
+   expect(payload).not.toContain(newId);
+ }
+ const restored=restoreMatchSession(session.serializeSession(),auth);
+ expect(validNativeRoundAttemptStateForRestore(restored.state)).toBe(true);
+ expect(nativeRoundAttemptEventId(restored.state,'action-turn-start',ownerId)).toBe(scoped);
+ // An exact historic receipt is accepted, not arbitrary former identity or a plain legacy Book row.
+ const rr=r.events.indexOf(record),snapshot=structuredClone(after);
+ for(const variant of ['wrong-actor','wrong-round','wrong-former','wrong-new','wrong-slot','missing-old-slot-and-ticket','wrong-new-slot','wrong-new-owner','wrong-retired-state','wrong-unplayed-state','wrong-order','wrong-done','legacy-row'] as const){
+   const copy=structuredClone(snapshot),runtime=copy.abilityRuntime!,rep=runtime.events[rr]!;
+   if(variant==='wrong-actor')rep.playerId=otherId;
+   if(variant==='wrong-round')rep.roundNumber=1;
+   if(variant==='wrong-former')rep.details!.previousServantDefinitionId='servant.artoria-alt';
+   if(variant==='wrong-new')rep.details!.servantDefinitionId='servant.nursery';
+   if(variant==='wrong-slot')rep.details!.retiredNurserySkillInstances='[]';
+   if(variant==='missing-old-slot-and-ticket'){
+     const missing=ownerId+'-servant.nursery.skill.sc-nursery-2';
+     copy.cards=copy.cards.filter(c=>c.instanceId!==missing);
+     const slots=JSON.parse(rep.details!.retiredNurserySkillInstances!) as string[][];
+     rep.details!.retiredNurserySkillInstances=JSON.stringify(slots.filter(([id])=>id!==missing));
+   }
+   if(variant==='wrong-new-slot')rep.details!.skillInstances='[]';
+   if(variant==='wrong-new-owner'){
+     const slots=JSON.parse(rep.details!.skillInstances!) as string[][];
+     copy.cards.find(c=>c.instanceId===slots[0]![0])!.ownerPlayerId=otherId;
+   }
+   if(variant==='wrong-retired-state')runtime.cardState[retired.instanceId]!.active=true;
+   if(variant==='wrong-unplayed-state')runtime.cardState[ownerId+'-servant.nursery.skill.sc-nursery-2']={active:true,faceDown:false,playedRound:2};
+   if(variant==='wrong-order'){runtime.events.splice(rr,1);runtime.events.unshift(rep);}
+   if(variant==='wrong-done')delete runtime.abilityUsage[rep.sourceCardId+':shinji-book-done'];
+   if(variant==='legacy-row'){delete rep.roundNumber;delete rep.visibility;delete rep.details;}
+   const historical=runtime.events.find(e=>e.type==='round_restarted_from_preparation')!;
+   expect(exactVerifiedNurseryRestartReceipt(copy,historical),variant).toBe(false);
+   expect(restartBoundaries(copy),variant).toBeUndefined();
+   expect(validNativeRoundAttemptStateForRestore(copy),variant).toBe(false);
+ }
+});

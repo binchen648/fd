@@ -37,8 +37,14 @@ function assertColdCandidateParity(m:Session){
  const d=m.state.abilityRuntime!.pendingDecision!;
  expect(d).toBeDefined();
  const own=m.getPlayerView('p1');
- expect(own.legalActions.find(a=>a.type==='choose_target'&&a.decisionId===d.id)).toMatchObject({candidates:d.candidates,min:d.min,max:d.max});
- expect(own.pendingDecision).toMatchObject({id:d.id,candidates:d.candidates,min:d.min,max:d.max});
+ const live=own.pendingDecision!.candidates;
+ // Shared Amakusa payment preserves the historical signed opening menu, but SELF may be unaffordable live.
+ if(d.target.id===AMAKUSA_MANA_TARGET){
+  expect(d.candidates).toEqual(['p7',AMAKUSA_MANA_SELF,AMAKUSA_MANA_CANCEL]);
+  expect(live).toEqual(d.candidates.filter(id=>id!==AMAKUSA_MANA_SELF||live.includes(id)));
+ }else expect(live).toEqual(d.candidates);
+ expect(own.legalActions.find(a=>a.type==='choose_target'&&a.decisionId===d.id)).toMatchObject({candidates:live,min:d.min,max:d.max});
+ expect(own.pendingDecision).toMatchObject({id:d.id,candidates:live,min:d.min,max:d.max});
  for(const viewer of ['p2','spectator'])expect(m.getPlayerView(viewer).pendingDecision).toBeUndefined();
  return d;
 }
@@ -293,8 +299,10 @@ it.each(['borrow-on-top','borrow-on-spell'] as const)('native ascension agility 
  expect(quoteAmakusaMana(s,'p1')).toMatchObject({leaderId:'p7'});
  dispatch(m,'p1',{type:'activate_ability',cardInstanceId:agility.instanceId,abilityId:ASC_CAST});
  const first=assertColdCandidateParity(m);expect(first.target.id).toBe(AMAKUSA_MANA_TARGET);expect(first.target.cost).toBe(3);
+ expect(m.getPlayerView('p1').pendingDecision!.candidates).toContain(AMAKUSA_MANA_SELF);
  choose(m,[mode==='borrow-on-spell'?'p7':AMAKUSA_MANA_SELF]);
  if(mode==='borrow-on-top'){const second=assertColdCandidateParity(m);expect(second.target.id).toBe(AMAKUSA_MANA_TARGET);expect(second.target.cost).toBe(cost);
+  expect(m.getPlayerView('p1').pendingDecision!.candidates).toEqual(['p7',AMAKUSA_MANA_CANCEL]);
   expect(s.abilityRuntime!.events.filter(e=>e.type===ASC_FINISH)).toHaveLength(0);
   m=restoreMatchSession(m.serializeSession(),auth);s=m.state;expect(assertColdCandidateParity(m).id).toBe(second.id);choose(m,['p7']);}
  expect(s.abilityRuntime!.pendingDecision).toBeUndefined();expect(s.players[0]!.mana).toBe(0);expect(s.players.find(p=>p.id==='p7')!.mana).toBe(3);

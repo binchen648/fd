@@ -2,7 +2,7 @@ import type { GameState } from '../schema/game';
 import type { CardInstance } from '../schema/card';
 import type { AuthoringAbility, ExecutableCardDefinition } from './types';
 import { isActiveAbilitySource } from '../core/card-source-state';
-import { doEventsOfType } from '../do-incremental-capture';
+import { doEventsOfType, doSomeEventOfType } from '../do-incremental-capture';
 import { isAcceptedMasterAscensionUnlockAbility } from './master-ascension-unlock-capability';
 import { isRedSkillCard } from './skill-copy-stance';
 import { isInnateMasterAbilityDefinition } from './native-master-contracts';
@@ -23,7 +23,7 @@ function hasShakespeareReplacementWitness(s:GameState,grant:CardInstance):boolea
       Object.values(node).some(provisionsSkill);
   }
   const producer=r.pack.cards[parent.definitionId];
-  return doEventsOfType(r.events,'servant_replaced').some(e=>e.type==='servant_replaced'&&e.playerId===grant.ownerPlayerId&&
+  return doSomeEventOfType(r.events,'servant_replaced',e=>e.type==='servant_replaced'&&e.playerId===grant.ownerPlayerId&&
     e.sourceCardId===parent.instanceId&&producer?.abilities.some(a=>a.id===e.abilityId&&provisionsSkill(a.effects)));
 }
 

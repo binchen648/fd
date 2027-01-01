@@ -1,6 +1,6 @@
 import type { GameState } from '../schema/game';
 import type { AbilityEvent } from './types';
-import { appendProcessedKey, doHasProcessedEvent, processedKeysWithPrefix, doEventsOfType } from '../do-incremental-capture';
+import { appendProcessedKey, doHasProcessedEvent, processedKeysWithPrefix, doEventsOfType, doSomeEventOfType } from '../do-incremental-capture';
 import { isActiveCardSource } from '../core/card-source-state';
 import { getEnabledLocations } from '../core/map-engine';
 import { groupLocation } from './moon-merge';
@@ -239,6 +239,6 @@ export function validRomulusLedger(s:GameState):boolean {
   const ids=[...grants,...entries,...releases];
   if(ids.some(id=>!receiptObserved(s,id)))return false;
   for(const type of ['romulus_rome_granted','romulus_disarm_granted','romulus_disarm_released'])if(
-    s.abilityRuntime&&doEventsOfType(s.abilityRuntime.events,type).some(e=>e.type===type&&(!e.details?.receipt||!ids.includes(e.details.receipt)||receiptEvent(s,e.details.receipt)?.type!==type)))return false;
+    s.abilityRuntime&&doSomeEventOfType(s.abilityRuntime.events,type,e=>e.type===type&&(!e.details?.receipt||!ids.includes(e.details.receipt)||receiptEvent(s,e.details.receipt)?.type!==type)))return false;
   return true;
 }
