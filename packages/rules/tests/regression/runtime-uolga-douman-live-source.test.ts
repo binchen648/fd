@@ -42,7 +42,7 @@ it.each([
 ] as const)('%s physically played Douman only penalizes the actual loser while its source remains live (closed=%s)',(variant,closed,expected)=>{
   const auth={persistenceSecret:createOpponentCloseToOnePersistenceSecret(),persistenceScope:createOpponentCloseToOnePersistenceScope()};
   const m=createPostOpeningSession({ ...auth,seed:21,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
-    startingMasterIds:[MASTER,'master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingMasterIds:['master.u-olga-marie','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
     startingServantIds:['servant.shakespeare','servant.astolfo','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe'] });
   const s=m.state;
   expect(s.startingAlienGod?.playerId).toBe('p1');
