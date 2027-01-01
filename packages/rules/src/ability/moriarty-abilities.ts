@@ -908,7 +908,7 @@ function exactProphecyOfferFact(s:GameState,e:SafeEvent):boolean{
 export function recordMoriartyProphecyOffer(s:GameState,sourceId:string,actor:string,event:AbilityEvent,attackFactIndex:number,printedPower:number,
   suppressed:PenTextSuppression):boolean {
   const r=s.abilityRuntime,abilityId='sc-arjuna-2.prophecy-shot';
-  const physical=s.cards.find(c=>c.instanceId===event.sourceCardId),type=physical&&r?.pack.cards[physical.definitionId]?.cardType;
+  const type=event.playedCards?.find(c=>c.instanceId===event.sourceCardId&&c.controllerId===event.playerId)?.cardType;
   if(!r||!Number.isFinite(printedPower)||event.type!=='on_card_played'||!event.playerId||event.playerId===actor||!event.sourceCardId||!type||
     !hasFaceUpAttackPlayEventFact(event,event.sourceCardId,event.playerId,type))return false;
   const copy=liveMoriartyNativeCopy(s,sourceId,actor,PEN_NATIVE_CLAUSES[abilityId]!,abilityId,suppressed);
