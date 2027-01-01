@@ -362,6 +362,7 @@ import {
   isEffectiveMoriartyPenCopy,
   liveMoriartyNativeCopy,
   recordMoriartyNativeDeclaration,
+  recordCopiedArashDiscard,
   currentMoriartyNativeDeclaration,
   recordMoriartyProphecyResolution,
   recordMoriartyProphecyOffer,
@@ -1032,6 +1033,10 @@ function committedSasakiSilenceSource(s:GameState,sourceId:string,actor:string):
   const pen=liveMoriartyNativeCopy(s,sourceId,actor,SASAKI_SILENCE,SASAKI_SILENCE_ABILITY,
     (st,id)=>Boolean(cardTextSuppressionSource(st,id)));
   return !!pen&&!!currentMoriartyNativeDeclaration(s,sourceId,actor,SASAKI_SILENCE_ABILITY,pen.receiptId);
+}
+function isArashClairvoyanceAbilitySource(s:GameState,sourceId:string,actor:string,abilityId:string):boolean{
+ return isNativeArashClairvoyanceSource(s,sourceId,actor,abilityId)||
+   !!liveMoriartyNativeCopy(s,sourceId,actor,'servant.arash.skill.sc-arash-2',abilityId,(st,id)=>Boolean(cardTextSuppressionSource(st,id)));
 }
 function phaseAbilityUseKey(s: GameState, sourceId: string, abilityId: string): string {
   if(abilityId==='musashi.granted-peak'||abilityId==='musashi.granted-mastery')return abilityId+':'+card(s,sourceId).controllerPlayerId;
@@ -5496,7 +5501,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
     return a ? frankBasicCloseOptions(s,ctx,a) : [];
   }
   if (ctx.abilityId === ARASH_CLAIRVOYANCE_COMBAT_ABILITY && target.id === 'selected_basic') {
-    if (!isNativeArashClairvoyanceSource(s, ctx.sourceCardId, ctx.controllerId, ctx.abilityId)) return [];
+    if (!isArashClairvoyanceAbilitySource(s, ctx.sourceCardId, ctx.controllerId, ctx.abilityId)) return [];
     return s.cards.filter(c =>
       c.controllerPlayerId === ctx.controllerId && c.zone === 'attack_area' &&
       isActiveCardSource(s, c.instanceId) &&
@@ -7586,7 +7591,7 @@ function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbilit
  }
  if (a.id === ARASH_CLAIRVOYANCE_COMBAT_ABILITY || a.effects.some(e => e.type === ARASH_CLAIRVOYANCE_EFFECT)) {
    const ctrlId = card(s, sourceId).controllerPlayerId;
-   if (!isNativeArashClairvoyanceSource(s, sourceId, ctrlId, a.id) || phase(s) !== 'combat') {
+   if (!isArashClairvoyanceAbilitySource(s, sourceId, ctrlId, a.id) || phase(s) !== 'combat') {
      return {code:'invalid_source',message:'Clairvoyance requires its active native source in combat phase'};
    }
    const hasBasic = s.cards.some(c =>
@@ -18410,7 +18415,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       break;
     }
     case ARASH_CLAIRVOYANCE_EFFECT: {
-      if (!isNativeArashClairvoyanceSource(s, ctx.sourceCardId, p.id, ctx.abilityId) || phase(s) !== 'combat') {
+      if (!isArashClairvoyanceAbilitySource(s, ctx.sourceCardId, p.id, ctx.abilityId) || phase(s) !== 'combat') {
         reject('invalid_source', 'Clairvoyance requires its active native source in combat phase');
       }
       const targetId = ctx.selections[str(effect.target) || 'selected_basic']?.[0];
@@ -18421,6 +18426,9 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           !isActiveCardSource(s, targetId) || selectedDef?.cardType !== 'basic_attack') {
         reject('invalid_target', 'Clairvoyance target must be an active face-up basic attack you control');
       }
+      const copied=card(s,ctx.sourceCardId).definitionId===MORIARTY_S3;
+      if(copied&&!recordMoriartyNativeDeclaration(s,ctx.sourceCardId,p.id,ctx.abilityId,(st,id)=>Boolean(cardTextSuppressionSource(st,id))))
+        reject('invalid_source','Copied Clairvoyance requires actual declaration');
       let deckCards = s.cards.filter(c => c.ownerPlayerId === p.id && c.zone === 'deck');
       if (deckCards.length === 0) {
         const discardCards = s.cards.filter(c => c.ownerPlayerId === p.id && c.zone === 'discard');
@@ -18431,20 +18439,23 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       }
       const topCard = deckCards[0];
       if (!topCard) break;
-      moveCard(s, topCard.instanceId, 'discard');
+      const movedTop=moveCard(s,topCard.instanceId,'discard');
+      if(copied&&movedTop!==1)reject('invalid_state','Copied Clairvoyance did not discard the actual top card');
       topCard.visibility = { scope: 'public' };
       if (r.cardState[topCard.instanceId]) r.cardState[topCard.instanceId]!.faceDown = false;
       const topBase = unmodifiedPrintedAttackRank(s, topCard);
       const selectedBase = unmodifiedPrintedAttackRank(s, selected);
       const matched = topBase !== undefined && selectedBase !== undefined && topBase === selectedBase;
-      r.events.push({
+      const discarded:SafeEvent={
         type: 'arash_clairvoyance_discarded',
         playerId: p.id,
         sourceCardId: ctx.sourceCardId,
         abilityId: ctx.abilityId,
         cardInstanceId: topCard.instanceId,
         details: { selectedCardId: targetId, matched: String(matched) },
-      });
+      };
+      if(copied&&!recordCopiedArashDiscard(s,discarded,topBase,selectedBase))reject('invalid_source','Copied Clairvoyance discard missing receipt');
+      r.events.push(discarded);
       if (matched) {
         r.ongoingEffects.push({
           id: nextId(s, 'arash-clairvoyance-power'),

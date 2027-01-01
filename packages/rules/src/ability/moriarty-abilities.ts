@@ -794,6 +794,7 @@ const PEN_NATIVE_CLAUSES: Readonly<Record<string,string>> = {
   'sc-arjuna-2.prophecy-shot':'servant.arjuna.skill.sc-arjuna-2',
   'sc-chloe-2.projection-magic':'servant.chloe.skill.sc-chloe-2',
   'sc-sasaki-2.same-battlefield-silence':'servant.sasaki.skill.sc-sasaki-2',
+  'sc-arash-2.clairvoyance-power':'servant.arash.skill.sc-arash-2',
 };
 const PEN_LIVE_RESIDUALS:Readonly<Record<string,string>>={
   'sc-emiya-1.ubw-residual':'servant.emiya.skill.sc-emiya-1',
@@ -945,6 +946,23 @@ export function provenMoriartyProphecyResolution(s:GameState,e:SafeEvent):boolea
       f.abilityId===e.abilityId&&f.controllerId===e.playerId&&f.round===round&&f.battlefieldId===e.battlefieldId&&
       f.targetPlayerIds.length===1&&f.targetPlayerIds[0]===e.details!.targetId);
 }
+
+const ARASH_COPY_DISCARD_PROOF='moriarty-arash-discard-proof:';
+function copiedArashDiscardProof(e:SafeEvent):string{
+  return ARASH_COPY_DISCARD_PROOF+JSON.stringify([e.playerId,e.sourceCardId,e.abilityId,e.cardInstanceId,e.roundNumber,e.details]);
+}
+/** Actual native Clairvoyance discard settles once with the printed read results from the common authority. */
+export function recordCopiedArashDiscard(s:GameState,e:SafeEvent,top:number|undefined,selected:number|undefined):boolean{
+  const r=s.abilityRuntime,ability='sc-arash-2.clairvoyance-power';
+  if(!r||!e.sourceCardId||!e.playerId||!e.cardInstanceId||e.abilityId!==ability||!e.details?.selectedCardId)return false;
+  const copy=liveMoriartyNativeCopy(s,e.sourceCardId,e.playerId,'servant.arash.skill.sc-arash-2',ability);
+  const declaration=copy&&currentMoriartyNativeDeclaration(s,e.sourceCardId,e.playerId,ability,copy.receiptId);
+  if(!copy||!declaration||!s.cards.some(c=>c.instanceId===e.cardInstanceId&&c.ownerPlayerId===e.playerId&&c.zone==='discard'))return false;
+  e.roundNumber=copy.round;e.details={...e.details,copyReceiptId:copy.receiptId,attempt:String(copy.attempt),
+    topRank:top===undefined?'undefined':String(top),selectedRank:selected===undefined?'undefined':String(selected),fromZone:'deck',toZone:'discard'};
+  if(doHasProcessedEvent(r.processedEvents,copiedArashDiscardProof(e)))return false;
+  appendProcessedKey(r.processedEvents,copiedArashDiscardProof(e));return true;
+}
 function validMoriartyNativeDeclarations(s:GameState):boolean {
   const r=s.abilityRuntime;if(!r)return true;
   const declarations=doEventsOfType(r.events,MORIARTY_NATIVE_DECLARED).filter(e=>e.type===MORIARTY_NATIVE_DECLARED);
@@ -974,6 +992,37 @@ function validMoriartyNativeDeclarations(s:GameState):boolean {
     if(!declaration||o.id!==copiedPhaseUseKey(o.sourceCardId,o.controllerId,o.abilityId)||o.starts!=='immediate'||
       o.duration!=='this_round'||o.expiresAtRound!==o.startRound+1||o.startRound!==s.round.roundNumber||o.cleanup!==''||
       declaration.details?.attempt!==String(nativeRoundAttempt(s))||o.ruleModifiers.length||o.publicZones.length)return false;
+  }
+  const arashAbility='sc-arash-2.clairvoyance-power';
+  const arashRows=doEventsOfType(r.events,'arash_clairvoyance_discarded').filter(e=>e.type==='arash_clairvoyance_discarded'&&e.details?.copyReceiptId!==undefined);
+  const arashKeys=processedKeysWithPrefix(r.processedEvents,ARASH_COPY_DISCARD_PROOF);
+  if(arashRows.length!==arashKeys.length||new Set(arashRows.map(e=>e.details?.copyReceiptId)).size!==arashRows.length)return false;
+  for(const e of arashRows){
+    const at=r.events.indexOf(e),d=e.details;
+    if(!d?.copyReceiptId||!e.sourceCardId||!e.playerId||!e.cardInstanceId||!e.roundNumber||e.abilityId!==arashAbility||
+      !d.selectedCardId||!hasExactKeys(d,['selectedCardId','matched','copyReceiptId','attempt','topRank','selectedRank','fromZone','toZone'])||
+      d.fromZone!=='deck'||d.toZone!=='discard'||
+      !doHasProcessedEvent(r.processedEvents,copiedArashDiscardProof(e)))return false;
+    const declaration=historicalMoriartyNativeDeclaration(s,e.sourceCardId,e.playerId,arashAbility,e.roundNumber,d.copyReceiptId,at);
+    if(!declaration||d.attempt!==declaration.details?.attempt)return false;
+    const selected=s.cards.find(c=>c.instanceId===d.selectedCardId),top=s.cards.find(c=>c.instanceId===e.cardInstanceId);
+    if(!selected||!top||top.ownerPlayerId!==e.playerId||
+      !r.events.slice(at+1).some(x=>x.type==='effect_resolved'&&x.playerId===e.playerId&&x.sourceCardId===e.sourceCardId&&x.abilityId===e.abilityId))return false;
+    // The native deck-to-discard operation deliberately has no visual transition receipt.
+    // The authenticated actual discard producer checked the real mover result and physical destination.
+
+    if([d.topRank,d.selectedRank].some(v=>v!=='undefined'&&(!v||!Number.isFinite(Number(v))||String(Number(v))!==v))||
+       d.matched!==String(d.topRank!=='undefined'&&d.selectedRank!=='undefined'&&d.topRank===d.selectedRank))return false;
+    // The actual declaration selected an active effective basic; it may have joined
+    // or been retained rather than formally played. Never invent a formal-play requirement here.
+  }
+  for(const o of r.ongoingEffects){
+    if(o.abilityId!==arashAbility||!s.cards.some(c=>c.instanceId===o.sourceCardId&&c.definitionId===MORIARTY_S3))continue;
+    const row=arashRows.find(e=>e.sourceCardId===o.sourceCardId&&e.playerId===o.controllerId&&e.roundNumber===o.startRound&&e.details?.matched==='true');
+    const m=o.ruleModifiers[0]?.definition;
+    if(!row||o.startRound!==s.round.roundNumber||o.duration!=='this_round'||o.expiresAtRound!==o.startRound+1||
+      o.sourceMustRemainActive!==false||o.cleanup!=='expire_after_duration'||o.ruleModifiers.length!==1||
+      m?.rule!=='battle.totalPower'||m.operation!=='add'||m.value!==3||JSON.stringify(m.scope)!==JSON.stringify({subject:'controller'}))return false;
   }
   const offers=doEventsOfType(r.events,PEN_PROPHECY_OFFERED).filter(e=>e.type===PEN_PROPHECY_OFFERED);
   const offerKeys=offers.map(prophecyOfferProof),registeredOffers=processedKeysWithPrefix(r.processedEvents,PEN_PROPHECY_OFFER_PROOF);
