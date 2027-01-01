@@ -146,6 +146,8 @@ it('real BB C.C.C. merges Alice physical sites; Ashwatthama quotes the greater a
  expect(activeMoonMerge(s)?.other).toBe('miyama_town');
  expect(totalControlledTerrainBonus(s,p.id)).toBe(Math.max(body,phantom));
  expect(cardManaCost(s,source.instanceId)).toBe(Math.max(0,7-Math.max(body,phantom)));
+ s.round.activePhase='battle';
+ expect(projectCurrentPlayerPowerBreakdowns(s,[p.id])[p.id]?.terrainBonus).toBe(Math.max(body,phantom));
 },20000);
 it('real Alice ascension remains effective when real BB CCC joins the two physical locations',()=>{
  const {m,s,p}=prepare('servant.shakespeare','moon_holy_grail','event-set.witch_on_the_holy_night',true);
@@ -171,4 +173,67 @@ it('real Alice ascension remains effective when real BB CCC joins the two physic
  expect(totalControlledTerrainBonus(s,p.id)).toBe(Math.max(afterEffectiveBody,afterEffectivePhantom));
  // This is the existing effective group contribution, not just max printed slot.
  expect(totalControlledTerrainBonus(s,p.id)).toBe(body+phantom);
+},20000);
+import {projectAbilityFieldPower,projectCurrentPlayerPowerBreakdowns,resolveBattlefield} from '../../src/core/combat-resolver';
+
+it('native Alice shared terrain remains counted once in merged battle score and all viewers',()=>{
+ const {m,s,p}=prepare('servant.shakespeare','moon_holy_grail','event-set.witch_on_the_holy_night',true);
+ const bb=s.players[1]!;s.round.prioritySeat=bb.seat;
+ expect(m.dispatchPlayerCommand(bb.id,{type:'deploy_player',locationId:'miyama_town'}).ok).toBe(true);
+ advanceAbilityPhase(s,'action',s.round.roundNumber);initializeActionTurns(s);s.round.prioritySeat=p.seat;
+ const shakespeare=s.cards.find(c=>c.ownerPlayerId===p.id&&c.definitionId==='servant.shakespeare.skill.sc-shakespeare-2')!;
+ activate(m,p.id,shakespeare.instanceId,'sc-shakespeare-2.role-reversal');
+ expect(aliceAscensionSource(s,p.id,ALICE_TERRAIN)?.generatedBy).toBe(shakespeare.instanceId);
+ const body=physicalTerrain(s,p.id,'miyama_town',false),phantom=physicalTerrain(s,p.id,'moon_holy_grail',true);
+ expect(body).toBeGreaterThan(0);expect(phantom).toBeGreaterThan(0);
+ s.round.prioritySeat=bb.seat;
+ const ccc=s.cards.find(c=>c.ownerPlayerId===bb.id&&c.definitionId==='servant.bb.skill.sc-bb-3')!;
+ dispatch(m,bb.id,{type:'skip_normal_move'});playPair(m,bb.id,ccc.instanceId);drain(m);
+ expect(s.abilityRuntime!.attackPlayFacts?.some(f=>f.instanceId===ccc.instanceId&&f.playerId===bb.id&&!f.faceDown)).toBe(true);
+ expect(activeMoonMerge(s)?.other).toBe('miyama_town');
+ const expected=body+phantom;
+ expect(totalControlledTerrainBonus(s,p.id)).toBe(expected);
+ s.round.activePhase='battle';
+ const current=projectCurrentPlayerPowerBreakdowns(s,[p.id])[p.id]!;
+ const result=resolveBattlefield(s,{battlefieldId:'miyama_town'}).nextState.battleResults.at(-1);
+ expect(result).toBeDefined();
+ const row=result!.participantBreakdowns.find(x=>x.playerId===p.id)!;
+ const actual=row.modifiers.filter(x=>x.source==='location'&&x.payload.targetTag==='terrain').reduce((n,x)=>n+x.value,0);
+ expect.soft(current.terrainBonus).toBe(expected);
+ expect.soft(projectAbilityFieldPower(s,'miyama_town',[p.id]).get(p.id)).toBe(current.effectivePower);
+ const restored=restoreMatchSession(m.serializeSession(),auth);
+ expect(projectCurrentPlayerPowerBreakdowns(restored.state,[p.id])[p.id]?.terrainBonus).toBe(expected);
+ expect(projectAbilityFieldPower(restored.state,'miyama_town',[p.id]).get(p.id)).toBe(current.effectivePower);
+ expect.soft(actual).toBe(expected);
+ for(const viewer of [p.id,bb.id,'spectator:test']){
+   const view=m.projectToClientState(viewer).view;
+   expect.soft(view.battlePowerBreakdownsByPlayer?.[p.id]?.terrainBonus).toBe(expected);
+ }
+},20000);
+
+it('native Achilles duel suppresses the actual Alice phantom opponent only at the duel battlefield',()=>{
+ const {m,s,p}=prepare('servant.shakespeare','shinto');
+ const achilles=s.players.find(x=>x.servantCardId==='servant.achilles')!;
+ s.round.prioritySeat=achilles.seat;
+ expect(m.dispatchPlayerCommand(achilles.id,{type:'deploy_player',locationId:'shinto'}).ok).toBe(true);
+ const beforeBody=physicalTerrain(s,p.id,'miyama_town',false),beforePhantom=physicalTerrain(s,p.id,'shinto',true);
+ expect(beforeBody).toBeGreaterThan(0);expect(beforePhantom).toBeGreaterThan(0);
+ advanceAbilityPhase(s,'action',s.round.roundNumber);initializeActionTurns(s);s.round.prioritySeat=achilles.seat;
+ const duel=s.cards.find(c=>c.ownerPlayerId===achilles.id&&c.definitionId==='servant.achilles.skill.sc-achilles-3')!;
+ dispatch(m,achilles.id,{type:'skip_normal_move'});playPair(m,achilles.id,duel.instanceId);drain(m);
+ s.round.prioritySeat=achilles.seat;
+ activate(m,achilles.id,duel.instanceId,'sc-achilles-3.hero-duel');drain(m);
+ expect(s.abilityRuntime!.ongoingEffects.some(e=>e.sourceCardId===duel.instanceId&&e.ruleModifiers.some(x=>x.definition.rule==='terrain_and_external_servant_or_npc_effects'))).toBe(true);
+ s.round.activePhase='battle';
+ const afterBody=physicalTerrain(s,p.id,'miyama_town',false),afterPhantom=physicalTerrain(s,p.id,'shinto',true);
+ const result=resolveBattlefield(s,{battlefieldId:'shinto'}).nextState.battleResults.at(-1);
+ expect(result).toBeDefined();
+ const row=result!.participantBreakdowns.find(x=>x.playerId===p.id)!;
+ const actual=row.modifiers.filter(x=>x.source==='location'&&x.payload.targetTag==='terrain').reduce((n,x)=>n+x.value,0);
+ expect.soft(afterBody).toBe(beforeBody);
+ expect.soft(afterPhantom).toBe(0);
+ const restored=restoreMatchSession(m.serializeSession(),auth);
+ expect(physicalTerrain(restored.state,p.id,'miyama_town',false)).toBe(beforeBody);
+ expect(physicalTerrain(restored.state,p.id,'shinto',true)).toBe(0);
+ expect.soft(actual).toBe(0);
 },20000);
