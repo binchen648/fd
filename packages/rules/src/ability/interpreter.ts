@@ -7970,16 +7970,14 @@ function skadiRuneS2ColorToken(s:GameState,controllerId:string):string|undefined
     c.definitionId==='servant.skadi.skill.sc-skadi-2' && c.zone!=='removed_from_game');
   return s2 ? activeCardColorToken(s,s2.instanceId) : undefined;
 }
-function skadiRuneLabels(s:GameState,ctx:EffectContext,pair:readonly string[]):string[] {
-  if(quoteOwnManaPayment(s,ctx.controllerId,SKADI_RUNE_ACTION_COST)===undefined)return [];
+function skadiRuneLabels(s:GameState,ctx:EffectContext,pair:readonly string[],hurricaneAvailable=()=>canCompleteSkadiHurricaneAfterRune(s,ctx)):string[] {
+  if(!canAffordFixedFeeThenEffectPlay(s,ctx.controllerId,SKADI_RUNE_ACTION_COST,0))return [];
   const s2Color=skadiRuneS2ColorToken(s,ctx.controllerId);
   const routes=availableSkadiRunes(skadiHurricanePairFacts(s,ctx),pair,s2Color);
   const labels:string[]=[];
   if(routes.includes('far-journey') && skadiJourneyLocations(s,ctx).length)labels.push('远行');
   if(routes.includes('hurricane')){
-    const preview=cloneGameStateSharingPack(s);
-    spendMana(preview,ctx.controllerId,SKADI_RUNE_ACTION_COST);
-    if(skadiHurricaneCards(preview,ctx).length)labels.push('飓风');
+    if(hurricaneAvailable())labels.push('飓风');
   }
   for(const rune of ['freeze','mystic','enlightenment','death-thorn'] as const) if(routes.includes(rune)) labels.push(SKADI_ROUTED_LABELS[rune]);
   return labels;
@@ -8024,7 +8022,11 @@ function skadiHurricanePairFacts(s:GameState,ctx:EffectContext):Map<string,reado
 }
 function skadiHurricanePairOptions(s:GameState,ctx:EffectContext):string[] {
   const ids=[...skadiHurricanePairFacts(s,ctx).keys()];
-  return ids.filter(a=>ids.some(b=>skadiRuneLabels(s,ctx,[a,b]).length));
+  // Every pair shares the same fixed fee and follow-up availability.
+  // Memoize only during this synchronous, immutable quote.
+  let hurricane: boolean|undefined;
+  const available=()=>hurricane??=(canCompleteSkadiHurricaneAfterRune(s,ctx));
+  return ids.filter(a=>ids.some(b=>skadiRuneLabels(s,ctx,[a,b],available).length));
 }
 function effectAttackPlayFaces(s:GameState,ctx:EffectContext,id:string):string[] {
   const c=s.cards.find(c=>c.instanceId===id);
@@ -8100,9 +8102,41 @@ function bitenMovementOptions(s: GameState, ctx: EffectContext, target: RuleNode
 function skadiHurricaneCards(s:GameState,ctx:EffectContext):string[] {
   return s.cards.filter(c=>effectAttackPlayFaces(s,ctx,c.instanceId).length).map(c=>c.instanceId);
 }
+/** The fixed fee can consume either real payment provider. A total budget is
+ * necessary but not sufficient for the next attack's own-mana source gate.
+ * Explore only actual fixed-three payment prompts on isolated states, never
+ * dispatch the rune itself (which would recurse), and reuse each settled
+ * preview for every legal follow-up face. No receipt enters the live state. */
+function canCompleteSkadiHurricaneAfterRune(s:GameState,ctx:EffectContext):boolean {
+  const actor=ctx.controllerId, fee=SKADI_RUNE_ACTION_COST;
+  if(!canAffordFixedFeeThenEffectPlay(s,actor,fee,0))return false;
+  const visit=(receipts:ShareReceipt[]):boolean=>{
+    // The existing fee uses at most three Akiha choices or one Akiha decline
+    // followed by one Amakusa prompt. Do not follow unrelated continuations.
+    if(receipts.length>fee+1)return false;
+    const preview=cloneGameStateSharingPack(s);
+    copyFreshStateAuthorities(s,preview);
+    bitenPaymentTransactions.set(preview,{actor,receipts,cursor:0});
+    try{
+      payManaWithAmakusa(preview,actor,'skadi-rune:hurricane',fee);
+      return preview.cards.some(c=>c.ownerPlayerId===actor&&c.controllerPlayerId===actor&&
+        ['hand','skill'].includes(c.zone)&&effectAttackPlayFaces(preview,ctx,c.instanceId).length>0);
+    }catch(error){
+      if(error instanceof AkihaManaPrompt){
+        return [null,...error.payers].some(payerId=>visit([...receipts,{cardInstanceId:error.subject,cost:error.cost,payerId}]));
+      }
+      if(error instanceof AmakusaManaPrompt){
+        return [null,error.quote.leaderId].some(payerId=>visit([...receipts,{cardInstanceId:error.subject,cost:error.cost,payerId}]));
+      }
+      if(error instanceof RuleRejection)return false;
+      throw error;
+    }finally{bitenPaymentTransactions.delete(preview);}
+  };
+  return visit([]);
+}
 function canBeginSkadiHurricane(s:GameState,ctx:EffectContext):boolean {
   return isSkadiHurricaneSource(s,ctx) && skadiRuneUnused(runtime(s).abilityUsage,s.round.roundNumber,ctx.controllerId) &&
-    quoteOwnManaPayment(s,ctx.controllerId,SKADI_RUNE_ACTION_COST)!==undefined && skadiHurricanePairOptions(s,ctx).length>=2;
+    canAffordFixedFeeThenEffectPlay(s,ctx.controllerId,SKADI_RUNE_ACTION_COST,0) && skadiHurricanePairOptions(s,ctx).length>=2;
 }
 function skadiHurricaneDecisionOptions(s:GameState,d:PendingDecision):string[] {
   const pair=d.context.selections[SKADI_HURRICANE_PAIR.id];
@@ -8165,8 +8199,10 @@ function paySkadiRune(s:GameState,ctx:EffectContext,pair:string[],route:UnifiedS
   }
   r.abilityUsage[skadiHurricaneReceipt(round,ctx)]=1;
   const target=route==='far-journey'?SKADI_RUNE_TRAVEL:SKADI_HURRICANE_CARD;
+  const offered=route==='far-journey'?skadiJourneyLocations(s,ctx):skadiHurricaneCards(s,ctx);
+  if(!offered.length)reject('illegal_target','No legal Skadi rune effect remains after payment');
   r.pendingDecision={id:nextId(s,'skadi-rune-effect'),controllerId:ctx.controllerId,target,
-    candidates:route==='far-journey'?skadiJourneyLocations(s,ctx):skadiHurricaneCards(s,ctx),min:1,max:1,
+    candidates:offered,min:1,max:1,
     context:{...ctx,selections:{[SKADI_HURRICANE_PAIR.id]:pair}},remainingEffects:[]};
 }
 function chooseSkadiHurricane(s:GameState,d:PendingDecision,selected:string[]):void {
