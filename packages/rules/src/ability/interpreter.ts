@@ -9448,6 +9448,9 @@ function akihaManaPayers(s: GameState, actor: string, reserved: ReadonlyMap<stri
 function availableManaPaymentCredit(s: GameState, actor: string, reserved: ReadonlyMap<string,number> = new Map()): number {
   return akihaManaPayers(s,actor,reserved).length + (quoteAmakusaMana(s,actor,reserved) ? 1 : 0);
 }
+function availableSingleAbilityManaPaymentCredit(s:GameState,actor:string):number {
+  return Math.max(akihaManaPayers(s,actor).length,quoteAmakusaMana(s,actor)?1:0);
+}
 function chooseAkihaMana(s: GameState, actor: string, subject: string, amount: number,
   reserved: ReadonlyMap<string,number> = new Map(), playCardId?: string): string[] {
   const txn=bitenPaymentTransactions.get(s), source=akihaManaSource(s,actor);
@@ -10963,6 +10966,16 @@ function* quotedEffectPlayFaces(s: GameState, actor: string, cardInstanceId: str
     if (quote !== undefined) yield quote;
   }
 }
+/** Preview a fixed voluntary fee followed by a separate effect-play payment.
+ * payManaWithAmakusa can use Akiha's payer group OR Amakusa for one fee;
+ * playBatch can use the remaining eligible providers. A quote cannot spend
+ * the same round-limited credit twice, or fund one fee with both kinds. */
+function canAffordFixedFeeThenEffectPlay(s:GameState,actor:string,fee:number,playQuote:number):boolean {
+  const own=player(s,actor).mana;
+  const actualFee=fixedPlayPaymentQuote(s,actor,fee);
+  const fixedFeeCredit=availableSingleAbilityManaPaymentCredit(s,actor);
+  return actualFee<=own+fixedFeeCredit && actualFee+playQuote<=own+availableManaPaymentCredit(s,actor);
+}
 function canPlayEffectCardCandidate(
   s: GameState,
   playerId: string,
@@ -10973,7 +10986,7 @@ function canPlayEffectCardCandidate(
 ): boolean {
   const policy = effectPlayPolicyFor(sourceZones, allowsFace);
   for (const minimumOwnMana of quotedEffectPlayFaces(s, playerId, cardInstanceId, policy)) {
-    if (extraManaCost <= 0 || quoteOwnManaPayment(s, playerId, extraManaCost + minimumOwnMana) !== undefined) return true;
+    if (extraManaCost <= 0 || canAffordFixedFeeThenEffectPlay(s,playerId,extraManaCost,minimumOwnMana)) return true;
   }
   return false;
 }
