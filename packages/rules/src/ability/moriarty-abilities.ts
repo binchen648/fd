@@ -804,6 +804,10 @@ const PEN_LIVE_RESIDUALS:Readonly<Record<string,string>>={
 const PEN_DELEGATED_CLAUSES:Readonly<Record<string,string>>={
   'sc-parvati-3.trishula-play':'servant.parvati.skill.sc-parvati-3',
   'sc-parvati-3.trishula-defeat':'servant.parvati.skill.sc-parvati-3',
+  'sc-ashwatthama-1.krishna-curse':'servant.ashwatthama.skill.sc-ashwatthama-1',
+  'sc-ashwatthama-1.anger-incarnate':'servant.ashwatthama.skill.sc-ashwatthama-1',
+  'sc-ashwatthama-2.time-turn':'servant.ashwatthama.skill.sc-ashwatthama-2',
+  'sc-ashwatthama-3.dust-to-dust':'servant.ashwatthama.skill.sc-ashwatthama-3',
 };
 export const MORIARTY_NATIVE_DECLARED='moriarty_pen_native_declared';
 const PEN_NATIVE_PROOF='moriarty-pen-native-proof:';

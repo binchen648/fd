@@ -358,6 +358,8 @@ import {
   buildMoriartyDetachDecision,
   buildMoriartyPenDecision,
   getMoriartyAmplifyForSkill,
+  getActiveMoriartyPenCopy,
+  historicalMoriartyDelegatedCopy,
   isEffectiveMoriartyAmplifiedSkill,
   isEffectiveMoriartyPenCopy,
   liveMoriartyNativeCopy,
@@ -4713,7 +4715,8 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
     result.value += 4;
     result.lines.push({ label: AMAKUSA_APPLAUSE_ABILITY, value: result.value });
   }
-  if (source.definitionId === ASHWATTHAMA_S3 && active(s, sourceId)) {
+  if ((source.definitionId === ASHWATTHAMA_S3 || source.definitionId===MORIARTY_S3 &&
+      !!liveMoriartyNativeCopy(s,sourceId,source.controllerPlayerId,ASHWATTHAMA_S3,ASHWATTHAMA_DUST_ABILITY,(st,id)=>Boolean(cardTextSuppressionSource(st,id,battleLocation)))) && active(s, sourceId)) {
     const dustBonus = ashwatthamaDustBonus(s, sourceId);
     if (dustBonus > 0) {
       result.value += dustBonus;
@@ -29749,6 +29752,10 @@ function dispatchCollectedTrigger(s:GameState,t:TriggeredAbility,event:AbilityEv
     if (event.type==='game_start' && event.id===MATCH_START_EVENT_ID && isMandatoryOpeningSource(s,t) &&
         (runtime(s).pendingDecision || runtime(s).responseWindows.length || runtime(s).hostRequests.length)) return;
     if (!s.cards.some(c => c.instanceId === t.cardInstanceId)) return;
+    // A collected copied residual may have closed before its serial turn.
+    // Its historical cursor membership is not permission for a fresh trigger.
+    if(t.abilityId===ASHWATTHAMA_CURSE_ABILITY&&card(s,t.cardInstanceId).definitionId===MORIARTY_S3&&
+      !isNativeAshwatthamaS1Source(s,t.cardInstanceId,t.controllerId,t.abilityId,(st,id)=>Boolean(cardTextSuppressionSource(st,id))))return;
     const a = abilityDefinition(s, t.cardInstanceId, t.abilityId);
     if (isAcceptedBattlePaidCostRefundAbility(a) || isAcceptedOriginStillnessPrintedCostAbility(a)) {
       const terminal = r.pendingBattleTerminalEvent;
@@ -29854,7 +29861,11 @@ export function isCanonicalPostScoringCursorForRestore(s:GameState):boolean {
     const source=s.cards.find(c=>c.instanceId===t.cardInstanceId);
     const dissolved=source?undefined:dissolvedTemporarySource(s,t.cardInstanceId);
     const def=source?definition(s,source.instanceId):dissolved?.controllerId===t.controllerId?r.pack.cards[dissolved.details!.definitionId as string]:undefined;
-    if(!def?.abilities.some(a=>a.id===t.abilityId))return false;
+    if(!def?.abilities.some(a=>a.id===t.abilityId)){
+      const copy=source?.definitionId===MORIARTY_S3&&t.abilityId===ASHWATTHAMA_CURSE_ABILITY?getActiveMoriartyPenCopy(s,source.instanceId):undefined;
+      if(!copy||event.type!=='after_controller_wins_battle'||event.playerId!==t.controllerId||
+        !historicalMoriartyDelegatedCopy(s,t.cardInstanceId,t.controllerId,t.abilityId,copy.receiptId,s.round.roundNumber,r.events.length))return false;
+    }
     seen.add(key);return true;
   })))return false;
   return q.rules.every(rule=>rule&&typeof rule==='object'&&Object.keys(rule).sort().join(',')==='abilityId,controllerId,ruleInstanceId'&&
