@@ -10,7 +10,7 @@ import { cardTextSuppressionSource, musashiEarthTerrain } from '../ability/inter
 import type { GameState } from '../schema/game';
 import type { LocationId } from '../schema/location';
 import { getLocationById } from './map-engine';
-import { groupLocation } from '../ability/moon-merge';
+import { groupLocation, groupedAt } from '../ability/moon-merge';
 
 function modeState(state: GameState): Record<string, unknown> {
   return (state as unknown as { modeState?: Record<string, unknown> }).modeState ?? {};
@@ -67,14 +67,14 @@ function isTerrainSuppressedByAuthoredDuel(state: GameState, battlefieldId: Loca
     const sourceCard = state.cards.find((card) => card.instanceId === ongoing.sourceCardId);
     const controller = state.players.find((player) => player.id === ongoing.controllerId);
     if (!sourceCard || !['field', 'attack_area'].includes(sourceCard.zone) || !runtime.cardState[sourceCard.instanceId]?.active) continue;
-    if (controller?.locationId !== battlefieldId) continue;
+    if (!groupedAt(state, controller?.locationId, battlefieldId)) continue;
     const blocksTerrain = ongoing.ruleModifiers.some((modifier) =>
       modifier.definition.operation === 'ignore' &&
       modifier.definition.rule === 'terrain_and_external_servant_or_npc_effects');
     if (!blocksTerrain) continue;
     if (playerId === ongoing.controllerId) return true;
     const player = state.players.find((candidate) => candidate.id === playerId);
-    if (player?.locationId === battlefieldId) return true;
+    if (groupedAt(state, player?.locationId, battlefieldId) || groupedAt(state, alicePhantom(state, playerId)?.location, battlefieldId)) return true;
   }
   return false;
 }
@@ -99,6 +99,7 @@ function terrainContributionForOwnedSlots(
   terrainSlotIndex: number,
   singleAliceToken: boolean,
   countedSharedRows?: Set<unknown>,
+  includeAliceSharedTerrain = !singleAliceToken,
 ): { value: number; slotIndex: number } | undefined {
   const location = getLocationById(state.map, state.locationConfig, battlefieldId);
   if (!location?.terrainBonuses?.length || isTerrainSuppressedByAuthoredDuel(state, battlefieldId, playerId)) return undefined;
@@ -162,7 +163,7 @@ function terrainContributionForOwnedSlots(
     const values=getLocationById(state.map,state.locationConfig,loc)?.terrainBonuses??[];
     return terrainSlotValues(state,loc,values,playerId)[index]??0;
   };
-  const share=!singleAliceToken&&!!body&&!!phantom&&body!==phantom.location&&!!aliceAscensionSource(state,playerId,ALICE_TERRAIN);
+  const share=includeAliceSharedTerrain&&!!body&&!!phantom&&body!==phantom.location&&!!aliceAscensionSource(state,playerId,ALICE_TERRAIN);
   const sharedBase=!share ? 0 : phantom.location===battlefieldId ? ownedTerrainBase(state,playerId,body) :
     body===battlefieldId ? phantomBase(phantom.location) : 0;
   const presenceBase = !singleAliceToken && !sharesLocalSlots && phantomIndexHere !== undefined ? slotValues[phantomIndexHere] ?? 0 : 0;
@@ -177,8 +178,9 @@ function terrainContributionForOwnedSlots(
 export function terrainContributionAt(
   state: GameState, battlefieldId: LocationId, playerId: string,
   terrainSlotIndex: number, singleAliceToken = false,
+  includeAliceSharedTerrain = !singleAliceToken,
 ): { value: number; slotIndex: number } | undefined {
-  return terrainContributionForOwnedSlots(state, battlefieldId, playerId, terrainSlotIndex, singleAliceToken);
+  return terrainContributionForOwnedSlots(state, battlefieldId, playerId, terrainSlotIndex, singleAliceToken, undefined, includeAliceSharedTerrain);
 }
 
 export function terrainBonusAt(
