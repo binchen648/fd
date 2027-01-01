@@ -9584,12 +9584,19 @@ function validGarethLanceStagingForRestore(s: GameState, stagedByPlayer: Record<
   }
   return true;
 }
-function garethWolfPlayOptions(s: GameState, playerId: string, drawnId: string): Array<{ id: string; label: string }> {
+function garethWolfHasDrawEvidence(s:GameState,playerId:string,drawnId:string,sourceId:string):boolean {
+  return runtime(s).events.some(e=>e.type==='visual_deck_draw_committed' && e.playerId===playerId &&
+    e.sourceCardId===sourceId && e.abilityId==='sc-gareth-2.wolf-sleepless' && e.cardInstanceId===drawnId);
+}
+function garethWolfPlayOptions(s: GameState, playerId: string, drawnId: string, sourceId:string, legacy=false): Array<{ id: string; label: string }> {
   const drawnName = definition(s, drawnId)?.name ?? '刚抽的牌';
-  const canFaceUp = !playFailure(s, playerId, drawnId, false, true, true, true, false, false, false, ['hand'], true, true);
+  const originalFaceUp = !playFailure(s, playerId, drawnId, false, true, true, true, false, false, false, ['hand'], true, true);
+  const converted = !legacy && garethWolfHasDrawEvidence(s,playerId,drawnId,sourceId) ? basicConversionChoice(s,playerId,drawnId) : undefined;
+  const convertedCost = converted ? effectPlayBatchQuote(s,playerId,[converted],effectPlayPolicyFor(['hand'])) : undefined;
+  const canFaceUp = originalFaceUp || convertedCost!==undefined;
   const canFaceDown = !faceDownEffectPlayFailure(s, playerId, drawnId);
   const options: Array<{ id: string; label: string }> = [];
-  if (canFaceUp) options.push({ id: 'face_up', label: `明置打出《${drawnName}》（${cardPlayManaCost(s, drawnId)} 魔力）` });
+  if (canFaceUp) options.push({ id: 'face_up', label: `明置打出《${drawnName}》（${originalFaceUp?cardPlayManaCost(s, drawnId):convertedCost} 魔力）` });
   if (canFaceDown) options.push({ id: 'face_down', label: `暗置打出《${drawnName}》（0 魔力，战场竞争战果-1，下次狼不眠+1）` });
   if (!options.length) options.push({ id: 'skip', label: `无法打出《${drawnName}》（跳过）` });
   return options;
@@ -9599,7 +9606,7 @@ function openGarethWolfPlayDecision(s: GameState, ctx: EffectContext, remainingA
   const handBefore = new Set(ctx.selections['gareth-wolf-hand-before'] ?? []);
   const drawn = s.cards.find(c => c.controllerPlayerId === p.id && c.zone === 'hand' && !handBefore.has(c.instanceId));
   if (!drawn) return;
-  const options = garethWolfPlayOptions(s, p.id, drawn.instanceId);
+  const options = garethWolfPlayOptions(s,p.id,drawn.instanceId,ctx.sourceCardId);
   const decisionCtx: EffectContext = {
     ...ctx,
     selections: { ...ctx.selections, 'gareth-wolf-card': [drawn.instanceId], 'gareth-wolf-field': [p.locationId ?? ''] },
@@ -9646,9 +9653,10 @@ function validGarethWolfPlayDecision(s: GameState, d: PendingDecision): boolean 
       !drawnId || !s.cards.some(c => c.instanceId === drawnId && c.controllerPlayerId === d.controllerId && c.zone === 'hand')) {
     return false;
   }
-  const expectedOptions = garethWolfPlayOptions(s, d.controllerId, drawnId);
-  return exactPlayerArray(d.candidates, expectedOptions.map(o => o.id)) &&
-    exactRestoreValue(d.target, { id: GARETH_WOLF_PLAY, type: 'choice', options: expectedOptions, count: { min: 1, max: 1 } });
+  const matches=(options:Array<{id:string;label:string}>)=>exactPlayerArray(d.candidates,options.map(o=>o.id)) &&
+    exactRestoreValue(d.target,{id:GARETH_WOLF_PLAY,type:'choice',options,count:{min:1,max:1}});
+  return matches(garethWolfPlayOptions(s,d.controllerId,drawnId,d.context.sourceCardId)) ||
+    matches(garethWolfPlayOptions(s,d.controllerId,drawnId,d.context.sourceCardId,true));
 }
 const DISCARD_PLAY_PAYMENT = DISCARD_PAYMENT.id;
 function requiresDiscardPlayPayment(s: GameState, id: string): boolean {
@@ -9705,6 +9713,11 @@ class EffectPlayConversionPrompt extends Error {
 /** Multi-step choice uses the server-owned previous selection, not a newly supplied card id. */
 function effectSelectedHandIds(command:AbilityCommand,pending?:PendingDecision):readonly string[] {
   if(command.type!=='choose_target'||!Array.isArray(command.selectedIds))return [];
+  if(pending?.id===command.decisionId && pending.target.id===GARETH_WOLF_PLAY &&
+      pending.context.abilityId==='sc-gareth-2.wolf-sleepless') {
+    return command.selectedIds.length===1 && command.selectedIds[0]==='face_up' && pending.candidates.includes('face_up')
+      ? pending.context.selections['gareth-wolf-card']??[] : [];
+  }
   if(pending?.id===command.decisionId&&pending.target.id===ARJUNA_BLESSED_HERO_PLAY_TARGET){
     const pickedId=typeof pending.target.pickedCardId==='string'?pending.target.pickedCardId:pending.context.selections.arjunaPickedCard?.[0];
     return pickedId&&command.selectedIds.length===1&&command.selectedIds[0]===`play:${pickedId}`&&pending.candidates.includes(command.selectedIds[0])?[pickedId]:[];
@@ -9719,6 +9732,8 @@ function hasSelectedConversionChoice(s:GameState,actor:string,command:AbilityCom
   const pending=runtime(s).pendingDecision;
   if(pending?.controllerId!==actor||command.type!=='choose_target'||pending.id!==command.decisionId||jinakoConversionGrant(s,actor)===undefined)return false;
   if(pending.target.id===BITEN_MOVE_FACE&&!validBitenMovementDecision(s,pending)||pending.target.id===SKADI_HURRICANE_FACE.id&&!validSkadiHurricaneDecision(s,pending))return false;
+  if(pending.target.id===GARETH_WOLF_PLAY && (!validGarethWolfPlayDecision(s,pending) ||
+      !garethWolfHasDrawEvidence(s,actor,pending.context.selections['gareth-wolf-card']?.[0]??'',pending.context.sourceCardId)))return false;
   return effectSelectedHandIds(command,pending).some(id=>s.cards.some(c=>c.instanceId===id&&c.zone==='hand'&&c.ownerPlayerId===actor&&c.controllerPlayerId===actor)&&!!basicConversionChoice(s,actor,id));
 }
 function selectedNativeBalmungIds(s:GameState,actor:string,command:AbilityCommand,pending?:PendingDecision):readonly string[] {
@@ -32820,6 +32835,9 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         const battlefieldId = d.context.selections['gareth-wolf-field']?.[0] ?? '';
         delete r.pendingDecision;
         if (choice === 'face_up') {
+          if (bitenPaymentTransactions.get(s)?.effectPlay?.selectedIds.includes(drawnId) &&
+              !garethWolfHasDrawEvidence(s,playerId,drawnId,d.context.sourceCardId))
+            reject('illegal_target','Wolf conversion requires its actual drawn card');
           playBatch(s, playerId, [{ type: 'play_card', cardInstanceId: drawnId }], 'effect');
         } else if (choice === 'face_down') {
           playBatch(s, playerId, [{ type: 'play_card', cardInstanceId: drawnId, faceDown: true }], 'effect');
