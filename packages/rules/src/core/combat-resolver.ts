@@ -64,7 +64,7 @@ import { ryuunosukeBlasphemerBattleEffects, settleRyuunosukeBlasphemerBattle, of
 import { isScoredEventCountVpAbility, isAcceptedRoundActiveAttackPaidCostCombatPowerAbility, isAcceptedStaticCombatRewardDistributionAbility } from '../ability/loader';
 import { roundTotalPowerAdjustment } from '../ability/outer-god-life';
 import { mapCombatModifierRulesByColorToken, mapReplaceableAttribute, sameColorTokenAttribute } from '../ability/color-token';
-import { isEffectiveMoriartyAmplifiedSkill } from '../ability/moriarty-abilities';
+import { getMoriartyAmplifyForSkill, isEffectiveMoriartyAmplifiedSkill } from '../ability/moriarty-abilities';
 import { getEffectiveCardAttributes } from '../ability/card-instance-state';
 import { isClimaxRound, logicalDayForPlayer } from './rule-overrides';
 import { alicePhantom, presentInExactField } from '../ability/alice-play-and-loss';
@@ -852,6 +852,8 @@ export function deriveBattleParticipantsFromState(
       const authoredAttackCards: NonNullable<CombatParticipantInput['attackCards']> = [];
       let cardFloorAdjustments: number[] | undefined;
       const authoredPower = authoredAttacks.reduce((sum, card) => {
+        if (state.abilityRuntime!.preventEffects && getMoriartyAmplifyForSkill(state, card.instanceId) &&
+            classifyCardPlay(effectiveCardDefinition(state, card.instanceId)).playKind !== 'attack') return sum;
         if (state.abilityRuntime!.cardState[card.instanceId]?.faceDown ||
             !qualifiesAsBattleAttack(state,card,battlefieldId,classifyCardPlay(effectiveCardDefinition(state, card.instanceId)).playKind==='attack' || isEffectiveMoriartyAmplifiedSkill(state, card.instanceId))) return sum + calculateCardPower(state,card.instanceId).value;
         const tags = getEffectiveCardAttributes(state,card.instanceId,battlefieldId);

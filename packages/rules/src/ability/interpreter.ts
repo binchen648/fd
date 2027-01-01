@@ -1685,7 +1685,11 @@ export function* matchingActiveRuleModifiers(s: GameState, playerId: string, rul
     if (!['skill', 'field', 'attack_area'].includes(card.zone)) continue;
     if (runtime(s).cardState[card.instanceId]?.faceDown === true) continue;
     const cardDefinition = runtime(s).pack.cards[card.definitionId];
-    const abilities = cardDefinition?.abilities ?? [];
+    const hasMoriartyAbilityOverride = Boolean(
+      isEffectiveMoriartyPenCopy(s, card.instanceId, (st, id) => Boolean(cardTextSuppressionSource(st, id, options.battleLocation))) ||
+      isEffectiveMoriartyAmplifiedSkill(s, card.instanceId),
+    );
+    const abilities = hasMoriartyAbilityOverride ? availableCardAbilities(s, card.instanceId) : (cardDefinition?.abilities ?? []);
     // This is only an authored-shape prefilter. Every possible match still goes
     // through the same live suppression, activation, scope and condition checks.
     const ownDefeatIgnore = rule === 'immune_to_defeat' && operation === 'add' && card.controllerPlayerId === playerId;
@@ -4186,8 +4190,17 @@ function printedCardPower(s: GameState, instanceId: string, useEventBase=false, 
   let result: { value: number; lines: CalculationLine[] };
   if (penCopy) {
     const origDef = runtime(s).pack.cards[penCopy.originalDefinitionId];
-    const origEval = evaluateFormulaWithCopyPowerDefault(origDef?.cardFace.basePower ?? 0, s,
-      source.controllerPlayerId, instanceId, {}, {}, true);
+    let origEval: { value: number; lines: CalculationLine[] };
+    try {
+      origEval = evaluateFormulaWithCopyPowerDefault(origDef?.cardFace.basePower ?? 0, s,
+        source.controllerPlayerId, instanceId, {}, {}, true);
+    } catch (error) {
+      if (isUninitializedCardValue(error)) {
+        origEval = { value: 0, lines: [{ label: MORIARTY_PEN_ABILITY, value: 0 }] };
+      } else {
+        throw error;
+      }
+    }
     const ampCard = s.cards.find(c => c.instanceId === penCopy.amplifyCardId);
     const ampDef = ampCard ? runtime(s).pack.cards[ampCard.definitionId] : undefined;
     const ampEval = evaluateFormulaWithCopyPowerDefault(ampDef?.cardFace.basePower ?? 0, s,
@@ -11926,7 +11939,10 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent, ope
   for (const c of s.cards) {
     const sourceDefinition = definition(s, c.instanceId, c);
     let controllerEligible: boolean | undefined;
-    for (const a of (sourceDefinition?.cardType==='command_spell' ? availableCardAbilities(s,c.instanceId) : sourceDefinition?.abilities) ?? []) {
+    const useDynamicAbilities = sourceDefinition?.cardType === 'command_spell' ||
+      Boolean(isEffectiveMoriartyPenCopy(s, c.instanceId, (st, id) => Boolean(cardTextSuppressionSource(st, id))) ||
+      isEffectiveMoriartyAmplifiedSkill(s, c.instanceId));
+    for (const a of (useDynamicAbilities ? availableCardAbilities(s, c.instanceId) : sourceDefinition?.abilities) ?? []) {
       if (!abilitySourceZoneEligible(s, c, a, event)) continue;
       if (!(controllerEligible ??= battleEventControllerEligibleAfterScoring(s, event, c.controllerPlayerId))) continue;
       if (a.activation.trigger === 'after_player_deployed_to_battlefield' && supportsBattlefieldPlacement(sourceDefinition)) {
@@ -13771,6 +13787,11 @@ function reveal(s: GameState, controllerId: string, options: { suppressTriggers?
         if (pl.status !== 'active') continue;
         const s1Id = isNativeMoriartyS1Source(s, pl.id, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
         if (!s1Id) continue;
+        const s1Card = card(s, s1Id);
+        if (s1Card.visibility.scope !== 'public') {
+          s1Card.visibility = { scope: 'public' };
+          recordCardExposure(s, s1Id, 'public', [], true);
+        }
         drawCardsWithAutomaticRecycle(s, context(s, s1Id, MORIARTY_AMPLIFY_ABILITY), 1, []);
         if (!r.pendingDecision) {
           const dec = buildMoriartyAmplifyCardDecision(s, pl.id, s1Id, controllerId, nextId(s, 'moriarty-amp-card'));
@@ -30771,7 +30792,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     if (!hidden && ['field', 'attack_area', 'hand', 'skill'].includes(c.zone)) {
       try {
         const inPlay=c.zone==='attack_area' && isPublic && !audienceDark && active(s,c.instanceId) &&
-          classifyCardPlay(effectiveCardDefinition(s,c.instanceId)).playKind==='attack';
+          (classifyCardPlay(effectiveCardDefinition(s,c.instanceId)).playKind==='attack' || isEffectiveMoriartyAmplifiedSkill(s,c.instanceId));
         const loc=inPlay ? player(s,c.controllerPlayerId).locationId : undefined;
         const environment=loc ? cardBattleEnvironment(s,loc,c.controllerPlayerId,c.instanceId) : 0;
         // A legacy hidden modifier has no public receipt. Do not reveal even its amount through running totals.

@@ -66,9 +66,11 @@ describe('servant.moriarty V3 client projection', () => {
     expect(cardWindow!.title).toContain('邪智的魅力');
     expect((cardWindow?.candidates ?? []).length).toBeGreaterThan(0);
 
-    // Opponent p2 must NOT see Moriarty's private choice window
+    // Opponent p2 and spectator must NOT see Moriarty's private choice window
     const oppFixture = projectSevenAuthoringSessionFixture(session, p2.id);
     expect((oppFixture.interactionWindows ?? []).some(w => w.id === cardDec.id)).toBe(false);
+    const spectatorView = session.projectToClientState('spectator:moriarty-audit');
+    expect((spectatorView.interactionWindows ?? []).some(w => w.id === cardDec.id)).toBe(false);
 
     expect(session.dispatchPlayerAction(p1.id, {
       type: 'choose_target',

@@ -50,7 +50,7 @@ function createMoriartySession(seed = 202701) {
     startingServantIds: [
       'servant.moriarty',
       'servant.drake',
-      'servant.medea',
+      'servant.oberon',
       'servant.achilles',
       'servant.tomoe',
       'servant.kintoki',
@@ -78,11 +78,14 @@ function createMoriartySession(seed = 202701) {
 }
 
 describe('James Moriarty (Archer) native production admission v2', () => {
-  it('S1 Amplify triggers once on first True Name release (never re-triggers on repeat reveal), attaches basic card, and grants additive attrs/power/cost capped at 12', () => {
+  it('S1 Amplify exposes passive S1, triggers once on first True Name release, attaches basic card, enforces 8-mana gate on ability_only skill, and caps cost at 12', () => {
     const session = createMoriartySession(202701);
     const s = session.state;
     const p1 = s.players[0]!;
     const p2 = s.players[1]!;
+
+    const p1S1Before = s.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === MORIARTY_S1)!;
+    expect(p1S1Before.visibility.scope).toBe('owner_only');
 
     // p2 (Drake) performs genuine first True Name release via sc-drake-2
     s.round.prioritySeat = p2.seat;
@@ -91,7 +94,8 @@ describe('James Moriarty (Archer) native production admission v2', () => {
     const handBefore = s.cards.filter(c => c.ownerPlayerId === p1.id && c.zone === 'hand').length;
     playPair(session, p2.id, p2Np.instanceId);
 
-    // Moriarty drew 1, recorded first-release history, and opened MORIARTY_AMPLIFY_CARD_TARGET
+    // F3: passive S1 is exposed to public when it actually affects the game
+    expect(s.cards.find(c => c.instanceId === p1S1Before.instanceId)!.visibility.scope).toBe('public');
     expect(s.cards.filter(c => c.ownerPlayerId === p1.id && c.zone === 'hand').length).toBe(handBefore + 1);
     expect((s.modeState!.moriartyRevealedServants as string[])).toContain(moriartyRevealedServantKey(p2.id, p2.servantCardId));
     const cardDec = s.abilityRuntime!.pendingDecision!;
@@ -113,31 +117,28 @@ describe('James Moriarty (Archer) native production admission v2', () => {
 
     const skillDec = s.abilityRuntime!.pendingDecision!;
     expect(skillDec.target.id).toBe(MORIARTY_AMPLIFY_SKILL_TARGET);
-    // Attach onto Drake's S1 (sc-drake-1)
-    const p2S2 = s.cards.find(c => c.ownerPlayerId === p2.id && c.definitionId === 'servant.drake.skill.sc-drake-1')!;
-    expect(skillDec.candidates).toContain(p2S2.instanceId);
+    const p2S1 = s.cards.find(c => c.ownerPlayerId === p2.id && c.definitionId === 'servant.drake.skill.sc-drake-1')!;
+    expect(skillDec.candidates).toContain(p2S1.instanceId);
     expect(session.dispatchPlayerAction(p1.id, {
       type: 'choose_target',
       decisionId: skillDec.id,
-      selectedIds: [p2S2.instanceId],
+      selectedIds: [p2S1.instanceId],
     }).ok).toBe(true);
 
     expect(s.abilityRuntime!.pendingDecision).toBeUndefined();
     const ampCard = s.cards.find(c => c.instanceId === chosenBasic)!;
     expect(ampCard.zone).toBe('attached');
     expect(ampCard.visibility.scope).toBe('public');
-    expect(getMoriartyAmplifyForSkill(s, p2S2.instanceId)?.amplifyCardId).toBe(chosenBasic);
-    expect(isEffectiveMoriartyAmplifiedSkill(s, p2S2.instanceId)).toBe(true);
+    expect(getMoriartyAmplifyForSkill(s, p2S1.instanceId)?.amplifyCardId).toBe(chosenBasic);
+    expect(isEffectiveMoriartyAmplifiedSkill(s, p2S1.instanceId)).toBe(true);
 
-    // Amplified skill gains additive attributes & additive cost (capped at 12)
-    const attrs = getEffectiveCardAttributes(s, p2S2.instanceId);
+    const attrs = getEffectiveCardAttributes(s, p2S1.instanceId);
     for (const a of (basicDef.cardFace.attributes ?? [])) {
       expect(attrs).toContain(a);
     }
-    const cost = cardManaCost(s, p2S2.instanceId);
-    expect(cost).toBeLessThanOrEqual(12);
+    expect(cardManaCost(s, p2S1.instanceId)).toBeLessThanOrEqual(12);
 
-    // Repeat True Name release (if p2 hides & re-reveals) must NOT re-trigger Moriarty S1
+    // Repeat True Name release must NOT re-trigger Moriarty S1
     advanceAbilityPhase(s, 'action', 3);
     const p2NpLive = s.cards.find(c => c.instanceId === p2Np.instanceId)!;
     p2NpLive.zone = 'skill';
@@ -157,13 +158,13 @@ describe('James Moriarty (Archer) native production admission v2', () => {
     expect(s.cards.filter(c => c.ownerPlayerId === p1.id && c.zone === 'hand').length).toBe(handBeforeRepeat);
   });
 
-  it('S2 Web End: Reckoning steals 1 VP from same-location opponent with active amplified skill, and Deception detaches amplify card into attack area', () => {
+  it('S2 Web End: Reckoning steals 1 VP, Deception detaches into attack area, and Residual closes S2 after battle win', () => {
     const session = createMoriartySession(202702);
     const s = session.state;
     const p1 = s.players[0]!;
     const p2 = s.players[1]!;
 
-    // Trigger S1 Amplify onto p2's S1 (sc-drake-1) via p2's True Name Release sc-drake-2
+    // Amplify p2's S1 (sc-drake-1) via p2's True Name Release sc-drake-2
     s.round.prioritySeat = p2.seat;
     expect(session.dispatchPlayerAction(p2.id, { type: 'skip_normal_move' }).ok).toBe(true);
     const p2Np = s.cards.find(c => c.ownerPlayerId === p2.id && c.definitionId === 'servant.drake.skill.sc-drake-2')!;
@@ -172,10 +173,10 @@ describe('James Moriarty (Archer) native production admission v2', () => {
     const chosenBasic = cardDec.candidates[0]!;
     expect(session.dispatchPlayerAction(p1.id, { type: 'choose_target', decisionId: cardDec.id, selectedIds: [chosenBasic] }).ok).toBe(true);
     const skillDec = s.abilityRuntime!.pendingDecision!;
-    const p2S2 = s.cards.find(c => c.ownerPlayerId === p2.id && c.definitionId === 'servant.drake.skill.sc-drake-1')!;
-    expect(session.dispatchPlayerAction(p1.id, { type: 'choose_target', decisionId: skillDec.id, selectedIds: [p2S2.instanceId] }).ok).toBe(true);
+    const p2S1 = s.cards.find(c => c.ownerPlayerId === p2.id && c.definitionId === 'servant.drake.skill.sc-drake-1')!;
+    expect(session.dispatchPlayerAction(p1.id, { type: 'choose_target', decisionId: skillDec.id, selectedIds: [p2S1.instanceId] }).ok).toBe(true);
 
-    // Round 3 action phase: p1 plays S2 Web End, p2 plays amplified p2S2
+    // Round 3 action phase: p1 plays S2 Web End, p2 plays amplified p2S1
     advanceAbilityPhase(s, 'action', 3);
     s.round.startingSeat = 1;
     s.round.prioritySeat = 1;
@@ -192,10 +193,10 @@ describe('James Moriarty (Archer) native production admission v2', () => {
 
     s.round.prioritySeat = p2.seat;
     expect(session.dispatchPlayerAction(p2.id, { type: 'skip_normal_move' }).ok).toBe(true);
-    playPair(session, p2.id, p2S2.instanceId);
-    expect(s.cards.find(c => c.instanceId === p2S2.instanceId)!.zone).toBe('attack_area');
+    playPair(session, p2.id, p2S1.instanceId);
+    expect(s.cards.find(c => c.instanceId === p2S1.instanceId)!.zone).toBe('attack_area');
 
-    // p1 activates S2 Reckoning: steals 1 VP from p2
+    // Reckoning steals 1 VP from p2
     s.round.prioritySeat = p1.seat;
     const p1VpBefore = s.players.find(p => p.id === p1.id)!.vp;
     const p2VpBefore = s.players.find(p => p.id === p2.id)!.vp;
@@ -207,7 +208,7 @@ describe('James Moriarty (Archer) native production admission v2', () => {
     expect(s.players.find(p => p.id === p1.id)!.vp).toBe(p1VpBefore + 1);
     expect(s.players.find(p => p.id === p2.id)!.vp).toBe(p2VpBefore - 1);
 
-    // Combat phase: p1 activates S2 Deception to detach amplify card into p1's attack_area
+    // Combat phase: Deception detaches amplify card into p1's attack_area
     advanceAbilityPhase(s, 'battle', 3);
     s.round.prioritySeat = p1.seat;
     expect(session.dispatchPlayerAction(p1.id, {
@@ -223,20 +224,30 @@ describe('James Moriarty (Archer) native production admission v2', () => {
       decisionId: detachDec.id,
       selectedIds: [chosenBasic],
     }).ok).toBe(true);
-
     const detached = s.cards.find(c => c.instanceId === chosenBasic)!;
     expect(detached.zone).toBe('attack_area');
     expect(detached.controllerPlayerId).toBe(p1.id);
-    expect(getMoriartyAmplifyForSkill(s, p2S2.instanceId)).toBeUndefined();
+    expect(getMoriartyAmplifyForSkill(s, p2S1.instanceId)).toBeUndefined();
+
+    // Residual: after_controller_wins_battle closes S2 back to skill zone
+    expect(s.cards.find(c => c.instanceId === p1S2.instanceId)!.zone).toBe('attack_area');
+    processAbilityEvent(s, {
+      id: 'moriarty-s2-win-test',
+      type: 'after_controller_wins_battle',
+      playerId: p1.id,
+      locationId: 'miyama_town',
+    });
+    expect(s.cards.find(c => c.instanceId === p1S2.instanceId)!.zone).toBe('skill');
   });
 
-  it('S3 Evil Pen copies inactive amplified X-power skill (sc-drake-3) + amplify power, locks original skill, respects preventEffects suppression, validates all 5 restore ledgers, and discards amplify card at round_end', () => {
+  it('S3 Evil Pen copies inactive amplified X-power skill (sc-drake-3) and card.storedValue X-power skill (sc-oberon-2) without throwing, locks original skill, respects preventEffects, and discards amplify card at round_end', () => {
     const session = createMoriartySession(202703);
     const s = session.state;
     const p1 = s.players[0]!;
     const p2 = s.players[1]!;
+    const p3 = s.players[2]!;
 
-    // Trigger S1 Amplify onto p2's X-power skill sc-drake-3 (movement_distance_this_round * 4)
+    // Amplify p2's X-power skill sc-drake-3 (movement_distance_this_round * 4)
     s.round.prioritySeat = p2.seat;
     expect(session.dispatchPlayerAction(p2.id, { type: 'skip_normal_move' }).ok).toBe(true);
     const p2Np = s.cards.find(c => c.ownerPlayerId === p2.id && c.definitionId === 'servant.drake.skill.sc-drake-2')!;
@@ -249,7 +260,7 @@ describe('James Moriarty (Archer) native production admission v2', () => {
     const skillDec = s.abilityRuntime!.pendingDecision!;
     expect(session.dispatchPlayerAction(p1.id, { type: 'choose_target', decisionId: skillDec.id, selectedIds: [p2S3.instanceId] }).ok).toBe(true);
 
-    // Move to Round 3: start at magic_workshop (unengaged) so p1 can normal_move 1 step to miyama_town
+    // Move to Round 3: start at magic_workshop (unengaged) so p1 normal_moves 1 step to miyama_town
     advanceAbilityPhase(s, 'action', 3);
     s.round.startingSeat = 1;
     s.round.prioritySeat = 1;
@@ -259,13 +270,11 @@ describe('James Moriarty (Archer) native production admission v2', () => {
     }
     initializeActionTurns(s);
 
-    // p1 moves 1 step from magic_workshop to miyama_town so movement_distance_this_round = 1
     const moveRes = session.dispatchPlayerAction(p1.id, { type: 'normal_move', locationId: 'miyama_town' });
     expect(moveRes.ok, JSON.stringify(moveRes.rejection)).toBe(true);
     const movedLoc = s.players.find(p => p.id === p1.id)!.locationId!;
     const p1S3 = s.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === MORIARTY_S3)!;
     playPair(session, p1.id, p1S3.instanceId);
-    // Playing S3 also triggered p1's own first True Name release -> resolve p1's self-amplify decision first if open
     if (s.abilityRuntime!.pendingDecision?.target.id === MORIARTY_AMPLIFY_CARD_TARGET) {
       const d1 = s.abilityRuntime!.pendingDecision!;
       expect(session.dispatchPlayerAction(p1.id, { type: 'choose_target', decisionId: d1.id, selectedIds: [d1.candidates[0]!] }).ok).toBe(true);
@@ -287,12 +296,24 @@ describe('James Moriarty (Archer) native production admission v2', () => {
       selectedIds: [p2S3.instanceId],
     }).ok).toBe(true);
 
-    // Verify S3 Pen Copy evaluates copied X-power (distance 1 * 4 = 4) + ampBp
+    // S3 Pen Copy evaluates copied X-power (distance 1 * 4 = 4) + ampBp
     expect(getActiveMoriartyPenCopy(s, p1S3.instanceId)?.originalSkillId).toBe(p2S3.instanceId);
     expect(isSkillLockedByMoriartyPen(s, p2S3.instanceId)).toBe(true);
     expect(calculateCardPower(s, p1S3.instanceId, 0).value).toBe(4 + ampBp);
 
-    // Verify original skill p2S3 is locked from play this round
+    // B2 regression: copying a card.storedValue X-power skill (sc-oberon-2) must NOT throw uninitialized_card_value
+    const p3OberonS2 = s.cards.find(c => c.ownerPlayerId === p3.id && c.definitionId === 'servant.oberon.skill.sc-oberon-2')!;
+    const savedPen = structuredClone(getActiveMoriartyPenCopy(s, p1S3.instanceId)!);
+    (s.modeState!.moriartyPenCopies as Record<string, unknown>)[p1S3.instanceId] = {
+      round: s.round.roundNumber,
+      originalSkillId: p3OberonS2.instanceId,
+      originalDefinitionId: p3OberonS2.definitionId,
+      amplifyCardId: chosenBasic,
+    };
+    expect(calculateCardPower(s, p1S3.instanceId, 0).value).toBe(0 + ampBp);
+    (s.modeState!.moriartyPenCopies as Record<string, unknown>)[p1S3.instanceId] = savedPen;
+
+    // Original skill p2S3 is locked from play this round
     s.round.prioritySeat = p2.seat;
     expect(session.dispatchPlayerAction(p2.id, { type: 'skip_normal_move' }).ok).toBe(true);
     expect(session.dispatchPlayerAction(p2.id, {
@@ -301,9 +322,7 @@ describe('James Moriarty (Archer) native production admission v2', () => {
       faceDown: false,
     }).ok).toBe(false);
 
-    // preventEffects === true negative check:
-    // S3 Pen Copy must revert to its own printed attrs (敏捷/宝具) and printed base power (11),
-    // and amplified non-attack skill must NOT be treated as an attack by combat-resolver!
+    // preventEffects === true: S3 Pen Copy reverts to printed attrs/power (11)
     s.abilityRuntime!.preventEffects = true;
     const suppressedAttrs = getEffectiveCardAttributes(s, p1S3.instanceId);
     expect(suppressedAttrs).toContain('敏捷');
@@ -316,7 +335,53 @@ describe('James Moriarty (Archer) native production admission v2', () => {
     expect(participantsSuppressed.find(p => p.playerId === p1.id)?.attackCards?.some(a => a.instanceId === p1S1.instanceId)).toBe(false);
     s.abilityRuntime!.preventEffects = false;
 
-    // 5-ledger authoritative restore verification: valid snapshot restores cleanly
+    // Round end: attached amplify card for copied skill is discarded and Pen Copy / lock cleared
+    processAbilityEvent(s, { id: 'moriarty-r3-end', type: 'round_end' });
+    expect(s.cards.find(c => c.instanceId === chosenBasic)!.zone).toBe('discard');
+    expect(getMoriartyAmplifyForSkill(s, p2S3.instanceId)).toBeUndefined();
+    expect(getActiveMoriartyPenCopy(s, p1S3.instanceId)).toBeUndefined();
+    expect(isSkillLockedByMoriartyPen(s, p2S3.instanceId)).toBe(false);
+  });
+
+  it('validates all 5 Moriarty authoritative modeState ledgers on signed restore and rejects each tampered ledger', () => {
+    const session = createMoriartySession(202704);
+    const s = session.state;
+    const p1 = s.players[0]!;
+    const p2 = s.players[1]!;
+
+    // Amplify p2's S3 and activate S3 Evil Pen so all ledgers are populated
+    s.round.prioritySeat = p2.seat;
+    expect(session.dispatchPlayerAction(p2.id, { type: 'skip_normal_move' }).ok).toBe(true);
+    const p2Np = s.cards.find(c => c.ownerPlayerId === p2.id && c.definitionId === 'servant.drake.skill.sc-drake-2')!;
+    const p2S3 = s.cards.find(c => c.ownerPlayerId === p2.id && c.definitionId === 'servant.drake.skill.sc-drake-3')!;
+    playPair(session, p2.id, p2Np.instanceId);
+    const cardDec = s.abilityRuntime!.pendingDecision!;
+    expect(session.dispatchPlayerAction(p1.id, { type: 'choose_target', decisionId: cardDec.id, selectedIds: [cardDec.candidates[0]!] }).ok).toBe(true);
+    const skillDec = s.abilityRuntime!.pendingDecision!;
+    expect(session.dispatchPlayerAction(p1.id, { type: 'choose_target', decisionId: skillDec.id, selectedIds: [p2S3.instanceId] }).ok).toBe(true);
+
+    s.round.prioritySeat = p1.seat;
+    expect(session.dispatchPlayerAction(p1.id, { type: 'skip_normal_move' }).ok).toBe(true);
+    const p1S3 = s.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === MORIARTY_S3)!;
+    playPair(session, p1.id, p1S3.instanceId);
+    if (s.abilityRuntime!.pendingDecision?.target.id === MORIARTY_AMPLIFY_CARD_TARGET) {
+      const d1 = s.abilityRuntime!.pendingDecision!;
+      expect(session.dispatchPlayerAction(p1.id, { type: 'choose_target', decisionId: d1.id, selectedIds: [d1.candidates[0]!] }).ok).toBe(true);
+      const d2 = s.abilityRuntime!.pendingDecision!;
+      expect(session.dispatchPlayerAction(p1.id, { type: 'choose_target', decisionId: d2.id, selectedIds: [d2.candidates[0]!] }).ok).toBe(true);
+    }
+    expect(session.dispatchPlayerAction(p1.id, {
+      type: 'activate_ability',
+      cardInstanceId: p1S3.instanceId,
+      abilityId: MORIARTY_PEN_ABILITY,
+    }).ok).toBe(true);
+    const penDec = s.abilityRuntime!.pendingDecision!;
+    expect(session.dispatchPlayerAction(p1.id, {
+      type: 'choose_target',
+      decisionId: penDec.id,
+      selectedIds: [p2S3.instanceId],
+    }).ok).toBe(true);
+
     const validSnap = session.serializeSession();
     const restoredValid = restoreMatchSession(validSnap, auth);
     expect(getActiveMoriartyPenCopy(restoredValid.state, p1S3.instanceId)?.originalSkillId).toBe(p2S3.instanceId);
@@ -355,13 +420,5 @@ describe('James Moriarty (Archer) native production admission v2', () => {
     const bad5 = structuredClone(validSnap);
     (bad5.state.modeState as Record<string, unknown>).moriartyPenCopies = {};
     expect(() => restoreMatchSession(bad5, auth)).toThrow();
-
-    // Round end: attached amplify card for copied skill is discarded and Pen Copy / lock cleared
-    processAbilityEvent(s, { id: 'moriarty-r3-end', type: 'round_end' });
-    const discardedAmp = s.cards.find(c => c.instanceId === chosenBasic)!;
-    expect(discardedAmp.zone).toBe('discard');
-    expect(getMoriartyAmplifyForSkill(s, p2S3.instanceId)).toBeUndefined();
-    expect(getActiveMoriartyPenCopy(s, p1S3.instanceId)).toBeUndefined();
-    expect(isSkillLockedByMoriartyPen(s, p2S3.instanceId)).toBe(false);
   });
 });

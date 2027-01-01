@@ -126,9 +126,11 @@ export function isEffectiveMoriartyPenCopy(
 ): MoriartyPenCopy | undefined {
   const r = state.abilityRuntime;
   if (!r || r.preventEffects) return undefined;
-  if (isTextSuppressed?.(state, cardInstanceId)) return undefined;
+  const pen = getActiveMoriartyPenCopy(state, cardInstanceId);
+  if (!pen) return undefined;
   if (!isActiveCardSource(state, cardInstanceId)) return undefined;
-  return getActiveMoriartyPenCopy(state, cardInstanceId);
+  if (isTextSuppressed?.(state, cardInstanceId)) return undefined;
+  return pen;
 }
 
 export function isSkillLockedByMoriartyPen(state: GameState, skillInstanceId: string): boolean {
@@ -266,10 +268,12 @@ export function moriartyAmplifyTargetSkills(state: GameState, revealedPlayerId: 
   const pack = state.abilityRuntime?.pack;
   if (!pack) return [];
   const revealedServantId = state.players.find(pl => pl.id === revealedPlayerId)?.servantCardId;
+  const existingAmps = moriartyAmplifies(state);
   return state.cards
     .filter(c =>
       c.ownerPlayerId === revealedPlayerId &&
       c.zone !== 'removed_from_game' &&
+      !existingAmps[c.instanceId] &&
       isRedSkillCard(pack.cards[c.definitionId]) &&
       (!revealedServantId || c.definitionId.startsWith(`${revealedServantId}.skill.`)),
     )
