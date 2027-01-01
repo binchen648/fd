@@ -87,7 +87,7 @@ import { recordCreationDestructionNobleUse } from './event-creation-destruction'
 import { revealProperHumanHistoryOrdinaryEvent } from './event-proper-human-history';
 import { oliveBranchSource, refreshOliveSoulDrag } from './olga-olive-branch';
 import { pushDoNativeLog } from '../do-incremental-capture';
-import { appendProcessedKey, cloneDoExecutionState, doEventsOfType, doHasProcessedEvent, processedKeysWithPrefix, pruneProcessedRound, someProcessedKeyWithPrefix } from '../do-incremental-capture';
+import { appendProcessedKey, cloneDoExecutionState, doEventsOfType, doSomeEventOfType, doFindEventOfType, doHasProcessedEvent, processedKeysWithPrefix, pruneProcessedRound, someProcessedKeyWithPrefix } from '../do-incremental-capture';
 import { commitObservedAbilityVictoryPoints } from './definition-resource-binding-capability';
 import { committedResourceEffect } from '../projection/committed-resource-effect';
 import { commitVictoryPoints } from '../core/victory-point-transaction';
@@ -3117,7 +3117,7 @@ function revealAppliedCardTextSuppressions(s: GameState): void {
     if (!suppressor || suppressor.card.visibility.scope === 'public' ||
         !['hand','skill'].includes(suppressor.card.zone)) continue;
     recordCardExposure(s,suppressor.card.instanceId,'public',[],true);
-    if (!doEventsOfType(runtime(s).events, 'source_card_revealed').some(e => e.type === 'source_card_revealed' &&
+    if (!doSomeEventOfType(runtime(s).events, 'source_card_revealed',e => e.type === 'source_card_revealed' &&
         e.sourceCardId === suppressor.card.instanceId && e.abilityId === suppressor.abilityId)) {
       runtime(s).events.push({type:'source_card_revealed',playerId:suppressor.card.controllerPlayerId,
         sourceCardId:suppressor.card.instanceId,abilityId:suppressor.abilityId});
@@ -3355,7 +3355,7 @@ function copyPrintedProfileDecision(s:GameState,ctx:EffectContext,id:string):Pen
       !event.playedCards?.some(c=>exactRestoreValue(c,{instanceId:source.instanceId,controllerId:ctx.controllerId,
         cardType:definition(s,source.instanceId)?.cardType,faceDown:false}))||
       r.abilityUsage[copyPrintedProfileKey(source.instanceId)]!==undefined||
-      doEventsOfType(r.events,COPY_PRINTED_PROFILE_COMMITTED).some(e=>e.type===COPY_PRINTED_PROFILE_COMMITTED&&e.sourceCardId===source.instanceId))return;
+      doSomeEventOfType(r.events,COPY_PRINTED_PROFILE_COMMITTED,e=>e.type===COPY_PRINTED_PROFILE_COMMITTED&&e.sourceCardId===source.instanceId))return;
   return {id,controllerId:ctx.controllerId,target:structuredClone(target),candidates:profile.options.map(o=>o.id),
     min:1,max:1,context:context(s,source.instanceId,COPY_PRINTED_PROFILE_ABILITY,event),remainingEffects:[]};
 }
@@ -3581,7 +3581,7 @@ function settleConsumedSkillCopyCleanup(s:GameState):void {
 function skillCopyRestoreValid(s:GameState):boolean {
   const r=runtime(s), queue=queuedCopyOffers(s);
   if (!Array.isArray(queue) || queue.length>128 || new Set(queue.map(o=>o.id)).size!==queue.length) return false;
-  const notice=(offer:CopyOffer)=>doEventsOfType(r.events, COPY_NOTICE).find(ev=>ev.type===COPY_NOTICE && ev.triggerEventId===offer.id &&
+  const notice=(offer:CopyOffer)=>doFindEventOfType(r.events, COPY_NOTICE,ev=>ev.type===COPY_NOTICE && ev.triggerEventId===offer.id &&
     ev.sourceCardId===offer.sourceId && ev.playerId===offer.recipientId && ev.visibility===offer.recipientId &&
     ev.cardInstanceId===offer.originalId && ev.controllerId===offer.actorId &&
     ev.details?.round===String(offer.round) && ev.details.originalDefinitionId===offer.definitionId);
@@ -3644,7 +3644,7 @@ function skillCopyRestoreValid(s:GameState):boolean {
     const event=receipts[0]; const original=event?.details?.originalDefinitionId;
     return receipts.length===1 && typeof original==='string' &&
       r.abilityUsage[copyHistoryKey(c.ownerPlayerId,original)]===1 &&
-      doEventsOfType(r.events, COPY_NOTICE).some(mark=>mark.type===COPY_NOTICE && mark.triggerEventId===event!.triggerEventId &&
+      doSomeEventOfType(r.events, COPY_NOTICE,mark=>mark.type===COPY_NOTICE && mark.triggerEventId===event!.triggerEventId &&
         mark.sourceCardId===c.generatedBy && mark.playerId===c.ownerPlayerId && mark.details?.originalDefinitionId===original) &&
       (r.abilityUsage[copyUsageKey(c.instanceId)]??0)<=1 && (r.abilityUsage[copyPlayKey(c.instanceId)]??0)<=1;
   }) && r.ongoingEffects.filter(o=>o.abilityId===USE_STANCE).every(o=> {
@@ -3717,7 +3717,7 @@ export function powerEchoHuntBattlefields(s:GameState):string[] {
   }))];
 }
 function echoHuntResolved(s:GameState,id:string):boolean {
-  return doEventsOfType(runtime(s).events, ECHO_HUNT_SETTLED).some(e=>e.type===ECHO_HUNT_SETTLED && e.triggerEventId===id);
+  return doSomeEventOfType(runtime(s).events, ECHO_HUNT_SETTLED,e=>e.type===ECHO_HUNT_SETTLED && e.triggerEventId===id);
 }
 export function settlePowerEchoHunts(s:GameState,powersByBattlefield:ReadonlyMap<string,Readonly<Record<string,number>>>):void {
   const state=powerEchoState(s);
@@ -3789,7 +3789,7 @@ function isPowerEchoRestoreValid(s:GameState):boolean {
     r.pack.cards[c.definitionId]?.abilities.some(a=>a.id===abilityId && !!a.effects[0] && isPowerEchoAbility(c.definitionId,a,a.effects[0]!)));
   const armed=(entry:{id:string;round:number;sourceId:string;controllerId:string},abilityId:string,selection:string[])=>
     /^power-echo-choice-[1-9]\d*$/.test(entry.id) && entry.round===s.round.roundNumber && ids.has(entry.controllerId) &&
-    sourceExists(entry.sourceId,abilityId) && doEventsOfType(r.events, ECHO_ARMED).some(e=>e.type===ECHO_ARMED && e.triggerEventId===entry.id &&
+    sourceExists(entry.sourceId,abilityId) && doSomeEventOfType(r.events, ECHO_ARMED,e=>e.type===ECHO_ARMED && e.triggerEventId===entry.id &&
       e.abilityId===abilityId && e.playerId===entry.controllerId && e.sourceCardId===entry.sourceId &&
       e.details?.round===String(entry.round) && e.details.selection===JSON.stringify(selection));
   return new Set(state.echoes.map(e=>e.bodyId)).size===state.echoes.length &&
@@ -3798,7 +3798,7 @@ function isPowerEchoRestoreValid(s:GameState):boolean {
     state.echoes.every(e=>/^power-echo-[1-9]\d*$/.test(e.id) && ids.has(e.bodyId) && ids.has(e.controllerId) &&
       e.bodyId!==e.controllerId && Number.isFinite(e.power) && Number.isSafeInteger(e.round) && e.round>=1 &&
       e.round<=s.round.roundNumber && sourceExists(e.sourceId,ECHO_COLLECTION) &&
-      doEventsOfType(r.events, ECHO_CREATED).some(v=>v.type===ECHO_CREATED && v.playerId===e.controllerId && v.sourceCardId===e.sourceId &&
+      doSomeEventOfType(r.events, ECHO_CREATED,v=>v.type===ECHO_CREATED && v.playerId===e.controllerId && v.sourceCardId===e.sourceId &&
         v.battlefieldId===e.battlefieldId && v.details?.echoId===e.id && v.details.bodyId===e.bodyId &&
         v.details.round===String(e.round) && v.details.power===String(e.power))) &&
     state.claims.every(c=>Array.isArray(c.targets) && Array.isArray(c.departed) && c.targets.length>0 &&
@@ -5965,7 +5965,7 @@ export function originalServantSkillFacePower(s:GameState,ownerId:string,faceUp:
       !('initialZone' in def)||def.initialZone!=='skill')continue;
     const seed=c.instanceId===ownerId+'-'+c.definitionId&&!c.generatedBy;
     const replaced=!!c.generatedBy&&/^servant-replace-skill-[1-9][0-9]*$/.test(c.instanceId)&&
-      doEventsOfType(r.events, 'servant_replaced').some(event=>event.type==='servant_replaced'&&event.playerId===ownerId&&event.sourceCardId===c.generatedBy);
+      doSomeEventOfType(r.events, 'servant_replaced',event=>event.type==='servant_replaced'&&event.playerId===ownerId&&event.sourceCardId===c.generatedBy);
     if((seed||replaced)&&skillCurrentlyFaceUp(s,c)===faceUp)counted.add(c.definitionId);
   }
   return Math.min(6,2*counted.size);
@@ -7253,7 +7253,7 @@ function battlefieldPlacementFailure(s: GameState, ctx: EffectContext, a: Author
           !locId || !getEnabledLocations(s.map,s.locationConfig).some(l=>l.id===locId))
         return 'Tear of the Star must be placed at the native controller’s enabled location';
       if (target.zone==='skill') {
-        if (doEventsOfType(runtime(s).events,'altera_orbital_strike_entered').some(e=>e.type==='altera_orbital_strike_entered'&&e.cardInstanceId===target.instanceId))
+        if (doSomeEventOfType(runtime(s).events,'altera_orbital_strike_entered',e=>e.type==='altera_orbital_strike_entered'&&e.cardInstanceId===target.instanceId))
           return 'An already joined Tear cannot be placed again';
       } else if (target.zone!=='field'||!planAlteraTearRelocation(s,target,source,locId))
         return 'Tear of the Star requires a live prior physical placement and a new native destination';
@@ -7637,7 +7637,7 @@ function restoreCarmillaOwnership(s:GameState,round:number):void {
     if (r.abilityUsage[key]!==1) continue;
     delete r.abilityUsage[key];
     // Return only control still attributable to this lease, and never modify physical owner.
-    const event=doEventsOfType(r.events, 'carmilla_torture_combat_resolved').find(e=>e.type==='carmilla_torture_combat_resolved' && e.abilityId===CARMILLA_TORTURE &&
+    const event=doFindEventOfType(r.events, 'carmilla_torture_combat_resolved',e=>e.type==='carmilla_torture_combat_resolved' && e.abilityId===CARMILLA_TORTURE &&
       e.cardInstanceId===c.instanceId && e.details?.round===String(round) && e.playerId===c.controllerPlayerId);
     if (event) c.controllerPlayerId=c.ownerPlayerId;
   }
@@ -7974,7 +7974,7 @@ function canChooseBattleLossWaiver(s: GameState, sourceId: string, a: AuthoringA
       event.id !== battleLossWaiverEventId(s.round.roundNumber, event.battlefieldId, source.controllerPlayerId) ||
       event.resultId !== `battle-result:${s.round.roundNumber}:${event.battlefieldId}` ||
       !isHighestPowerBattleLoser(event, source.controllerPlayerId) ||
-      doEventsOfType(r.events, BATTLE_LOSS_WAIVER_RECEIPT).some(entry => entry.type === BATTLE_LOSS_WAIVER_RECEIPT && entry.triggerEventId === event.id)) return false;
+      doSomeEventOfType(r.events, BATTLE_LOSS_WAIVER_RECEIPT,entry => entry.type === BATTLE_LOSS_WAIVER_RECEIPT && entry.triggerEventId === event.id)) return false;
   return !s.battleResults.some(result => result.battlefieldId === event.battlefieldId);
 }
 
@@ -9622,7 +9622,7 @@ function roundTableBeachWaivesPlayMana(s: GameState, id: string): boolean {
   const r = runtime(s);
   let originalId = physical.definitionId;
   if (isSkillCopyId(id)) {
-    const receipt = doEventsOfType(r.events, SKILL_COPY_CREATED).find(e => e.type === SKILL_COPY_CREATED && e.cardInstanceId === id &&
+    const receipt = doFindEventOfType(r.events, SKILL_COPY_CREATED,e => e.type === SKILL_COPY_CREATED && e.cardInstanceId === id &&
       e.sourceCardId === physical.generatedBy && e.playerId === physical.ownerPlayerId);
     const origin = receipt?.details?.originalDefinitionId;
     if (typeof origin !== 'string') return false;
@@ -9766,7 +9766,7 @@ function siegBalmungCounter(s:GameState,actor:string,counterId:string){
   const source=s.cards.find(row=>row.instanceId===c.generatedBy),p=player(s,actor);
   if(!source||!isSiegBalmung(s,source.instanceId)||p.status!=='active'||s.round.prioritySeat!==p.seat||
      useCategoryForbidden(s,actor,counterId)||
-     !doEventsOfType(r.events, 'sieg_balmung_counter_granted').some(e=>e.type==='sieg_balmung_counter_granted'&&e.cardInstanceId===counterId&&e.playerId===actor&&
+     !doSomeEventOfType(r.events, 'sieg_balmung_counter_granted',e=>e.type==='sieg_balmung_counter_granted'&&e.cardInstanceId===counterId&&e.playerId===actor&&
        e.sourceCardId===source.instanceId&&e.controllerId===source.ownerPlayerId&&e.details?.round===String(round))||
      !r.attackPlayFacts?.some(e=>e.round===round&&e.instanceId===source.instanceId&&e.playerId===source.ownerPlayerId&&!e.faceDown))return;
   const owner=player(s,source.ownerPlayerId), group=p.locationId&&groupLocation(s,p.locationId);
@@ -14356,7 +14356,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (a.id!==DAN_SEED || host.definitionId!==DAN_ASCENSION || host.ownerPlayerId!==p.id ||
           !host.generatedBy || ctx.event?.type!=='after_master_ascension_unlocked' ||
           ctx.event.playerId!==p.id || ctx.event.sourceCardId!==host.instanceId ||
-          doEventsOfType(r.events, 'dan_supply_seeded').some(e=>e.type==='dan_supply_seeded' && e.sourceCardId===host.instanceId)) return;
+          doSomeEventOfType(r.events, 'dan_supply_seeded',e=>e.type==='dan_supply_seeded' && e.sourceCardId===host.instanceId)) return;
       host.visibility={scope:'public'};
       (r.cardState[host.instanceId]??={active:false,faceDown:false,playedRound:s.round.roundNumber}).faceDown=false;
       recordCardExposure(s,host.instanceId,'public',[],true);
@@ -19560,7 +19560,7 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
           s.players.some(p=>p.id===loan.ownerId) && s.players.some(p=>p.id===loan.controllerId) &&
           Array.isArray(loan.attributes) && loan.attributes.every(attr=>typeof attr==='string') &&
           r.pack.cards[source.definitionId]?.abilities.some(a=>isAmakusaBorrowAbility(source.definitionId,a)) &&
-          doEventsOfType(r.events, 'borrowed_attack_added').some(e=>e.type==='borrowed_attack_added' && e.playerId===loan.controllerId && e.sourceCardId===loan.sourceId &&
+          doSomeEventOfType(r.events, 'borrowed_attack_added',e=>e.type==='borrowed_attack_added' && e.playerId===loan.controllerId && e.sourceCardId===loan.sourceId &&
             e.abilityId===AMAKUSA_BORROW_ABILITY && e.cardInstanceId===loan.borrowedId && e.details?.ownerId===loan.ownerId &&
             e.details?.round===String(loan.round) && e.details?.attributes===JSON.stringify(loan.attributes));
       }))) return false;
@@ -19609,7 +19609,7 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
             s.cards.some(origin=>origin.instanceId===row.affectedCardId && origin.definitionId===c.definitionId &&
               canMakeMeltInfectionCopy(origin,r.pack.cards[origin.definitionId])) &&
             s.cards.some(source=>source.instanceId===row.sourceCardId && source.definitionId===MELT_ABSORB_CARD) &&
-            doEventsOfType(r.events, 'melt_infected_copy_created').some(event=>event.type==='melt_infected_copy_created' && event.cardInstanceId===c.instanceId &&
+            doSomeEventOfType(r.events, 'melt_infected_copy_created',event=>event.type==='melt_infected_copy_created' && event.cardInstanceId===c.instanceId &&
               event.sourceCardId===row.sourceCardId && event.abilityId===MELT_ABSORB && event.playerId===row.controllerId &&
               event.details?.originalId===row.affectedCardId && event.details?.originalDefinitionId===c.definitionId &&
               event.details?.round===String(row.dueRound));
@@ -19618,7 +19618,7 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
         !meltCopies.some(host=>host.definitionId===ENKIDU_ARMAMENT_CARD && c.zone===enkiduStackZone(host.instanceId) &&
           c.ownerPlayerId===host.ownerPlayerId && c.controllerPlayerId===host.controllerPlayerId &&
           r.pack.cards[c.definitionId]?.cardType==='basic_attack' && !r.cardState[c.instanceId]?.temporaryAttack &&
-          doEventsOfType(r.events, 'melt_armament_card_stacked').some(e=>e.type==='melt_armament_card_stacked' && e.abilityId===ENKIDU_ARMAMENT_STACK &&
+          doSomeEventOfType(r.events, 'melt_armament_card_stacked',e=>e.type==='melt_armament_card_stacked' && e.abilityId===ENKIDU_ARMAMENT_STACK &&
             e.playerId===c.ownerPlayerId && e.cardInstanceId===c.instanceId && e.sourceCardId===host.instanceId &&
             e.details?.round===String(s.round.roundNumber) && e.visibility===c.ownerPlayerId)))) return false;
     if (s.cards.some(c => c.definitionId === DON_LANCE && donLanceHasGrowth(s,c) &&
@@ -19727,10 +19727,10 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
         c.generatedBy === binding.sourceCardId && r.pack.cards[c.definitionId]?.abilities.some(isBishamontenSealUse)) : undefined;
       return !!source && !!ability && (reverse
         ? !!supplement && binding.issuerPlayerId !== original && isBishamontenSealGrant(source.definitionId, ability) &&
-          doHasProcessedEvent(r.processedEvents, grantEventId) && doEventsOfType(r.events, 'ruler_seal_granted').some(event => event.type === 'ruler_seal_granted' &&
+          doHasProcessedEvent(r.processedEvents, grantEventId) && doSomeEventOfType(r.events, 'ruler_seal_granted',event => event.type === 'ruler_seal_granted' &&
             event.sourceCardId === binding.sourceCardId && event.abilityId === binding.abilityId && event.triggerEventId === grantEventId &&
             event.playerId === binding.issuerPlayerId && event.controllerId === original)
-        : (isRulerSealBindingSemantic(ability)||isArrowGrant(ability) && doEventsOfType(r.events, 'ruler_seal_granted').some(e=>e.type==='ruler_seal_granted' && e.abilityId===ability.id && e.sourceCardId===source.instanceId && e.playerId===original && e.controllerId===binding.issuerPlayerId))) && playerIds.has(binding.boundPlayerId) &&
+        : (isRulerSealBindingSemantic(ability)||isArrowGrant(ability) && doSomeEventOfType(r.events, 'ruler_seal_granted',e=>e.type==='ruler_seal_granted' && e.abilityId===ability.id && e.sourceCardId===source.instanceId && e.playerId===original && e.controllerId===binding.issuerPlayerId))) && playerIds.has(binding.boundPlayerId) &&
         binding.grantedRound <= s.round.roundNumber &&
         (binding.spent
           ? binding.spentRound !== undefined && binding.spentRound >= binding.grantedRound && binding.spentRound <= s.round.roundNumber
@@ -20972,7 +20972,7 @@ function directSealSpec(s:GameState,id:string,actor:string,spent=false){
  if(temporary){
    if(src.definitionId!==SION_RULER_EX || src.controllerPlayerId!==actor || !trainedClassExOriginalName(s,src) ||
       !grant.effects.some(e=>e.type==='sion_temporary_ruler_seal') || s.round.roundNumber!==b.grantedRound ||
-      !doEventsOfType(r.events, 'ruler_seal_granted').some(e=>e.type==='ruler_seal_granted' && e.details?.bindingId===b.id &&
+      !doSomeEventOfType(r.events, 'ruler_seal_granted',e=>e.type==='ruler_seal_granted' && e.details?.bindingId===b.id &&
         e.details?.round===String(b.grantedRound) && e.sourceCardId===src.instanceId &&
         e.abilityId===SION_RULER_GRANT && e.controllerId===actor && e.playerId===b.boundPlayerId)) return undefined;
  } else if(reverse?!isBishamontenSealGrant(src.definitionId,grant):(!isRulerSealBindingSemantic(grant)&&!isArrowGrant(grant))||src.controllerPlayerId!==actor) return undefined;
@@ -21011,7 +21011,7 @@ function newRulerSealSpec(s:GameState,id:string,actor:string){
    return p.servantCardId==='servant.amor'&&src.definitionId===native&&src.instanceId===actor+'-'+native&&
      src.ownerPlayerId===actor&&!src.generatedBy&&r.pack.characters?.[p.servantCardId]?.cardIds.includes(native)===true&&
      (r.pack.cards[native] as ExecutableCardDefinition|undefined)?.ownerId===p.servantCardId&&
-     doEventsOfType(r.events,'ruler_seal_granted').some(e=>e.sourceCardId===src.instanceId&&e.abilityId===grant.id&&
+     doSomeEventOfType(r.events,'ruler_seal_granted',e=>e.sourceCardId===src.instanceId&&e.abilityId===grant.id&&
        e.controllerId===actor&&e.playerId===original&&e.triggerEventId!==undefined&&doHasProcessedEvent(r.processedEvents,e.triggerEventId))?spec:undefined;
  }
  return canStartRulerSealGrant(s,actor,src,grant)?spec:undefined;
@@ -24099,7 +24099,7 @@ function danSupplyChoices(s: GameState, ctx: EffectContext): CardInstance[] {
   const host=s.cards.find(c=>c.instanceId===ctx.sourceCardId);
   if (!host || host.definitionId!==DAN_ASCENSION || host.zone!=='skill' || host.ownerPlayerId!==ctx.controllerId ||
       host.controllerPlayerId!==ctx.controllerId || ctx.abilityId!==DAN_PLAY || !host.generatedBy ||
-      !doEventsOfType(runtime(s).events, 'dan_supply_seeded').some(e=>e.type==='dan_supply_seeded' && e.sourceCardId===host.instanceId)) return [];
+      !doSomeEventOfType(runtime(s).events, 'dan_supply_seeded',e=>e.type==='dan_supply_seeded' && e.sourceCardId===host.instanceId)) return [];
   const stack=danSupplyZone(host.instanceId);
   return s.cards.filter(c=>c.zone===stack && c.generatedBy===host.instanceId && c.ownerPlayerId===ctx.controllerId &&
     (DAN_SUPPLY as readonly string[]).includes(c.definitionId) &&
@@ -24110,7 +24110,7 @@ function danSupplyChoices(s: GameState, ctx: EffectContext): CardInstance[] {
 function danSupplyReplacementWasPaid(s: GameState, ctx: EffectContext): boolean {
   return ctx.abilityId===DAN_PLAY && s.cards.some(c=>c.instanceId===ctx.sourceCardId &&
     c.definitionId===DAN_ASCENSION && c.ownerPlayerId===ctx.controllerId) &&
-    doEventsOfType(runtime(s).events, 'dan_supply_played').some(e=>e.type==='dan_supply_played' && e.abilityId===DAN_PLAY &&
+    doSomeEventOfType(runtime(s).events, 'dan_supply_played',e=>e.type==='dan_supply_played' && e.abilityId===DAN_PLAY &&
       e.sourceCardId===ctx.sourceCardId && e.playerId===ctx.controllerId && e.details?.round===String(s.round.roundNumber) &&
       s.cards.some(c=>c.instanceId===e.cardInstanceId && c.generatedBy===ctx.sourceCardId));
 }
@@ -25038,7 +25038,7 @@ function ownerDeckGrantPrefixCommitted(s:GameState,ctx:EffectContext,a:Authoring
   if(mods.length!==1 || !/^created-total-power-[1-9][0-9]*$/.test(mods[0]!.id)) return false;
   const serial=Number(mods[0]!.id.slice('created-total-power-'.length));
   if(s.cards.some(c=>c.generatedBy===ctx.sourceCardId&&c.definitionId===String(a.effects[4]!.cardId)&&/^created-[1-9][0-9]*$/.test(c.instanceId)&&Number(c.instanceId.slice('created-'.length))>serial)) return false;
-  return !doEventsOfType(r.events,'visual_card_transition_committed').some(e=>e.type==='visual_card_transition_committed'&&e.sourceCardId===ctx.sourceCardId&&e.abilityId===ctx.abilityId&&
+  return !doSomeEventOfType(r.events,'visual_card_transition_committed',e=>e.type==='visual_card_transition_committed'&&e.sourceCardId===ctx.sourceCardId&&e.abilityId===ctx.abilityId&&
     e.fromZone==='outside_game'&&e.toZone==='deck'&&typeof e.cardInstanceId==='string'&&
     /^created-[1-9][0-9]*$/.test(e.cardInstanceId)&&Number(e.cardInstanceId.slice('created-'.length))>serial);
 }
@@ -26376,7 +26376,7 @@ function akashaActiveOverload(s: GameState,c: CardInstance,id:string):boolean {
   return c.zone==='attack_area' && c.ownerPlayerId===id && c.controllerPlayerId===id &&
     c.visibility.scope==='public' && !!cs?.active && !cs.faceDown &&
     (akashaPermanent(s,c,id) || (akashaTemporary(s,c) && cs.playedRound===s.round.roundNumber &&
-      doEventsOfType(r.events, 'akasha_overload_joined').some(e=>e.type==='akasha_overload_joined' && e.cardInstanceId===c.instanceId && e.playerId===id)));
+      doSomeEventOfType(r.events, 'akasha_overload_joined',e=>e.type==='akasha_overload_joined' && e.cardInstanceId===c.instanceId && e.playerId===id)));
 }
 function akashaKenpoQuote(s:GameState,sourceId:string,a:AuthoringAbility):{cards:CardInstance[];amount:number}|undefined {
   const src=s.cards.find(c=>c.instanceId===sourceId),r=runtime(s);
@@ -28188,7 +28188,7 @@ export function validBattleLoserSetAsideSkills(s: GameState): boolean {
         result.winners.includes(entry.originalOwnerId) ||
         ![entry.issuerPlayerId,entry.originalOwnerId].every(id => result.battleParticipantIds.includes(id)) ||
         result.resultId !== entry.resultId ||
-        !doEventsOfType(r.events, 'battle_loser_skill_set_aside').some(event => event.type === 'battle_loser_skill_set_aside' && event.sourceCardId === entry.sourceCardId &&
+        !doSomeEventOfType(r.events, 'battle_loser_skill_set_aside',event => event.type === 'battle_loser_skill_set_aside' && event.sourceCardId === entry.sourceCardId &&
           event.abilityId === entry.abilityId && event.resultId === entry.resultId && event.cardInstanceId === entry.targetCardId &&
           event.playerId === entry.originalOwnerId && event.fromZone === 'skill' && event.toZone === 'removed_from_game')) return false;
     seenTargets.add(entry.targetCardId);

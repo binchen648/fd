@@ -4,7 +4,7 @@ import {projectCurrentPlayerPowers} from '../../src/core/combat-resolver';
 import {advanceAbilityPhase,getLegalActions,processAbilityEvent} from '../../src/ability/interpreter';
 import type {AbilityCommand} from '../../src/ability/types';
 import {MatchSession,restoreMatchSession} from '../../src/match-session';
-import {doHasProcessedEvent} from '../../src/do-incremental-capture';
+import {cloneDoExecutionState,commitDoExecutionLedger,doHasProcessedEvent} from '../../src/do-incremental-capture';
 
 const auth={persistenceSecret:'amor-caren-receipt',persistenceScope:'amor-caren-receipt'};
 const sourceLove='servant.amor.skill.sc-amor-3';
@@ -168,8 +168,8 @@ it('Alice only can recover a private confirmed Tesla mana receipt, with no place
 
 const arrow='servant.amor.skill.sc-amor-2';
 const reward='sc-amor-2.reward-at-end';
-function arrowMatch(seed=17, declared=true, spent=true) {
-  const m=setup(['servant.astolfo','servant.amor','servant.diarmuid'],'master.bazett',seed);
+function arrowMatch(seed=17, declared=true, spent=true, fixedRoom?:MatchSession) {
+  const m=fixedRoom??setup(['servant.astolfo','servant.amor','servant.diarmuid'],'master.bazett',seed);
   for(const p of m.state.players){p.mana=25;p.locationId=['p1','p2','p3'].includes(p.id)?'miyama_town':'recon';}
   play(m,'p2',['servant.amor.skill.sc-amor-1',arrow]);
   issuer(m,'p2','servant.amor.skill.sc-amor-1');
@@ -265,3 +265,49 @@ it('consumes a native Golden Arrow reward using its actual awarded binding after
   send(resumed,'p2',{type:'choose_target',decisionId:resumed.state.abilityRuntime!.pendingDecision!.id,selectedIds:['lock_movement']});
   expect(resumed.state.abilityRuntime!.rulerSealBindings.find(x=>x.id===b.id)?.spent).toBe(true);
 });
+it('Golden Arrow native grant cannot be witnessed by a different event with the same receipt fields in ordinary or DO reads',()=>{
+  const fixed=new MatchSession({...auth, seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,
+    humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],
+    startingMasterIds:['master.alice','master.bazett','master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou'],
+    startingServantIds:['servant.astolfo','servant.amor','servant.diarmuid','servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt']});
+  for(let i=0;i<24;i++){
+    const {pendingDecision:d,responseWindows:[w]}=fixed.state.abilityRuntime!;
+    if(!d&&!w)break;
+    if(d)send(fixed,d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)});
+    else send(fixed,w!.controllerId,{type:'decline_this_window',windowId:w!.id});
+  }
+  for(const p of fixed.state.players){p.locationId='miyama_town';p.mana=12;p.vp=20;}
+  fixed.state.eventPlacements=[];fixed.state.currentSituationModifiers=[];
+  fixed.state.modeState={...fixed.state.modeState,closedLocations:[],cardPlayForbids:[]};
+  const {m,id}=arrowMatch(17,true,true,fixed);settleArrow(m);
+  const d=m.state.abilityRuntime!.pendingDecision!;
+  expect(d.context.abilityId).toBe(reward);
+  send(m,'p2',{type:'choose_target',decisionId:d.id,selectedIds:['p3']});
+  const r=m.state.abilityRuntime!,binding=r.rulerSealBindings.find(b=>b.abilityId===reward&&b.sourceCardId===id)!;
+  const trueReceipt=r.events.find(e=>e.type==='ruler_seal_granted'&&e.abilityId===reward&&e.sourceCardId===id)!;
+  expect(binding).toBeDefined();expect(trueReceipt.triggerEventId).toBeDefined();
+  expect(doHasProcessedEvent(r.processedEvents,trueReceipt.triggerEventId!)).toBe(true);
+  // The exact native receipt is still present. An unrelated event with identical fields is harmless.
+  r.events.push({...structuredClone(trueReceipt),type:'ability_resolution_feedback'});
+  const snapshot=m.serializeSession();
+  const command={type:'use_ruler_seal_binding',bindingId:binding.id} as const;
+  const genuine=restoreMatchSession(snapshot,auth);lead(genuine,'p2','action');
+  const indexed=cloneDoExecutionState(genuine.state,true)!;commitDoExecutionLedger(indexed);
+  expect(getLegalActions(genuine.state,'p2')).toContainEqual(expect.objectContaining(command));
+  expect(getLegalActions(indexed,'p2')).toContainEqual(expect.objectContaining(command));
+  send(genuine,'p2',command);
+  send(genuine,'p2',{type:'choose_target',decisionId:genuine.state.abilityRuntime!.pendingDecision!.id,selectedIds:['lock_movement']});
+  expect(genuine.state.abilityRuntime!.rulerSealBindings.find(b=>b.id===binding.id)?.spent).toBe(true);
+
+  // Bounded negative provenance test, not a claim of a reachable invalid signed game.
+  const wrong=restoreMatchSession(snapshot,auth);
+  const receipt=wrong.state.abilityRuntime!.events.find(e=>e.type==='ruler_seal_granted'&&e.abilityId===reward&&e.sourceCardId===id)!;
+  receipt.type='ability_resolution_feedback';
+  expect(()=>restoreMatchSession(wrong.serializeSession(),auth)).toThrow();
+  lead(wrong,'p2','action');const before=structuredClone(wrong.getState());
+  const wrongIndexed=cloneDoExecutionState(wrong.state,true)!;commitDoExecutionLedger(wrongIndexed);
+  expect(getLegalActions(wrong.state,'p2')).not.toContainEqual(expect.objectContaining(command));
+  expect(getLegalActions(wrongIndexed,'p2')).not.toContainEqual(expect.objectContaining(command));
+  expect(wrong.dispatchPlayerAction('p2',command).ok).toBe(false);
+  expect(wrong.getState()).toEqual(before);
+},30000);
