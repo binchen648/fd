@@ -141,6 +141,10 @@ it.each(['arjuna','chloe','chloeClosed'] as const)('a genuinely amplified copied
      send('p1',{type:'choose_target',decisionId:d.id,selectedIds:[special!.instanceId]});
      expect(s.abilityRuntime!.cardState[pen]!.active).toBe(false);
      expect(hasChloeProjectionMagicActive(s,'p1')).toBe(true);
+     for(const viewer of ['p1','p4','spectator:closed-pen']){
+       const projected=room.projectToClientState(viewer).view.cards.find(c=>c.instanceId===pen);
+       expect(projected?.copiedSkillArtDefinitionId).toBeUndefined();
+     }
      room=restoreMatchSession(room.serializeSession(),auth);s=room.state;
    }
    const vpBefore=s.players.find(p=>p.id==='p1')!.vp;

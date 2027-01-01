@@ -31218,6 +31218,24 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
         });
       }
     }
+    // Public attachment relation and copied face use the same audience as normal cards.
+    // Never expose an unselected hand card, a private target, or an inactive historical Pen.
+    const visibleMoriartyFace=!hidden&&!audienceDark&&(own||isPublic);
+    const penFace=visibleMoriartyFace&&c.definitionId===MORIARTY_S3?
+      isEffectiveMoriartyPenCopy(s,c.instanceId,(st,id)=>Boolean(cardTextSuppressionSource(st,id))):undefined;
+    const originalPenCard=penFace?s.cards.find(x=>x.instanceId===penFace.originalSkillId):undefined;
+    const originalPenAudience=originalPenCard&&audience.read(originalPenCard);
+    const publicPenFace=penFace&&originalPenAudience&&!originalPenAudience.hidden&&originalPenAudience.isPublic?
+      r.pack.cards[penFace.originalDefinitionId]:undefined;
+    const amplify=visibleMoriartyFace?getMoriartyAmplifyForSkill(s,c.instanceId):undefined;
+    const amplifyCardId=publicPenFace?penFace!.amplifyCardId:amplify?.amplifyCardId;
+    const amplifyCard=amplifyCardId?s.cards.find(x=>x.instanceId===amplifyCardId&&x.visibility.scope==='public'):undefined;
+    const publicAmplify=amplifyCard&&(publicPenFace||amplifyCard.zone==='attached')?r.pack.cards[amplifyCard.definitionId]:undefined;
+    if(publicAmplify){
+      rawCardTokens.push({id:'moriarty-amplify:'+c.instanceId,labelZh:'增幅',stacks:1,tone:'buff',visibility:'public',cleanup:'manual',iconKey:'power',
+        summaryZh:`增幅牌：${publicAmplify.name}
+此牌获得增幅牌的威力、魔力消耗与效果。`});
+    }
     const cardTokens = rawCardTokens.length ? rawCardTokens : undefined;
     const residualMeta = !hidden ? projectCardResidualMeta(s, c) : undefined;
     const copiedSkillArtDefinitionId=!hidden&&isSkillCopyId(c.instanceId)&&(own||isPublic&&!audienceDark)?publicCopiedSkillArt(s,c):undefined;
@@ -31259,6 +31277,11 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
         effectiveName:definition(s,c.instanceId)!.name,
         grantedRulesText:definition(s,c.instanceId)!.abilities.map(a=>a.printedClause).concat('每局游戏限一次').join('\n'),
       } : {}),
+      ...(publicPenFace?{
+        copiedSkillArtDefinitionId:publicPenFace.id,effectiveName:'复制·'+publicPenFace.name,
+        grantedRulesText:[projectedCardPrintedText(publicPenFace,r.pack.contentIdentity?.definitionHash),
+          ...(publicAmplify?[projectedCardPrintedText(publicAmplify,r.pack.contentIdentity?.definitionHash)]:[])].filter(Boolean).join('\n'),
+      }:{}),
       ...(!hidden && (hasStoryLuck(s,c.instanceId)||hasCrownLuck(s,c.instanceId)) ? { effectiveName: '幸运',
         ...(!LUCK_IDS.includes(c.definitionId) ? { grantedRulesText: GRANTED_LUCK_TEXT } : {}) } : {}),
       ...(!hidden && c.definitionId==='master.chaos.skill.s17' && own && contestSeals ? {
