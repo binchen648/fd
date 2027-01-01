@@ -93,3 +93,48 @@ it.each([[1,false,2],[1,true,0],[2,false,4],[2,true,2]] as const)(
   expect(player(m,'p1').vp).toBe(before);
   expect(m.battleHistory).toEqual(history);
 });
+
+it.each([false,true])('retires a genuinely armed Medusa pending defeat only when Astolfo closes that source before battlefield settlement (closed=%s)',closed=>{
+  let m=createPostOpeningSession({persistenceSecret:auth.persistenceSecret,persistenceScope:auth.persistenceScope,
+    seed:20260904,preserveRosterOrder:true,humanPlayerIds:humans,
+    startingMasterIds:['master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.medusa','servant.astolfo','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe']});
+  const s=m.state;
+  Object.assign(s.round,{activePhase:'action',startingSeat:1,prioritySeat:1});
+  s.eventPlacements=[];s.currentSituationModifiers=[];
+  Object.assign(s.modeState!,{cardPlayForbids:[],closedLocations:[],currentSituationIsClimax:false,terrainAssignments:{miyama_town:['p2','p1']}});
+  for(const p of s.players){p.mana=20;p.vp=20;p.locationId=p.id==='p1'||p.id==='p2'?'miyama_town':p.id==='p7'?'recon':'magic_workshop';}
+  const eyes=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.medusa.skill.sc-medusa-2')!.instanceId;
+  const basic=arrangedHand(m,'p1',['card.cardb1'])[0]!;
+  const flute=s.cards.find(c=>c.ownerPlayerId==='p2'&&c.definitionId===FLUTE)!.instanceId;
+  const other=arrangedHand(m,'p2',['card.cardb2'])[0]!;
+  initializeActionTurns(s);
+  play(m,'p1',[eyes,basic]);
+  activate(m,'p1',eyes,'sc-medusa-2.petrifying-mystic-eyes');
+  play(m,'p2',[flute,other]);
+  advanceAbilityPhase(s,'battle',s.round.roundNumber);
+  expect(s.abilityRuntime!.pendingPreBattleDefeats).toContainEqual(expect.objectContaining({sourceCardId:eyes,targetPlayerIds:['p2']}));
+  if(closed){
+    activate(m,'p2',flute,CLOSE);
+    choose(m,'p1',[basic]);
+    expect(s.cards.find(c=>c.instanceId===eyes)?.zone).toBe('skill');
+    expect(s.abilityRuntime!.cardState[eyes]?.active).toBe(false);
+    expect(s.abilityRuntime!.events.filter(e=>e.type==='opponent_card_closed_to_one'&&e.cardInstanceId===eyes)).toHaveLength(1);
+    const journal=(viewer:string)=>m.projectToClientState(viewer).logs.flatMap(log=>Array.isArray(log.payload?.tableJournal)?log.payload.tableJournal:[]);
+    for(const viewer of ['p1','p2','spectator:medusa']){
+      const rows=journal(viewer).filter(row=>row.actor==='p2'&&row.source===flute&&row.players?.includes('p1'));
+      expect(rows).toHaveLength(1);
+      expect(JSON.stringify(rows)).not.toMatch(/selectedIds|candidates|pendingPreBattleDefeats/);
+    }
+  }
+  expect(s.abilityRuntime!.pendingPreBattleDefeats?.some(e=>e.sourceCardId===eyes)).toBe(!closed);
+  m=restoreMatchSession(m.serializeSession(),auth);
+  expect(m.state.abilityRuntime!.pendingPreBattleDefeats?.some(e=>e.sourceCardId===eyes)).toBe(!closed);
+  (m as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
+  const result=m.battleHistory.find(x=>x.battlefieldId==='miyama_town')!;
+  expect(result.participantBreakdowns!.find(x=>x.playerId==='p2')?.effectivePower).toBe(7);
+  expect(result.winnerPlayerIds).toEqual([closed?'p2':'p1']);
+  const history=structuredClone(m.battleHistory);
+  m=restoreMatchSession(m.serializeSession(),auth);
+  expect(m.battleHistory).toEqual(history);
+});
