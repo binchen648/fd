@@ -32,7 +32,7 @@ import { EVENT_POOL_LOSS_EFFECT,isEventPoolLossAbility } from './event-pool-loss
 import { armEventPoolLoss,eventPoolLossObligations,consumeEventPoolLoss,validEventPoolLossForRestore,isEventPoolLossPendingKey,recordEventPoolLossPlayReceipt } from './event-pool-loss-obligation';
 import { ROMULUS_DISARM_ABILITY, ROMULUS_GRANT_ABILITY, ROMULUS_VICTORY_ABILITY,  ROMULUS_S1, ROMULUS_S2, isRomulusCapability, isRomulusCapabilityCandidate } from './romulus-contract';
 import { hasRome, disarmedByRomulus, establishRomulusDisarm, establishRome, pruneRomulusDisarm, allOpponentsAreRome, liveRomulusSource, observeRomulusNativeEntry, observeRomulusWinSource } from './romulus-state';
-import {isFaceDownPlayIntent} from './attack-entry-facts';
+import {isFaceDownPlayIntent,isFaceDownActualAttackPlayFact} from './attack-entry-facts';
 import type {EffectPlayChoiceReceipt} from './types';
 import type {BasicAttackConversionTarget} from './basic-attack-conversion';
 import {jinakoConversionGrant,JINAKO_CONVERSION_ABILITY as JINAKO_EFFECT_CONVERSION} from './jinako-basic-conversion';
@@ -7870,7 +7870,7 @@ function chooseCarmillaTorture(s:GameState,d:PendingDecision,chosen:string[]):vo
   let factIndex=-1;
   for(let i=(r.attackPlayFacts?.length??0)-1;i>=0;i--){
     const f=r.attackPlayFacts![i]!;
-    if(f.instanceId===c.instanceId&&f.round===s.round.roundNumber&&f.faceDown&&f.playerId===previousController){factIndex=i;break;}
+    if(f.instanceId===c.instanceId&&f.round===s.round.roundNumber&&isFaceDownActualAttackPlayFact(f)&&f.playerId===previousController){factIndex=i;break;}
   }
   const outcome=(e:SafeEvent)=>{
     if(copied){

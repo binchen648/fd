@@ -404,3 +404,8 @@ export function isFaceUpActualAttackPlayFact(fact:{faceDown:boolean}):boolean {
 export function isFaceDownPlayIntent(intent:{faceDown?:boolean}):boolean {
   return intent.faceDown===true;
 }
+
+/** Explicit dark mode of a previously committed actual-play record, not current visibility. */
+export function isFaceDownActualAttackPlayFact(fact:{faceDown:boolean}):boolean {
+  return isFaceDownPlayIntent(fact);
+}

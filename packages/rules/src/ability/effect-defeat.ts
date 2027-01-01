@@ -1,3 +1,4 @@
+import { isFaceUpActualAttackPlayFact } from './attack-entry-facts';
 import { PARVATI_DEFEAT,validCopiedParvatiDefeat } from './parvati-trishula';
 import { MORIARTY_S3,provenMoriartyProphecyResolution,validMoriartyJudgmentDefeat } from './moriarty-abilities';
 import {KIREI_ASCENSION,KIREI_ASCENSION_DEFEAT,KIREI_DEFEAT_COMMITTED,isHistoricalKireiAscension,isKireiSupervisorDefeat} from './kirei-role';
@@ -241,7 +242,7 @@ export function validEffectDefeatState(state: GameState): boolean {
           ev.battlefieldId === fact.battlefieldId && ev.details?.round === String(fact.round) &&
           ev.details.targetId === fact.targetPlayerIds[0] &&
           (!arjunaProphecyDefeat || isHistoricalArjunaSource(state,fact.sourceCardId,ARJUNA_S2,fact.controllerId,fact.round,runtime.events.indexOf(ev))) && runtime.attackPlayFacts?.some(play =>
-            play.instanceId === ev.details?.usedCardId && play.playerId === ev.details?.targetId && play.round === fact.round && !play.faceDown))) ||
+            play.instanceId === ev.details?.usedCardId && play.playerId === ev.details?.targetId && play.round === fact.round && isFaceUpActualAttackPlayFact(play)))) ||
       (fact.abilityId===INDIA_MILK_ABILITY&&source?.definitionId===fact.sourceDefinitionId&&source.ownerPlayerId===fact.controllerId&&
         currentIndiaCycle(state)?.controllerId===fact.controllerId&&isIndiaEventMarker(producer,fact.sourceDefinitionId)&&
         runtime?.events.some(ev=>ev.type==='india_milk_defeat'&&ev.sourceCardId===fact.sourceCardId&&ev.playerId===fact.controllerId&&
