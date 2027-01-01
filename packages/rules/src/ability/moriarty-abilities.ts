@@ -803,6 +803,7 @@ const PEN_NATIVE_CLAUSES: Readonly<Record<string,string>> = {
   'sc-emiya-3.rho-aias':'servant.emiya.skill.sc-emiya-3',
   'sc-emiya-2.caladbolg-win-vp':'servant.emiya.skill.sc-emiya-2',
   'sc-altera-1.attack-protection':'servant.altera.skill.sc-altera-1',
+  'servant.carmilla.skill.sc-carmilla-2.activate-opponent-dark-attack':'servant.carmilla.skill.sc-carmilla-2',
 };
 const PEN_LIVE_RESIDUALS:Readonly<Record<string,string>>={
   'sc-emiya-1.ubw-residual':'servant.emiya.skill.sc-emiya-1',
@@ -1059,10 +1060,71 @@ function validMoriartyArjunaDirectHistory(s:GameState):boolean {
       e.triggerEventId===d.triggerEventId&&r.events.indexOf(e)>r.events.indexOf(d)));
 }
 
+const CARMILLA_PEN='servant.carmilla.skill.sc-carmilla-2.activate-opponent-dark-attack';
+const CARMILLA_PEN_PROOF='moriarty-pen-carmilla-result-proof:';
+const CARMILLA_RESOLVED='carmilla_torture_combat_resolved',CARMILLA_BLOCKED='carmilla_torture_combat_blocked';
+function carmillaPenProof(e:SafeEvent,index:number):string {
+  return CARMILLA_PEN_PROOF+JSON.stringify([e.type,e.sourceCardId,e.playerId,e.abilityId,e.cardInstanceId??null,e.visibility??null,e.details,index]);
+}
+export function recordMoriartyCarmillaOutcome(s:GameState,e:SafeEvent,index:number):boolean {
+  const r=s.abilityRuntime!,fact=r.attackPlayFacts?.[index];
+  if(!e.sourceCardId||!e.playerId||!e.details?.copyReceiptId||!fact||fact.playerId!==e.details.affectedControllerId||
+    !fact.faceDown||fact.round!==s.round.roundNumber||e.cardInstanceId!==undefined&&fact.instanceId!==e.cardInstanceId||
+    !currentMoriartyNativeDeclaration(s,e.sourceCardId,e.playerId,CARMILLA_PEN,e.details.copyReceiptId)||
+    [CARMILLA_RESOLVED,CARMILLA_BLOCKED].some(type=>doEventsOfType(r.events,type).some(row=>row.type===type&&row.details?.copyReceiptId===e.details!.copyReceiptId)))return false;
+  const key=carmillaPenProof(e,index);
+  if(doHasProcessedEvent(r.processedEvents,key))return false;
+  r.events.push(e);appendProcessedKey(r.processedEvents,key);return true;
+}
+export function provenMoriartyCarmillaOutcome(s:GameState,e:SafeEvent,current=false):boolean {
+  const r=s.abilityRuntime,at=r?.events.indexOf(e)??-1,d=e.details,round=Number(d?.round),blocked=e.type===CARMILLA_BLOCKED;
+  if(!r||at<0||!e.sourceCardId||!e.playerId||e.abilityId!==CARMILLA_PEN||(!blocked&&e.type!==CARMILLA_RESOLVED)||
+    !d?.copyReceiptId||!Number.isSafeInteger(round)||round<1||round>s.round.roundNumber||String(round)!==d.round||
+    !d.affectedControllerId||d.affectedControllerId===e.playerId||!s.players.some(p=>p.id===d.affectedControllerId)||
+    d.attempt!==String(nativeRoundAttempt(s,round,at))||
+    !hasExactKeys(d,['round','affectedControllerId','copyReceiptId','attempt',...(blocked?['reason']:[])])||
+    !hasExactKeys(e as unknown as Record<string,unknown>,['type','playerId','sourceCardId','abilityId','details',...(blocked?['visibility']:['cardInstanceId'])])||
+    (blocked?(e.visibility!==e.playerId||d.reason!=='facedown_activation_forbidden'):!e.cardInstanceId)||
+    !historicalMoriartyNativeDeclaration(s,e.sourceCardId,e.playerId,CARMILLA_PEN,round,d.copyReceiptId,at))return false;
+  const currentAttempt=round===s.round.roundNumber&&d.attempt===String(nativeRoundAttempt(s));
+  if(current&&!currentAttempt)return false;
+  const matching:number[]=[];
+  for(const key of processedKeysWithPrefix(r.processedEvents,CARMILLA_PEN_PROOF)){
+    try{
+      const row=JSON.parse(key.slice(CARMILLA_PEN_PROOF.length)),index=row[7];
+      if(Array.isArray(row)&&row.length===8&&Number.isSafeInteger(index)&&index>=0&&key===carmillaPenProof(e,index))matching.push(index);
+    }catch{return false;}
+  }
+  if(matching.length!==1)return false;
+  if(currentAttempt){
+    const fact=r.attackPlayFacts?.[matching[0]!];
+    if(!fact||!fact.faceDown||fact.round!==round||fact.playerId!==d.affectedControllerId||
+      !blocked&&fact.instanceId!==e.cardInstanceId)return false;
+  }
+  if(!blocked){
+    const physical=s.cards.find(c=>c.instanceId===e.cardInstanceId);
+    if(!physical)return false;
+    if(currentAttempt&&r.pack.cards[physical.definitionId]?.cardType==='basic_attack'&&s.round.activePhase!=='round_end'&&
+      physical.controllerPlayerId===e.playerId&&r.abilityUsage['carmilla-control:'+round+':'+physical.instanceId]!==1)return false;
+  }
+  return true;
+}
+function validMoriartyCarmillaHistory(s:GameState,declarations:SafeEvent[]):boolean {
+  const r=s.abilityRuntime!;
+  const rows=[...doEventsOfType(r.events,CARMILLA_RESOLVED),...doEventsOfType(r.events,CARMILLA_BLOCKED)]
+    .filter(e=>(e.type===CARMILLA_RESOLVED||e.type===CARMILLA_BLOCKED)&&
+      (e.details?.copyReceiptId!==undefined||s.cards.some(c=>c.instanceId===e.sourceCardId&&c.definitionId===MORIARTY_S3)));
+  const keys=processedKeysWithPrefix(r.processedEvents,CARMILLA_PEN_PROOF);
+  return rows.length===keys.length&&new Set(rows.map(e=>e.details?.copyReceiptId)).size===rows.length&&
+    rows.every(e=>provenMoriartyCarmillaOutcome(s,e))&&
+    declarations.filter(e=>e.abilityId===CARMILLA_PEN).every(d=>rows.filter(e=>e.details?.copyReceiptId===d.triggerEventId&&
+      e.playerId===d.playerId&&e.sourceCardId===d.sourceCardId).length===1);
+}
 function validMoriartyNativeDeclarations(s:GameState):boolean {
   const r=s.abilityRuntime;if(!r)return true;
   const declarations=doEventsOfType(r.events,MORIARTY_NATIVE_DECLARED).filter(e=>e.type===MORIARTY_NATIVE_DECLARED);
   const keys=declarations.map(nativeDeclarationProof),registered=processedKeysWithPrefix(r.processedEvents,PEN_NATIVE_PROOF);
+  if(!validMoriartyCarmillaHistory(s,declarations))return false;
   if(keys.length!==registered.length||new Set(keys).size!==keys.length||keys.some(k=>!doHasProcessedEvent(r.processedEvents,k)))return false;
   const seen=new Set<string>();
   for(const e of declarations){

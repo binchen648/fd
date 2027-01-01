@@ -358,6 +358,8 @@ import {
   buildMoriartyDetachDecision,
   buildMoriartyPenDecision,
   getMoriartyAmplifyForSkill,
+  provenMoriartyCarmillaOutcome,
+  recordMoriartyCarmillaOutcome,
   getActiveMoriartyPenCopy,
   historicalMoriartyDelegatedCopy,
   isEffectiveMoriartyAmplifiedSkill,
@@ -1448,9 +1450,9 @@ function carmillaTortureCombatVictims(s: GameState, controllerId: string): Set<s
       event.details?.reason === 'facedown_activation_forbidden' && !event.cardInstanceId;
     if ((!denied && event.type !== 'carmilla_torture_combat_resolved') || event.playerId !== controllerId ||
         event.abilityId !== CARMILLA_TORTURE_COMBAT || event.details?.round !== round ||
-        !source || source.definitionId !== 'servant.carmilla.skill.sc-carmilla-2' || (!denied && !target) ||
+        !source || (source.definitionId !== 'servant.carmilla.skill.sc-carmilla-2' && (source.definitionId!==MORIARTY_S3||!provenMoriartyCarmillaOutcome(s,event,true))) || (!denied && !target) ||
         !victimId || victimId === controllerId || !s.players.some(p => p.id === victimId) ||
-        !definition(s, source.instanceId)?.abilities.some(a => a.id === CARMILLA_TORTURE_COMBAT &&
+        source.definitionId!==MORIARTY_S3&&!definition(s, source.instanceId)?.abilities.some(a => a.id === CARMILLA_TORTURE_COMBAT &&
           a.kind === 'phase_action' && a.activation.phase === 'combat')) return [];
     return [victimId];
   }));
@@ -7776,10 +7778,11 @@ const carmillaLease = (round:number,id:string) => 'carmilla-control:' + round + 
 function carmillaTortureAvailable(s:GameState,ctx:EffectContext):boolean {
   const src=s.cards.find(c=>c.instanceId===ctx.sourceCardId);
   const actor=s.players.find(p=>p.id===ctx.controllerId);
-  const def=src && definition(s,src.instanceId);
+  const copied=src&&actor&&liveMoriartyNativeCopy(s,src.instanceId,actor.id,CARMILLA_TORTURE_CARD,CARMILLA_TORTURE,(st,id)=>Boolean(cardTextSuppressionSource(st,id)));
+  const def=copied?runtime(s).pack.cards[CARMILLA_TORTURE_CARD]:src&&definition(s,src.instanceId);
   const a=def?.abilities.find(a=>a.id===CARMILLA_TORTURE);
   return ctx.abilityId===CARMILLA_TORTURE && !!src && actor?.status==='active' &&
-    actor.servantCardId===namedServantForMeltCopy(s,src,'servant.carmilla') &&
+    (!!copied||actor.servantCardId===namedServantForMeltCopy(s,src,'servant.carmilla')) &&
     s.round.prioritySeat===actor.seat && phase(s)==='combat' && isBattlefield(s,actor.locationId) &&
     src?.ownerPlayerId===actor.id && src.controllerPlayerId===actor.id && src.zone==='attack_area' && active(s,src.instanceId) &&
     !runtime(s).cardState[src.instanceId]?.faceDown && def?.id===CARMILLA_TORTURE_CARD && def.cardType==='servant_skill' &&
@@ -7835,9 +7838,24 @@ function chooseCarmillaTorture(s:GameState,d:PendingDecision,chosen:string[]):vo
   r.usedAbilities[d.context.sourceCardId+':'+CARMILLA_TORTURE]=s.round.roundNumber;
   const phaseUse='phase_action:'+s.round.roundNumber+':'+d.context.sourceCardId+':'+CARMILLA_TORTURE;
   r.abilityUsage[phaseUse]=(r.abilityUsage[phaseUse]??0)+1;
+  const isPen=card(s,d.context.sourceCardId).definitionId===MORIARTY_S3;
+  const copied=isPen?liveMoriartyNativeCopy(s,d.context.sourceCardId,d.controllerId,CARMILLA_TORTURE_CARD,CARMILLA_TORTURE,(st,id)=>Boolean(cardTextSuppressionSource(st,id))):undefined;
+  if(isPen&&(!copied||!recordMoriartyNativeDeclaration(s,d.context.sourceCardId,d.controllerId,CARMILLA_TORTURE,(st,id)=>Boolean(cardTextSuppressionSource(st,id)))))
+    reject('invalid_source','Copied Torture requires actual committed blind choice');
+  let factIndex=-1;
+  for(let i=(r.attackPlayFacts?.length??0)-1;i>=0;i--){
+    const f=r.attackPlayFacts![i]!;
+    if(f.instanceId===c.instanceId&&f.round===s.round.roundNumber&&f.faceDown&&f.playerId===previousController){factIndex=i;break;}
+  }
+  const outcome=(e:SafeEvent)=>{
+    if(copied){
+      e.details={...e.details,copyReceiptId:copied.receiptId,attempt:String(copied.attempt)};
+      if(!recordMoriartyCarmillaOutcome(s,e,factIndex))reject('invalid_state','Copied Torture requires real committed dark play');
+    }else r.events.push(e);
+  };
   if (faceDownAttackActivationForbidden(s, previousController, c.instanceId) ||
       (isBasic && faceDownAttackActivationForbidden(s, d.controllerId, c.instanceId))) {
-    r.events.push({type:'carmilla_torture_combat_blocked',playerId:d.controllerId,visibility:d.controllerId,
+    outcome({type:'carmilla_torture_combat_blocked',playerId:d.controllerId,visibility:d.controllerId,
       sourceCardId:d.context.sourceCardId,abilityId:CARMILLA_TORTURE,
       details:{round:String(s.round.roundNumber),affectedControllerId:previousController,reason:'facedown_activation_forbidden'}});
     return;
@@ -7854,7 +7872,7 @@ function chooseCarmillaTorture(s:GameState,d:PendingDecision,chosen:string[]):vo
     c.controllerPlayerId=d.controllerId;
     r.abilityUsage[carmillaLease(s.round.roundNumber,c.instanceId)]=1;
   }
-  r.events.push({type:'carmilla_torture_combat_resolved',playerId:d.controllerId,
+  outcome({type:'carmilla_torture_combat_resolved',playerId:d.controllerId,
     sourceCardId:d.context.sourceCardId,abilityId:CARMILLA_TORTURE,cardInstanceId:c.instanceId,
     details:{round:String(s.round.roundNumber),affectedControllerId:previousController}});
 }
@@ -7898,11 +7916,11 @@ function restoreCarmillaOwnership(s:GameState,round:number):void {
   for(const c of s.cards) {
     const key=carmillaLease(round,c.instanceId);
     if (r.abilityUsage[key]!==1) continue;
-    delete r.abilityUsage[key];
     // Return only control still attributable to this lease, and never modify physical owner.
     const event=doFindEventOfType(r.events, 'carmilla_torture_combat_resolved',e=>e.type==='carmilla_torture_combat_resolved' && e.abilityId===CARMILLA_TORTURE &&
       e.cardInstanceId===c.instanceId && e.details?.round===String(round) && e.playerId===c.controllerPlayerId);
-    if (event) c.controllerPlayerId=c.ownerPlayerId;
+    if (event&&(event.details?.copyReceiptId===undefined||provenMoriartyCarmillaOutcome(s,event))) c.controllerPlayerId=c.ownerPlayerId;
+    delete r.abilityUsage[key];
   }
 }
 
