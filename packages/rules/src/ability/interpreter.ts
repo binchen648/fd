@@ -9447,6 +9447,8 @@ function akihaManaPayers(s: GameState, actor: string, reserved: ReadonlyMap<stri
 function availableManaPaymentCredit(s: GameState, actor: string, reserved: ReadonlyMap<string,number> = new Map()): number {
   return akihaManaPayers(s,actor,reserved).length + (quoteAmakusaMana(s,actor,reserved) ? 1 : 0);
 }
+/** One payManaWithAmakusa call can use Akiha payers or Amakusa, not both.
+ * The sum helper above is for batches which separately compose those credits. */
 function availableSingleAbilityManaPaymentCredit(s:GameState,actor:string):number {
   return Math.max(akihaManaPayers(s,actor).length,quoteAmakusaMana(s,actor)?1:0);
 }
