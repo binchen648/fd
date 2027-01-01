@@ -20,7 +20,7 @@ import {juliusSkipsAdvance,establishJuliusStealth,juliusPendingActionDeployment,
 import { isTokiomiBurnRemovalDecision } from './ability/tokiomi-burn';
 import { restartBoundaries } from './ability/round-restart-provenance';
 import { hasNativeRoundAttemptMarker, nativeRoundAttempt, nativeRoundAttemptEventId, setNativeRoundAttemptMarker } from './ability/round-attempt-event';
-import { projectTokiomiBurnOptions, observeEffectiveDefeatGrowth, moriartyPenHasPrintedPower } from './ability/interpreter';
+import { projectTokiomiBurnOptions, observeEffectiveDefeatGrowth, moriartyPenHasPrintedPower, settleMoriartyPhysicalDeparture } from './ability/interpreter';
 import { PUBLIC_TOOL_TARGET, publicToolDecisionStage } from './ability/tokiomi-public-tools';
 import { armOpeningDeckMembership, finalizeOpeningDeckMembership, isOpeningDeckMembershipShape, validateOpeningDeckMembership,nativeStarterDeckMemberId } from './ability/opening-deck-members';
 import {observeCielRoundVpCredits} from './ability/ciel-doctrine';
@@ -7906,6 +7906,7 @@ export class MatchSession {
         cardState.active = false;
         delete cardState.removeAtRoundEnd;
         clearTransientCardTransformState(this.state, card.instanceId);
+        settleMoriartyPhysicalDeparture(this.state,card.instanceId,previousZone,card.zone);
         this.record(removalRecord, `${card.instanceId}:removed_from_game`, {
           cardInstanceId: card.instanceId,
           definitionId: card.definitionId,

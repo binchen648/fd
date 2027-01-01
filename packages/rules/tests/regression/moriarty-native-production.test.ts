@@ -96,6 +96,77 @@ function createMoriartyCopyGateSession() {
 }
 
 describe('James Moriarty (Archer) native production admission v2', () => {
+  it('retires an amplified Drake skill through real Shinji Book replacement with seated Sakura',()=>{
+    const room=createMatchSession({...auth,seed:202709,preserveRosterOrder:true,randomizeInitialSeats:false,
+      humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],
+      startingMasterIds:['master.kiritsugu','master.shinji','master.sakura','master.irisviel','master.olga-marie','master.kayneth','master.waver'],
+      startingServantIds:['servant.moriarty','servant.drake','servant.oberon','servant.arash','servant.tristan','servant.kintoki','servant.jeanne']});
+    finishOpening(room);const s=room.state;
+    advanceAbilityPhase(s,'action',7);s.round.startingSeat=1;s.round.prioritySeat=2;
+    s.eventPlacements=[];s.currentSituationModifiers=[];s.currentSituationCardId='situation.turning_point';delete s.currentSituationColorToken;
+    Object.assign(s.modeState!,{cardPlayForbids:[],closedLocations:[]});refreshDerivedCardPlayForbids(s);
+    for(const p of s.players){p.locationId='miyama_town';p.mana=12;p.vp=p.id==='p3'?35:13;}
+    initializeActionTurns(s);
+    const drake=s.players[1]!,target=s.cards.find(c=>c.ownerPlayerId===drake.id&&c.definitionId==='servant.drake.skill.sc-drake-3')!;
+    const reveal=s.cards.find(c=>c.ownerPlayerId===drake.id&&c.definitionId==='servant.drake.skill.sc-drake-2')!;
+    expect(room.dispatchPlayerAction(drake.id,{type:'skip_normal_move'}).ok).toBe(true);playPair(room,drake.id,reveal.instanceId);
+    const basic=s.abilityRuntime!.pendingDecision!;expect(basic.target.id).toBe(MORIARTY_AMPLIFY_CARD_TARGET);
+    const attachment=basic.candidates[0]!;expect(room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:basic.id,selectedIds:[attachment]}).ok).toBe(true);
+    const skill=s.abilityRuntime!.pendingDecision!;expect(skill.target.id).toBe(MORIARTY_AMPLIFY_SKILL_TARGET);
+    expect(skill.candidates).toContain(target.instanceId);
+    expect(room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:skill.id,selectedIds:[target.instanceId]}).ok).toBe(true);
+    expect(getMoriartyAmplifyForSkill(s,target.instanceId)?.amplifyCardId).toBe(attachment);
+    expect(s.cards.find(c=>c.instanceId===attachment)?.zone).toBe('attached');
+    // The one-seal boundary is bounded; the spend and subsequent Book are real.
+    s.players[1]!.commandSpells=1;s.round.prioritySeat=2;
+    expect(room.dispatchPlayerAction('p2',{type:'activate_ability',cardInstanceId:'p2-master.shinji.command-spell',abilityId:'command-spell.gain-mana'}).ok).toBe(true);
+    expect(s.players[1]!.commandSpells).toBe(0);
+    Object.assign(s.round,{activePhase:'battle',startingSeat:1,prioritySeat:7});
+    for(const p of s.players)p.locationId='magic_workshop';
+    expect(room.passPriority('p7').ok).toBe(true);
+    expect(s.round.activePhase).toBe('round_end');
+    expect(s.players[1]!.servantCardId).not.toBe('servant.drake');
+    expect(s.abilityRuntime!.events.some(e=>e.type==='servant_replaced'&&e.playerId==='p2')).toBe(true);
+    expect(s.cards.find(c=>c.instanceId===target.instanceId)?.zone).toBe('removed_from_game');
+    expect(getMoriartyAmplifyForSkill(s,target.instanceId)).toBeUndefined();
+    expect(s.cards.find(c=>c.instanceId===attachment)?.zone).toBe('discard');
+    expect(restoreMatchSession(room.serializeSession(),auth).state.cards.find(c=>c.instanceId===attachment)?.zone).toBe('discard');
+  });
+  it('retires the real amplified Arash S2 through Stella death without orphaning its physical attachment', () => {
+    const room=createMoriartyCopyGateSession(),s=room.state;
+    const arash=s.players[3]!,owner=s.players[0]!;
+    expect(arash.servantCardId).toBe('servant.arash');
+    const stella=s.cards.find(c=>c.ownerPlayerId===arash.id&&c.definitionId===ARASH_STELLA)!;
+    const target=s.cards.find(c=>c.ownerPlayerId===arash.id&&c.definitionId==='servant.arash.skill.sc-arash-2')!;
+    for(const p of s.players)p.locationId=p.id===owner.id||p.id===arash.id?'miyama_town':'recon';
+    s.round.prioritySeat=arash.seat;
+    expect(room.dispatchPlayerAction(arash.id,{type:'skip_normal_move'}).ok).toBe(true);
+    playPair(room,arash.id,stella.instanceId);
+    const choose=(decisionId:string,id:string)=>expect(room.dispatchPlayerAction(owner.id,{type:'choose_target',decisionId,selectedIds:[id]}).ok).toBe(true);
+    const basic=s.abilityRuntime!.pendingDecision!;expect(basic.target.id).toBe(MORIARTY_AMPLIFY_CARD_TARGET);
+    const attachment=basic.candidates[0]!;choose(basic.id,attachment);
+    const skill=s.abilityRuntime!.pendingDecision!;expect(skill.target.id).toBe(MORIARTY_AMPLIFY_SKILL_TARGET);
+    expect(skill.candidates).toContain(target.instanceId);choose(skill.id,target.instanceId);
+    expect(getMoriartyAmplifyForSkill(s,target.instanceId)?.amplifyCardId).toBe(attachment);
+    expect(s.cards.find(c=>c.instanceId===attachment)?.zone).toBe('attached');
+    expect(restoreMatchSession(room.serializeSession(),auth).state.cards.find(c=>c.instanceId===attachment)?.zone).toBe('attached');
+    s.round.activePhase='battle';
+    (room as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
+    for(let i=0;i<20;i++){
+      const rt=room.state.abilityRuntime!,d=rt.pendingDecision,w=rt.responseWindows[0];
+      if(d)expect(room.dispatchPlayerAction(d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)}).ok).toBe(true);
+      else if(w)expect(room.dispatchPlayerAction(w.controllerId,{type:'decline_this_window',windowId:w.id}).ok).toBe(true);
+      else break;
+    }
+    expect(room.state.cards.find(c=>c.instanceId===target.instanceId)?.zone).toBe('removed_from_game');
+    expect(getMoriartyAmplifyForSkill(room.state,target.instanceId)).toBeUndefined();
+    expect(room.state.cards.find(c=>c.instanceId===attachment)?.zone).toBe('discard');
+    expect(restoreMatchSession(room.serializeSession(),auth).state.cards.find(c=>c.instanceId===attachment)?.zone).toBe('discard');
+    const mode=room.state.modeState!,amps=mode.moriartyAmplifies;
+    mode.moriartyAmplifies={[target.instanceId]:{amplifyCardId:attachment,moriartyPlayerId:owner.id,targetSkillId:target.instanceId,targetOwnerId:arash.id}};
+    try{expect(()=>restoreMatchSession(room.serializeSession(),auth)).toThrow();}
+    finally{mode.moriartyAmplifies=amps;}
+  });
   it('S1 Amplify exposes passive S1, triggers once on first True Name release, attaches basic card, enforces 8-mana gate on ability_only skill, and caps cost at 12', () => {
     const session = createMoriartySession(202701);
     const s = session.state;
@@ -418,11 +489,11 @@ describe('James Moriarty (Archer) native production admission v2', () => {
     // Proof that even internally re-signed, otherwise well-shaped coupled
     // ledger changes cannot authorize the disallowed or uninitialized target.
     const mode=s.modeState!,copies=mode.moriartyPenCopies as Record<string,unknown>,locks=mode.moriartyPenLockedSkills as Record<string,number>;
-    const genuine=structuredClone(copies[p1S3]);
+    const genuine=structuredClone(copies[p1S3]) as Record<string,unknown>;
     try{
       for(const forbidden of [stella,oberon,tristan]){
         delete locks[drake];locks[forbidden]=s.round.roundNumber;
-        copies[p1S3]={round:s.round.roundNumber,originalSkillId:forbidden,
+        copies[p1S3]={...genuine,originalSkillId:forbidden,
           originalDefinitionId:s.cards.find(c=>c.instanceId===forbidden)!.definitionId,
           amplifyCardId:getMoriartyAmplifyForSkill(s,forbidden)!.amplifyCardId};
         expect(()=>restoreMatchSession(room.serializeSession(),auth)).toThrow();

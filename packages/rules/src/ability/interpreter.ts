@@ -333,6 +333,10 @@ import { isOpeningDeckProvisionCandidate, isOpeningDeckProvision, KUZUKI_ASC, KU
 import {
   MORIARTY,
   MORIARTY_S3,
+  recordMoriartyPenCommit,
+  moriartyPenCommitmentsThisRound,
+  moriartyPenRoundCleaned,
+  recordMoriartyPenRoundCleanup,
   MORIARTY_AMPLIFY_ABILITY,
   MORIARTY_AMPLIFY_CARD_TARGET,
   MORIARTY_AMPLIFY_SKILL_TARGET,
@@ -12482,6 +12486,21 @@ export function discardRevealedOkitaBattleWeakness(s:GameState,id:string,playerI
   const c=s.cards.find(x=>x.instanceId===id);
   if (c?.ownerPlayerId===playerId && c.controllerPlayerId===playerId && isOkitaWeaknessInHand(s,c)) moveCard(s,id,'discard');
 }
+/** A physical card leaving an attachment relation cannot leave an orphaned
+ * Amplify row. Preserve independently committed Pen copies and round locks;
+ * their historical receipt remains valid even when the original retires. */
+export function settleMoriartyPhysicalDeparture(s:GameState,id:string,fromZone:string,toZone:string):void {
+  if(fromZone===toZone||(fromZone!=='attached'&&toZone!=='removed_from_game'))return;
+  const amps=moriartyAmplifies(s);
+  if(fromZone==='attached'&&toZone!=='attached'){
+    for(const [skillId,att] of Object.entries(amps))if(att.amplifyCardId===id)delete amps[skillId];
+  }
+  if(fromZone===toZone||toZone!=='removed_from_game')return;
+  const att=amps[id];if(!att)return;
+  const attached=s.cards.find(c=>c.instanceId===att.amplifyCardId&&c.zone==='attached');
+  delete amps[id];
+  if(attached){moveCard(s,attached.instanceId,'discard');attached.visibility={scope:'public'};}
+}
 function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardId: string; abilityId: string; coldStorage?: true; preservePrivateExile?: true; preserveHiddenGravityPayment?: true; ordinaryDraw?: {claim:OrdinaryDrawChain;context:EffectContext;suffix:RuleNode[]} }): number {
   const physical=card(s,id);
   const coldStorage=origin?.coldStorage===true;
@@ -12586,6 +12605,7 @@ function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardI
   if (moved && fromZone==='removed_from_game' && zone!=='removed_from_game') recordTwelveLaborsZoneLifecycle(s,c,fromZone);
   if (enteredSkillZone) { recordFouSkillReturn(s,id,fromZone); emitSkillZoneEntry(s, id); }
   if (moved && fromZone === 'hand' && zone !== 'hand') closeEmiyaUbwIfEmptyHand(s, c.ownerPlayerId);
+  if(moved)settleMoriartyPhysicalDeparture(s,id,fromZone,zone);
 
   return moved;
 }
@@ -17064,7 +17084,9 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const removedSkillIds = new Set<string>();
       for (const c of s.cards) {
         if (c.ownerPlayerId === p.id && c.zone !== 'removed_from_game' && definition(s, c.instanceId)?.cardType === 'servant_skill') {
+          const oldZone=c.zone;
           c.zone = 'removed_from_game';
+          settleMoriartyPhysicalDeparture(s,c.instanceId,oldZone,c.zone);
           c.controllerPlayerId = p.id;
           if (r.cardState[c.instanceId]) {
             r.cardState[c.instanceId] = { ...r.cardState[c.instanceId]!, active: false, faceDown: false };
@@ -27809,26 +27831,23 @@ function processEvent(s: GameState, event: AbilityEvent, openingUpkeep?: Opening
     }
   }
   if (event.type === 'round_end' && s.abilityRuntime?.logicalDayCycles) beginLogicalDayBoundary(s);
-  if (event.type === 'round_end') {
-    const copies = moriartyPenCopies(s);
-    const amps = moriartyAmplifies(s);
-    const locks = moriartyPenLockedSkills(s);
-    for (const [copyCardId, entry] of Object.entries(copies)) {
-      if (entry.round === s.round.roundNumber) {
-        const ampCard = s.cards.find(c => c.instanceId === entry.amplifyCardId);
-        if (ampCard && ampCard.zone === 'attached') {
-          moveCard(s, ampCard.instanceId, 'discard');
-          ampCard.visibility = { scope: 'public' };
-        }
-        delete amps[entry.originalSkillId];
-        delete copies[copyCardId];
-      }
+  if (event.type === 'round_end'&&!moriartyPenRoundCleaned(s)) {
+    const copies=moriartyPenCopies(s),amps=moriartyAmplifies(s),locks=moriartyPenLockedSkills(s);
+    const commitments=moriartyPenCommitmentsThisRound(s);
+    const consumed=new Set<string>();
+    for(const {copy} of commitments){
+      if(consumed.has(copy.amplifyCardId))continue;
+      consumed.add(copy.amplifyCardId);
+      const att=amps[copy.originalSkillId];
+      // A different, later attachment is not the old Pen obligation.
+      if(att?.amplifyCardId!==copy.amplifyCardId)continue;
+      const amp=s.cards.find(c=>c.instanceId===copy.amplifyCardId);
+      if(amp?.zone==='attached'){moveCard(s,amp.instanceId,'discard');amp.visibility={scope:'public'};}
+      delete amps[copy.originalSkillId];
     }
-    for (const [lockedSkillId, lockRound] of Object.entries(locks)) {
-      if (lockRound <= s.round.roundNumber) {
-        delete locks[lockedSkillId];
-      }
-    }
+    for(const [id,copy] of Object.entries(copies))if(copy.round===s.round.roundNumber)delete copies[id];
+    for(const [id,round] of Object.entries(locks))if(round===s.round.roundNumber)delete locks[id];
+    recordMoriartyPenRoundCleanup(s,event.id,commitments);
   }
   // A holder's unused reverse seal disappears; their physical skill card does not move.
   if(event.type==='on_any_player_defeated_or_eliminated' && event.playerId &&
@@ -31925,14 +31944,10 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         const att = getMoriartyAmplifyForSkill(s, targetSkillId);
         if (!att) reject('illegal_target', 'Target skill is no longer amplified');
         delete r.pendingDecision;
-        const targetSkill = card(s, targetSkillId);
+        const commitment=recordMoriartyPenCommit(s,d,targetSkillId,att);
+        if(!commitment)reject('invalid_state','Missing Evil Pen declaration commitment');
         const copies = (modeState(s).moriartyPenCopies ??= {}) as Record<string, MoriartyPenCopy>;
-        copies[d.context.sourceCardId] = {
-          round: s.round.roundNumber,
-          originalSkillId: targetSkillId,
-          originalDefinitionId: targetSkill.definitionId,
-          amplifyCardId: att.amplifyCardId,
-        };
+        copies[d.context.sourceCardId]=commitment;
         const locks = (modeState(s).moriartyPenLockedSkills ??= {}) as Record<string, number>;
         locks[targetSkillId] = s.round.roundNumber;
         break;

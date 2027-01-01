@@ -1,11 +1,13 @@
 import { isActiveCardSource } from '../core/card-source-state';
 import type { GameState } from '../schema/game';
+import { appendProcessedKey, doEventsOfType, doHasProcessedEvent, processedKeysWithPrefix } from '../do-incremental-capture';
+import { nativeRoundAttempt } from './round-attempt-event';
 import { alicePhantom } from './alice-play-and-loss';
 import { groupedAt } from './moon-merge';
 import { isHistoricalServantSource } from './servant-source-provenance';
 import { isRedSkillCard, isWholeCardCopyDefinition } from './skill-copy-stance';
 import { isRulerSealBindingSemantic } from './ruler-seal';
-import type { AuthoringCard, EffectContext, PendingDecision, RuleNode } from './types';
+import type { AuthoringCard, EffectContext, PendingDecision, RuleNode, SafeEvent } from './types';
 
 export const MORIARTY = 'servant.moriarty';
 export const MORIARTY_S1 = `${MORIARTY}.skill.sc-moriarty-1`;
@@ -38,6 +40,9 @@ export interface MoriartyAmplifyAttachment {
 
 export interface MoriartyPenCopy {
   round: number;
+  attempt:number;
+  receiptId:string;
+  controllerId:string;
   originalSkillId: string;
   originalDefinitionId: string;
   amplifyCardId: string;
@@ -67,6 +72,8 @@ export function isHistoricalMoriartySource(
   sourceId: string,
   definitionId: string,
   actorId: string,
+  round=state.round.roundNumber,
+  beforeIndex=state.abilityRuntime?.events.length??0,
 ): boolean {
   const r = state.abilityRuntime;
   if (!r) return false;
@@ -75,8 +82,8 @@ export function isHistoricalMoriartySource(
     sourceId,
     definitionId,
     actorId,
-    state.round.roundNumber,
-    r.events.length,
+    round,
+    beforeIndex,
     MORIARTY,
     MORIARTY_SLOTS,
   );
@@ -116,7 +123,7 @@ export function isEffectiveMoriartyAmplifiedSkill(state: GameState, skillInstanc
 
 export function getActiveMoriartyPenCopy(state: GameState, cardInstanceId: string): MoriartyPenCopy | undefined {
   const entry = moriartyPenCopies(state)[cardInstanceId];
-  return entry && entry.round === state.round.roundNumber ? entry : undefined;
+  return entry && entry.round === state.round.roundNumber&&entry.attempt===nativeRoundAttempt(state) ? entry : undefined;
 }
 
 /** Returns the active S3 Pen Copy only when effects are not prevented and the card is active & unsuppressed. */
@@ -527,6 +534,98 @@ export function validMoriartyPenDecision(
   );
 }
 
+export const MORIARTY_PEN_COMMITTED='moriarty_pen_committed';
+export const MORIARTY_PEN_ROUND_CLEANUP='moriarty_pen_round_cleanup';
+const PEN_PROOF_PREFIX='moriarty-pen-proof:';
+type PenCommitment={sourceCardId:string;copy:MoriartyPenCopy};
+function penProofKey(e:SafeEvent):string{
+  const d=e.details??{};
+  return PEN_PROOF_PREFIX+JSON.stringify([e.type,e.roundNumber??null,e.playerId??null,e.sourceCardId??null,
+    e.abilityId??null,e.triggerEventId??null,e.cardInstanceId??null,d.originalDefinitionId??null,
+    d.amplifyCardId??null,d.amplifyOwnerId??null,d.targetOwnerId??null,d.attempt??null,d.commitIds??null]);
+}
+function appendPenProof(s:GameState,e:SafeEvent):void{
+  const r=s.abilityRuntime!;
+  r.events.push(e);appendProcessedKey(r.processedEvents,penProofKey(e));
+}
+function penCopyFromEvent(e:SafeEvent):MoriartyPenCopy {
+  return {round:e.roundNumber!,attempt:Number(e.details!.attempt),receiptId:e.triggerEventId!,controllerId:e.playerId!,
+    originalSkillId:e.cardInstanceId!,originalDefinitionId:e.details!.originalDefinitionId!,amplifyCardId:e.details!.amplifyCardId!};
+}
+/** Only a just-accepted original S3 decision may call this producer. */
+export function recordMoriartyPenCommit(s:GameState,d:PendingDecision,targetId:string,attachment:MoriartyAmplifyAttachment):MoriartyPenCopy|undefined {
+  const r=s.abilityRuntime,src=s.cards.find(c=>c.instanceId===d.context.sourceCardId),target=s.cards.find(c=>c.instanceId===targetId);
+  const round=s.round.roundNumber,attempt=nativeRoundAttempt(s),actor=d.controllerId;
+  if(!r||!src||!target||d.context.controllerId!==actor||d.context.abilityId!==MORIARTY_PEN_ABILITY||
+    !/^moriarty-pen-[1-9][0-9]*$/.test(d.id)||r.usedAbilities[src.instanceId+':'+MORIARTY_PEN_ABILITY]!==round||
+    (r.abilityUsage[`phase_action:${round}:${src.instanceId}:${MORIARTY_PEN_ABILITY}`]??0)<1||
+    attachment.targetSkillId!==targetId||moriartyAmplifies(s)[targetId]!==attachment||
+    doEventsOfType(r.events,MORIARTY_PEN_COMMITTED).some(e=>e.type===MORIARTY_PEN_COMMITTED&&e.triggerEventId===d.id))return;
+  const event:SafeEvent={type:MORIARTY_PEN_COMMITTED,roundNumber:round,playerId:actor,sourceCardId:src.instanceId,
+    abilityId:MORIARTY_PEN_ABILITY,triggerEventId:d.id,cardInstanceId:targetId,details:{
+      originalDefinitionId:target.definitionId,amplifyCardId:attachment.amplifyCardId,amplifyOwnerId:attachment.moriartyPlayerId,
+      targetOwnerId:attachment.targetOwnerId,attempt:String(attempt)}};
+  appendPenProof(s,event);
+  return penCopyFromEvent(event);
+}
+export function moriartyPenCommitmentsThisRound(s:GameState):PenCommitment[]{
+  return doEventsOfType(s.abilityRuntime?.events??[],MORIARTY_PEN_COMMITTED)
+    .filter(e=>e.type===MORIARTY_PEN_COMMITTED&&e.roundNumber===s.round.roundNumber)
+    .map(e=>({sourceCardId:e.sourceCardId!,copy:penCopyFromEvent(e)}));
+}
+export function moriartyPenRoundCleaned(s:GameState):boolean {
+  return doEventsOfType(s.abilityRuntime?.events??[],MORIARTY_PEN_ROUND_CLEANUP)
+    .some(e=>e.type===MORIARTY_PEN_ROUND_CLEANUP&&e.roundNumber===s.round.roundNumber);
+}
+export function recordMoriartyPenRoundCleanup(s:GameState,eventId:string,entries:readonly PenCommitment[]):void {
+  if(!entries.length||moriartyPenRoundCleaned(s))return;
+  appendPenProof(s,{type:MORIARTY_PEN_ROUND_CLEANUP,roundNumber:s.round.roundNumber,triggerEventId:eventId,
+    details:{commitIds:JSON.stringify(entries.map(x=>x.copy.receiptId))}});
+}
+/** Independent signed history, not a mutually supporting lock/copy pair. */
+function validMoriartyPenHistory(s:GameState):{copies:Record<string,MoriartyPenCopy>;locks:Record<string,number>}|undefined {
+  const r=s.abilityRuntime;if(!r)return {copies:{},locks:{}};
+  const rows=doEventsOfType(r.events,MORIARTY_PEN_COMMITTED).filter(e=>e.type===MORIARTY_PEN_COMMITTED);
+  const cleans=doEventsOfType(r.events,MORIARTY_PEN_ROUND_CLEANUP).filter(e=>e.type===MORIARTY_PEN_ROUND_CLEANUP);
+  const keys=[...rows,...cleans].map(penProofKey),registered=processedKeysWithPrefix(r.processedEvents,PEN_PROOF_PREFIX);
+  if(keys.length!==registered.length||new Set(keys).size!==keys.length||new Set(registered).size!==keys.length||
+    keys.some(k=>!doHasProcessedEvent(r.processedEvents,k)))return;
+  const seen=new Set<string>(),rounds=new Map<number,SafeEvent[]>();
+  for(const e of rows){
+    if(!hasExactKeys(e as unknown as Record<string,unknown>,['type','roundNumber','playerId','sourceCardId','abilityId','triggerEventId','cardInstanceId','details'])||
+      !e.details||!hasExactKeys(e.details,['originalDefinitionId','amplifyCardId','amplifyOwnerId','targetOwnerId','attempt'])||
+      !Number.isSafeInteger(e.roundNumber)||e.roundNumber!<1||e.roundNumber!>s.round.roundNumber||
+      !e.playerId||!e.sourceCardId||e.abilityId!==MORIARTY_PEN_ABILITY||!e.triggerEventId||!/^moriarty-pen-[1-9][0-9]*$/.test(e.triggerEventId)||seen.has(e.triggerEventId)||
+      !e.cardInstanceId||!e.details.originalDefinitionId||!e.details.amplifyCardId||!e.details.amplifyOwnerId||!e.details.targetOwnerId||
+      !/^(0|[1-9][0-9]*)$/.test(e.details.attempt??''))return;
+    const at=r.events.indexOf(e),attempt=Number(e.details.attempt),target=s.cards.find(c=>c.instanceId===e.cardInstanceId),
+      amp=s.cards.find(c=>c.instanceId===e.details!.amplifyCardId);
+    if(!Number.isSafeInteger(attempt)||at<0||attempt!==nativeRoundAttempt(s,e.roundNumber!,at)||
+      !isHistoricalMoriartySource(s,e.sourceCardId,MORIARTY_S3,e.playerId,e.roundNumber!,at)||
+      !target||target.definitionId!==e.details.originalDefinitionId||!isMoriartyPenCopyableDefinition(r.pack.cards[target.definitionId])||
+      !amp||amp.ownerPlayerId!==e.details.amplifyOwnerId||r.pack.cards[amp.definitionId]?.cardType!=='basic_attack'||
+      !s.players.some(p=>p.id===e.details!.targetOwnerId))return;
+    seen.add(e.triggerEventId);
+    const prior=rounds.get(e.roundNumber!)??[];prior.push(e);rounds.set(e.roundNumber!,prior);
+  }
+  const ended=new Set<number>();
+  for(const e of cleans){
+    if(!hasExactKeys(e as unknown as Record<string,unknown>,['type','roundNumber','triggerEventId','details'])||
+      !Number.isSafeInteger(e.roundNumber)||!rounds.has(e.roundNumber!)||ended.has(e.roundNumber!)||
+      !e.triggerEventId||!doHasProcessedEvent(r.processedEvents,e.triggerEventId)||!e.details||!hasExactKeys(e.details,['commitIds']))return;
+    const entries=rounds.get(e.roundNumber!)!;
+    if(entries.some(row=>r.events.indexOf(row)>=r.events.indexOf(e))||e.details.commitIds!==JSON.stringify(entries.map(row=>row.triggerEventId)))return;
+    ended.add(e.roundNumber!);
+  }
+  const copies:Record<string,MoriartyPenCopy>={},locks:Record<string,number>={};
+  for(const [round,entries] of rounds){
+    if(ended.has(round))continue;
+    if(round!==s.round.roundNumber)return;
+    for(const e of entries){const copy=penCopyFromEvent(e);copies[e.sourceCardId!]=copy;locks[copy.originalSkillId]=round;}
+  }
+  return {copies,locks};
+}
+
 /**
  * Authoritative restore verification for all 5 Moriarty modeState ledgers:
  * 1. moriartyRevealedServants
@@ -605,51 +704,20 @@ export function validMoriartyModeStateForRestore(state: GameState,canQuote:Moria
     }
   }
 
-  // 4 & 5. moriartyPenCopies & moriartyPenLockedSkills (paired consistency)
-  const penCopiesRaw = mode.moriartyPenCopies;
-  const penLocksRaw = mode.moriartyPenLockedSkills;
-  if (penCopiesRaw !== undefined && !isPlainRecord(penCopiesRaw)) return false;
-  if (penLocksRaw !== undefined && !isPlainRecord(penLocksRaw)) return false;
-
-  const validatedCopies: Array<{ copyCardId: string; entry: MoriartyPenCopy }> = [];
-  if (penCopiesRaw) {
-    for (const [copyCardId, entry] of Object.entries(penCopiesRaw)) {
-      if (!isPlainRecord(entry) || !hasExactKeys(entry, ['round', 'originalSkillId', 'originalDefinitionId', 'amplifyCardId'])) return false;
-      const { round, originalSkillId, originalDefinitionId, amplifyCardId } = entry;
-      if (
-        typeof round !== 'number' || !Number.isSafeInteger(round) || round < 1 || round > roundNumber ||
-        typeof originalSkillId !== 'string' || typeof originalDefinitionId !== 'string' || typeof amplifyCardId !== 'string'
-      ) return false;
-      const copyCard = cardsById.get(copyCardId);
-      if (!copyCard || copyCard.definitionId !== MORIARTY_S3) return false;
-      if (!isHistoricalMoriartySource(state, copyCardId, MORIARTY_S3, copyCard.controllerPlayerId)) return false;
-      const origSkill = cardsById.get(originalSkillId);
-      if (!origSkill || origSkill.definitionId !== originalDefinitionId || !isMoriartyPenCopyableDefinition(r.pack.cards[origSkill.definitionId])) return false;
-      const ampCard = cardsById.get(amplifyCardId);
-      if (!ampCard || r.pack.cards[ampCard.definitionId]?.cardType !== 'basic_attack') return false;
-      if (round === roundNumber) {
-        if(isActiveCardSource(state,copyCardId)&&!canQuote(state,copyCardId,originalDefinitionId,amplifyCardId))return false;
-        const lockRound = penLocksRaw ? penLocksRaw[originalSkillId] : undefined;
-        if (lockRound !== round) return false;
-      }
-      validatedCopies.push({
-        copyCardId,
-        entry: { round, originalSkillId, originalDefinitionId, amplifyCardId },
-      });
-    }
+  // 4 & 5. Both must agree with independently committed Pen history,
+  // including historical attempts whose attachment/lock obligations remain.
+  const history=validMoriartyPenHistory(state);if(!history)return false;
+  const rawCopies=mode.moriartyPenCopies??{},rawLocks=mode.moriartyPenLockedSkills??{};
+  if(!isPlainRecord(rawCopies)||!isPlainRecord(rawLocks)||
+    Object.keys(rawCopies).length!==Object.keys(history.copies).length||
+    Object.keys(rawLocks).length!==Object.keys(history.locks).length)return false;
+  for(const [id,copy] of Object.entries(history.copies)){
+    const raw=rawCopies[id];
+    if(!isPlainRecord(raw)||!hasExactKeys(raw,Object.keys(copy))||
+      Object.entries(copy).some(([k,v])=>raw[k]!==v))return false;
+    if(copy.attempt===nativeRoundAttempt(state)&&isActiveCardSource(state,id)&&!canQuote(state,id,copy.originalDefinitionId,copy.amplifyCardId))return false;
   }
-
-  if (penLocksRaw) {
-    for (const [skillId, lockRound] of Object.entries(penLocksRaw)) {
-      if (typeof lockRound !== 'number' || !Number.isSafeInteger(lockRound) || lockRound < 1 || lockRound > roundNumber) return false;
-      const sk = cardsById.get(skillId);
-      if (!sk || !isRedSkillCard(r.pack.cards[sk.definitionId])) return false;
-      if (lockRound === roundNumber) {
-        const matchedCopy = validatedCopies.some(c => c.entry.originalSkillId === skillId && c.entry.round === lockRound);
-        if (!matchedCopy) return false;
-      }
-    }
-  }
+  if(Object.entries(history.locks).some(([id,round])=>rawLocks[id]!==round))return false;
 
   return true;
 }
