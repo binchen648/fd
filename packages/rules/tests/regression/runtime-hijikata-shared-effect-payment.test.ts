@@ -121,6 +121,18 @@ describe('Native Fierce March shared payment uses the same offer and execution',
    expect(room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:payId,selectedIds:['p7']}).ok).toBe(false);
    room=restore(room);expect(room.state.players[6]!.mana).toBe(3);
  },20000);
+ it('hides self for an unaffordable aggregate even when each card alone costs only one mana',()=>{
+   const {room,ids}=ordinaryPair();
+   choose(room,ids);
+   const first=room.getPlayerView('p1').pendingDecision!;
+   expect(first.candidates).toEqual(['p7',AMAKUSA_MANA_CANCEL]);
+   rejectionUnchanged(room,[AMAKUSA_MANA_SELF]);
+   expect(room.state.players[0]!.mana).toBe(1);expect(room.state.players[6]!.mana).toBe(4);
+   choose(room,['p7']);
+   expect(room.state.players[0]!.mana).toBe(0);expect(room.state.players[6]!.mana).toBe(3);
+   expect(ids.every(id=>room.state.cards.find(c=>c.instanceId===id)?.zone==='attack_area')).toBe(true);
+   expect(room.state.abilityRuntime!.events.filter(e=>e.type==='amakusa_mana_contributed')).toHaveLength(1);
+ },20000);
  it('does not require an unaffordable pair without a lender',()=>{
    const {room,ids}=ordinaryPair(false),d=room.getPlayerView('p1').pendingDecision!;
    expect(d.min).toBe(0);expect(d.playBudget?.mana).toBe(1);
