@@ -12,7 +12,7 @@ import {
   SEI_S2,
   SEI_S3,
   seiCopyPerGameKey,
-  isNativeSeiS1Source, hasActiveSeiFullMoonAura, hasActiveSeiPillowBookCap, drainSeiPendingInherits, validSeiSpringChoices,
+  isNativeSeiS1Source, hasActiveSeiFullMoonAura, hasActiveSeiPillowBookCap, drainSeiPendingInherits, validSeiSpringChoices, validSeiStoredValues,
   SEI_SPRING_WIN_ABILITY,
   seiComputeSpringInheritance, validSeiBasicHistory, validSeiPillowHistory,
 } from '../../src/ability/sei-shonagon-abilities';
@@ -24,7 +24,7 @@ import {
   processAbilityEvent,
   projectAbilityState,
 } from '../../src/ability/interpreter';
-import { getEffectiveCardAttributes } from '../../src/ability/card-instance-state';
+import { getEffectiveCardAttributes, clearTransientCardTransformState } from '../../src/ability/card-instance-state';
 import { declaredStoredCardValueIds, loadAuthoringJson } from '../../src/ability/loader';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 import { finishOpening, humans } from '../acceptance/seven-roster-test-helpers';
@@ -328,6 +328,43 @@ describe('Sei Shonagon (Archer) native production admission', () => {
     expect(calculateCardPower(s,copies[0]!).value).toBe(priorPower+3);expect(calculateCardPower(s,copies[1]!).value).toBe(secondPower+3);
   },20000);
 
+  it('revalidates a real paid Full Moon inheritance queue when restoring and expiring its source',()=>{
+    const room=createSeiSession(20261325),s=room.state;
+    const {copies}=generateRealPillowBookCopies(room,true);
+    (room as unknown as {discardRoundAttackAreaCards():void}).discardRoundAttackAreaCards();
+    advanceAbilityPhase(s,'action',2);s.round.startingSeat=1;initializeActionTurns(s);
+    const s2=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===SEI_S2)!;playNativePair(room,'p1',s2.instanceId);
+    s.players[0]!.mana=4;
+    expect(room.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:s2.instanceId,abilityId:SEI_FULL_MOON_ABILITY}).ok).toBe(true);
+    const fullMoon=s.abilityRuntime!.pendingDecision!;
+    expect(room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:fullMoon.id,selectedIds:[copies[0]!]}).ok).toBe(true);
+    const rr=s.abilityRuntime!,offer=rr.pendingDecision!;
+    expect(offer.target.id).toBe(SEI_INHERIT_ABILITY_TARGET);
+    // Only the scheduling slot is bounded. All origin, payment, play, and option rows above are real.
+    const entry={ctx:structuredClone(offer.context),options:[...offer.candidates]};
+    s.modeState!.seiPendingInherits=[entry];delete rr.pendingDecision;
+    expect(validSeiSpringChoices(s)).toBe(true);
+    const reopened=restoreMatchSession(room.serializeSession(),AUTH);
+    expect(reopened.state.modeState!.seiPendingInherits).toBeDefined();
+    const original=entry.ctx.event!;
+    for(const bad of [{...original,type:'on_source_card_closed' as const},{...original,playerId:'p7'},{...original,sourceCardId:copies[1]!}]){
+      entry.ctx.event=bad;
+      expect(()=>restoreMatchSession(room.serializeSession(),AUTH)).toThrow();
+      entry.ctx.event=original;
+    }
+    // Bounded closure mirrors the actual non-residual servant close path. Never invent a
+    // close event or rewrite the genuine paid play receipt.
+    const physical=s.cards.find(c=>c.instanceId===offer.context.sourceCardId)!;
+    rr.cardState[physical.instanceId]!.active=false;delete rr.cardState[physical.instanceId]!.residualUntilBattleLoss;
+    clearTransientCardTransformState(s,physical.instanceId);
+    physical.zone='skill';physical.controllerPlayerId=physical.ownerPlayerId;
+    physical.visibility={scope:'owner_only',ownerPlayerId:physical.ownerPlayerId};
+    expect(validSeiStoredValues(s)).toBe(true);
+    expect(drainSeiPendingInherits(s,()=>offer.id)).toBe(true);
+    expect(validSeiSpringChoices(s)).toBe(true);
+    expect(validSeiPillowHistory(s)).toBe(true);
+    expect(()=>restoreMatchSession(room.serializeSession(),AUTH)).not.toThrow();
+  },20000);
   it('a real Nursery restart closes a borrowed one-game Spring Trees without stale Full Moon authority',()=>{
     const session=createSeiSession(20261327),s=session.state;
     const {copies}=generateRealPillowBookCopies(session);
