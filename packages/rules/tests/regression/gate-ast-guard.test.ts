@@ -135,3 +135,20 @@ it('keeps #998 battlefield locks in the shared edge predicate and its movement c
     expect(calls(consumer,'isMovementEdgeForbidden').length, '#998 movement consumer must consult shared edge authority').toBeGreaterThan(0);
   }
 });
+
+it('preserves nested named scopes and fixed-point alias discoveries across independent scans',()=>{
+  const input=`namespace N {class A { f(c:any,d:any){
+    let raw:any; const linked=raw; raw=c.faceDown;
+    const base=['master_skill']; const kinds=base;
+    return !linked || kinds.includes(d.cardType);
+  }} class B {f(c:any){const linked=c.faceDown;return !linked;}}}`;
+  const expected=[
+    {function:'N.A.f',normalizedExpression:'! linked',category:'face-state',line:4},
+    {function:'N.A.f',normalizedExpression:'kinds . includes ( d . cardType )',category:'red-skill',line:4},
+    {function:'N.B.f',normalizedExpression:'! linked',category:'face-state',line:5},
+  ];
+  const result=()=>scan(input).map(({file,...finding})=>finding);
+  expect(result()).toEqual(expected);
+  expect(scan(`namespace N {class A{f(){const linked=false;return !linked;}}}`)).toEqual([]);
+  expect(result()).toEqual(expected);
+});
