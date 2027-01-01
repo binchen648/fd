@@ -1236,7 +1236,7 @@ export function recordMoriartyArmamentStack(s:GameState,sourceId:string,actor:st
   r.events.push(e);appendProcessedKey(r.processedEvents,armamentPenProof(e));return true;
 }
 export function recordMoriartyArmamentExit(s:GameState,sourceId:string,cardId:string,reason:'discard_prefix'|'round_end'|'restart'|'permanent_exit',
-  grantIds:readonly string[]=[]):boolean{
+  grantIds:readonly (readonly [string,string])[]=[]):boolean{
   const r=s.abilityRuntime!,stack=openArmamentStackRows(s,sourceId).find(e=>e.cardInstanceId===cardId),card=s.cards.find(c=>c.instanceId===cardId);
   if(!stack||!card||card.zone!=='discard'||card.ownerPlayerId!==stack.playerId||card.controllerPlayerId!==stack.playerId)return false;
   if(reason==='discard_prefix'&&!currentMoriartyNativeDeclaration(s,sourceId,stack.playerId!,ARMAMENT_DISCARD,stack.triggerEventId))return false;
@@ -1261,7 +1261,7 @@ function validMoriartyArmamentHistory(s:GameState,declarations:SafeEvent[]):bool
       stackKeys.has(unique(e)))return false;
    stackKeys.add(unique(e));
  }
- const ended=new Set<string>(),grants=new Map<string,{actor:string;round:number;attrs:string[]}>();
+ const ended=new Set<string>(),grants=new Map<string,{actor:string;round:number;attrs:string[];receiver:string}>();
  for(const e of exits){
    const d=e.details,stack=stacks.find(x=>unique(x)===unique(e)),key=unique(e);
    if(!stack||ended.has(key)||r.events.indexOf(stack)>=r.events.indexOf(e)||!d||!hasExactKeys(d,['attempt','reason','grants'])||
@@ -1271,11 +1271,11 @@ function validMoriartyArmamentHistory(s:GameState,declarations:SafeEvent[]):bool
    ended.add(key);
    try{
      const ids:unknown=JSON.parse(d.grants??'null');
-     if(!Array.isArray(ids)||ids.some(id=>typeof id!=='string'||!id.startsWith('moriarty-enkidu-armament-attributes-'))||
+     if(!Array.isArray(ids)||ids.some(pair=>!Array.isArray(pair)||pair.length!==2||typeof pair[0]!=='string'||!pair[0].startsWith('moriarty-enkidu-armament-attributes-')||typeof pair[1]!=='string'||!s.cards.some(c=>c.instanceId===pair[1]))||
        d.reason!=='discard_prefix'&&ids.length||d.reason==='discard_prefix'&&!historicalMoriartyNativeDeclaration(s,e.sourceCardId!,e.playerId!,ARMAMENT_DISCARD,e.roundNumber!,e.triggerEventId!,r.events.indexOf(e)))return false;
      const rawAttrs=r.pack.cards[stack.details!.definitionId!]?.cardFace.attributes;
      const attrs=Array.isArray(rawAttrs)?rawAttrs.filter((a):a is string=>typeof a==='string'):[];
-     for(const id of ids){if(grants.has(id))return false;grants.set(id,{actor:e.playerId!,round:e.roundNumber!,attrs:[...attrs]});}
+     for(const [id,receiver] of ids){if(grants.has(id))return false;grants.set(id,{actor:e.playerId!,round:e.roundNumber!,attrs:[...attrs],receiver});}
    }catch{return false;}
  }
  for(const e of stacks.filter(e=>!ended.has(unique(e)))){
@@ -1287,12 +1287,17 @@ function validMoriartyArmamentHistory(s:GameState,declarations:SafeEvent[]):bool
  for(const host of s.cards.filter(c=>c.definitionId===MORIARTY_S3))
    for(const c of s.cards.filter(c=>c.zone===sourceStackZone(host.instanceId)))
      if(!stacks.some(e=>e.sourceCardId===host.instanceId&&e.cardInstanceId===c.instanceId&&!ended.has(unique(e))))return false;
+ const liveGrants=new Set<string>();
  for(const o of r.ongoingEffects.filter(o=>o.id.startsWith('moriarty-enkidu-armament-attributes-'))){
    const g=grants.get(o.id),m=o.ruleModifiers[0];
-   if(!g||o.controllerId!==g.actor||o.startRound!==g.round||o.duration!=='this_round'||o.expiresAtRound!==g.round+1||
-     o.abilityId!==ARMAMENT_DISCARD||o.sourceMustRemainActive!==true||o.ruleModifiers.length!==1||m?.sourceCardId!==o.sourceCardId||
-     m.controllerId!==g.actor||m.definition.rule!=='card.attributes'||m.definition.operation!=='add'||
+   if(!g||liveGrants.has(o.id)||o.sourceCardId!==g.receiver||o.controllerId!==g.actor||o.startRound!==g.round||
+     o.starts!=='immediate'||o.cleanup!=='expire_after_duration'||o.publicZones.length||o.duration!=='this_round'||o.expiresAtRound!==g.round+1||
+     o.abilityId!==ARMAMENT_DISCARD||o.sourceMustRemainActive!==true||o.ruleModifiers.length!==1||m?.sourceCardId!==g.receiver||
+     m.controllerId!==g.actor||!hasExactKeys(m.definition,['rule','operation','scope','attributes'])||
+     JSON.stringify(m.definition.scope)!==JSON.stringify({object:'source_card'})||
+     m.definition.rule!=='card.attributes'||m.definition.operation!=='add'||
      JSON.stringify(m.definition.attributes)!==JSON.stringify(g.attrs))return false;
+   liveGrants.add(o.id);
  }
  return declarations.filter(e=>e.abilityId===ARMAMENT_STACK).every(d=>stacks.filter(e=>e.triggerEventId===d.triggerEventId&&e.sourceCardId===d.sourceCardId).length===1);
 }

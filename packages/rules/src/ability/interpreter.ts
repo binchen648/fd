@@ -19170,7 +19170,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const isPen=card(s,ctx.sourceCardId).definitionId===MORIARTY_S3;
       if(isPen&&!recordMoriartyNativeDeclaration(s,ctx.sourceCardId,p.id,a.id,(st,id)=>Boolean(cardTextSuppressionSource(st,id))))
         reject('invalid_source','Copied Armament discard requires real native declaration');
-      const grantIds:string[]=[];
+      const grantIds:[string,string][]=[];
       const attrs=[...new Set(prefix.flatMap(id=>{
         const d=r.pack.cards[card(s,id).definitionId];
         return Array.isArray(d?.cardFace.attributes)?d.cardFace.attributes.filter((v):v is string=>typeof v==='string'):[];
@@ -19186,7 +19186,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if(attrs.length)for(const receiver of s.cards.filter(c=>c.controllerPlayerId===p.id && c.zone==='attack_area' &&
           active(s,c.instanceId) && !r.cardState[c.instanceId]?.faceDown && isAttack(definition(s,c.instanceId)))) {
         const id=nextId(s,isPen?'moriarty-enkidu-armament-attributes':'enkidu-armament-attributes');
-        if(isPen)grantIds.push(id);
+        if(isPen)grantIds.push([id,receiver.instanceId]);
         r.ongoingEffects.push({id,sourceCardId:receiver.instanceId,abilityId:a.id,controllerId:p.id,
           starts:'immediate',duration:'this_round',startRound:s.round.roundNumber,expiresAtRound:s.round.roundNumber+1,
           cleanup:'expire_after_duration',sourceMustRemainActive:true,publicZones:[],

@@ -84,6 +84,10 @@ it.each([true,false])('copied Armament stacks real own physical card, gains prin
    expect(calculateCardPower(s,pen).value).toBe(power);expect(cardManaCost(s,pen)).toBe(cost);
    expect(getEffectiveCardAttributes(s,own)).toEqual(expect.arrayContaining(def.cardFace.attributes as string[]));
    room=restoreMatchSession(room.serializeSession(),auth);s=room.state;
+   const forged=restoreMatchSession(room.serializeSession(),auth);
+   const grant=forged.state.abilityRuntime!.ongoingEffects.find(o=>o.id.startsWith('moriarty-enkidu-armament-attributes-')&&o.sourceCardId===own)!;
+   expect(grant).toBeDefined();grant.sourceCardId=pen;grant.ruleModifiers[0]!.sourceCardId=pen;
+   expect(()=>restoreMatchSession(forged.serializeSession(),auth)).toThrow();
  }else{
    advanceAbilityPhase(s,'round_end',2);
    expect(s.cards.find(c=>c.instanceId===top.instanceId)?.zone).toBe('discard');
