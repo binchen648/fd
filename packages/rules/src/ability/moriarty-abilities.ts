@@ -802,6 +802,7 @@ const PEN_NATIVE_CLAUSES: Readonly<Record<string,string>> = {
   'sc-chloe-3.crane-wing':'servant.chloe.skill.sc-chloe-3',
   'sc-emiya-3.rho-aias':'servant.emiya.skill.sc-emiya-3',
   'sc-emiya-2.caladbolg-win-vp':'servant.emiya.skill.sc-emiya-2',
+  'sc-altera-1.attack-protection':'servant.altera.skill.sc-altera-1',
 };
 const PEN_LIVE_RESIDUALS:Readonly<Record<string,string>>={
   'sc-emiya-1.ubw-residual':'servant.emiya.skill.sc-emiya-1',
@@ -1100,6 +1101,20 @@ function validMoriartyNativeDeclarations(s:GameState):boolean {
       o.installedPhase!=='battle'||o.publicZones.length||o.ruleModifiers.length!==1||o.ruleModifiers[0]!.sourceCardId!==o.sourceCardId||
       o.ruleModifiers[0]!.controllerId!==o.controllerId||JSON.stringify(o.ruleModifiers[0]!.definition)!==JSON.stringify(authored.ruleModifiers[0]))return false;
     rhoGrants.add(o.id);
+  }
+  const protection='sc-altera-1.attack-protection',protectionGrants=new Set<string>();
+  for(const o of r.ongoingEffects){
+    if(o.abilityId!==protection||!s.cards.some(c=>c.instanceId===o.sourceCardId&&c.definitionId===MORIARTY_S3))continue;
+    const copy=liveMoriartyNativeCopy(s,o.sourceCardId,o.controllerId,PEN_NATIVE_CLAUSES[protection]!,protection);
+    const d=copy&&declarations.find(e=>e.sourceCardId===o.sourceCardId&&e.playerId===o.controllerId&&e.abilityId===protection&&
+      e.roundNumber===o.startRound&&e.triggerEventId===copy.receiptId&&e.details?.attempt===String(nativeRoundAttempt(s)));
+    const authored=r.pack.cards[PEN_NATIVE_CLAUSES[protection]!]?.abilities.find(a=>a.id===protection);
+    if(!d||!authored||protectionGrants.has(o.id)||o.id!==copiedPhaseUseKey(o.sourceCardId,o.controllerId,protection)||
+      o.starts!=='immediate'||o.duration!=='this_round'||o.expiresAtRound!==o.startRound+1||o.startRound!==s.round.roundNumber||
+      o.cleanup!==''||o.sourceMustRemainActive===false||o.publicZones.length||
+      o.ruleModifiers.length!==authored.ruleModifiers.length||o.ruleModifiers.some((m,i)=>m.sourceCardId!==o.sourceCardId||m.controllerId!==o.controllerId||
+      JSON.stringify(m.definition)!==JSON.stringify(authored.ruleModifiers[i])))return false;
+    protectionGrants.add(o.id);
   }
   const arashAbility='sc-arash-2.clairvoyance-power';
   const arashRows=doEventsOfType(r.events,'arash_clairvoyance_discarded').filter(e=>e.type==='arash_clairvoyance_discarded'&&e.details?.copyReceiptId!==undefined);

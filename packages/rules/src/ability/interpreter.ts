@@ -145,7 +145,7 @@ import { recordCommittedSkillCardUse, countCommittedSkillCards } from './round-s
 import { modeState, initializeActionTurns, actionTurnProgress, writeActionTurn, extraAttackPlayAllowance, currentRoundMovementLogs } from './round-ledgers';
 export { initializeActionTurns, actionTurnProgress } from './round-ledgers';
 import { namedServantForMeltCopy, canMakeMeltInfectionCopy } from './meltryllis-copy-origin';
-import { ALTERA, ALTERA_TEAR, ALTERA_ORBITAL, civilizationRuin, hasCivilizationRuin, isAlteraTearCard, isAlteraPlacement, ALTERA_SKILL_IDS, isAlteraDiscountAbility, isAlteraDiscountModifier, alteraProtectsAttack, markCivilizationRuinBattlefield, drawCivilizationRuinCard } from './altera-tear';
+import { ALTERA, ALTERA_SWORD, ALTERA_PROTECTION, ALTERA_TEAR, ALTERA_ORBITAL, civilizationRuin, hasCivilizationRuin, isAlteraTearCard, isAlteraPlacement, ALTERA_SKILL_IDS, isAlteraDiscountAbility, isAlteraDiscountModifier, alteraProtectsAttack, markCivilizationRuinBattlefield, drawCivilizationRuinCard } from './altera-tear';
 import { AKIHA_BATTLE_VP_REMAINDER_PREFIX, AKIHA_TRANSFORMED_ROUND, akihaVictoryPointGain, isAkihaRedVermilion, settleAkihaBattleVpReward } from './akiha-red-vermilion';
 import { AKIHA_ASCENSION, AKIHA_ASCENSION_CARD, AKIHA_BLOODLUST_ACTION, AKIHA_BLOODLUST_DECAY, AKIHA_BLOODLUST_MANA, AKIHA_BLOODLUST_TOKEN, AKIHA_BLOODLUST_THRESHOLDS, AKIHA_BLOODLUST_TRANSFORM, AKIHA_MANA_PAYMENT, isAkihaAscensionAttackCard, isAkihaBloodlustAbility } from './loader';
 import { amakusaLinkedCandidates, amakusaOriginalLocked, canRunAmakusaLinked, commitAmakusaCopyUse, currentAmakusaCopies, isAmakusaLinkedAbility, isAmakusaLinkedEffect, runAmakusaLinked, settleAmakusaReward, validAmakusaCopyProvenance } from './amakusa-linked-copy';
@@ -2576,8 +2576,8 @@ function cardManaCostIncludingAuras(s: GameState, instanceId: string, gilBabylon
   }
 }
 function sourceBoundOngoingIsLive(s: GameState, ongoing: OngoingEffect): boolean {
-  if(ongoing.abilityId===EMIYA_RHO_AIAS_ABILITY&&s.cards.some(c=>c.instanceId===ongoing.sourceCardId&&c.definitionId===MORIARTY_S3)){
-    const copy=liveMoriartyNativeCopy(s,ongoing.sourceCardId,ongoing.controllerId,EMIYA_RHO_AIAS,ongoing.abilityId);
+  if((ongoing.abilityId===EMIYA_RHO_AIAS_ABILITY||ongoing.abilityId===ALTERA_PROTECTION)&&s.cards.some(c=>c.instanceId===ongoing.sourceCardId&&c.definitionId===MORIARTY_S3)){
+    const copy=liveMoriartyNativeCopy(s,ongoing.sourceCardId,ongoing.controllerId,ongoing.abilityId===ALTERA_PROTECTION?ALTERA_SWORD:EMIYA_RHO_AIAS,ongoing.abilityId);
     return !!copy&&!!currentMoriartyNativeDeclaration(s,ongoing.sourceCardId,ongoing.controllerId,ongoing.abilityId,copy.receiptId);
   }
   if(ongoing.abilityId.startsWith(COPY_ACTIVATION_PREFIX)&&ongoing.sourceMustRemainActive===false)return settledCopiedPowerValid(s,ongoing);
@@ -27830,7 +27830,7 @@ function finishCommittedAbility(s: GameState, ctx: EffectContext, a: AuthoringAb
       !canExecuteMasterAscensionUnlock(s, ctx, a)) {
     revealPositionCapabilitySource(s, ctx);
   }
-  if((a.id===SASAKI_SILENCE_ABILITY||a.id===EMIYA_CALADBOLG_WIN_ABILITY)&&committedSource?.definitionId===MORIARTY_S3&&
+  if((a.id===SASAKI_SILENCE_ABILITY||a.id===EMIYA_CALADBOLG_WIN_ABILITY||a.id===ALTERA_PROTECTION)&&committedSource?.definitionId===MORIARTY_S3&&
     !recordMoriartyNativeDeclaration(s,ctx.sourceCardId,ctx.controllerId,a.id,(st,id)=>Boolean(cardTextSuppressionSource(st,id))))
     reject('invalid_source','Copied native phase ability lacks actual committed declaration');
   if (a.id === MELT_ABSORB && activeMeltAbsorbSource(s, ctx.sourceCardId, a)) {
