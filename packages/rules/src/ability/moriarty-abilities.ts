@@ -801,9 +801,11 @@ const PEN_NATIVE_CLAUSES: Readonly<Record<string,string>> = {
   'sc-chloe-3.passive-play':'servant.chloe.skill.sc-chloe-3',
   'sc-chloe-3.crane-wing':'servant.chloe.skill.sc-chloe-3',
   'sc-emiya-3.rho-aias':'servant.emiya.skill.sc-emiya-3',
+  'sc-emiya-2.caladbolg-win-vp':'servant.emiya.skill.sc-emiya-2',
 };
 const PEN_LIVE_RESIDUALS:Readonly<Record<string,string>>={
   'sc-emiya-1.ubw-residual':'servant.emiya.skill.sc-emiya-1',
+  'sc-emiya-2.caladbolg-win-vp.settle':'servant.emiya.skill.sc-emiya-2',
 };
 const PEN_DELEGATED_CLAUSES:Readonly<Record<string,string>>={
   'sc-parvati-3.trishula-play':'servant.parvati.skill.sc-parvati-3',

@@ -541,7 +541,7 @@ import {
   recordPenCraneTerminal,
 } from './chloe-abilities';
 import {
-  EMIYA_RHO_AIAS, EMIYA_RHO_AIAS_ABILITY, EMIYA_RHO_AIAS_MODIFIER_ID, EMIYA_UBW_BUILD_ABILITY,
+  EMIYA_CALADBOLG_WIN_ABILITY, EMIYA_RHO_AIAS, EMIYA_RHO_AIAS_ABILITY, EMIYA_RHO_AIAS_MODIFIER_ID, EMIYA_UBW_BUILD_ABILITY,
   EMIYA_UBW_BUILD_EFFECT, EMIYA_UBW_HAND_TARGET, EMIYA_UBW_RESIDUAL_ABILITY,
   emiyaUbwActiveSource, emiyaUbwBuildCandidates, hasActiveEmiyaUbw, isEmiyaUbwBuildPending,
   isExactEmiyaRhoAiasRoute, isNativeEmiyaUbwSource, recordEmiyaUbwBuild, hasCompletedEmiyaUbwBuild, validEmiyaUbwBuildHistoryForRestore,
@@ -6670,6 +6670,10 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
     }
     case 'source_phase_ability_used_this_round': {
       const abilityId = str(c.abilityId);
+      if(abilityId===EMIYA_CALADBOLG_WIN_ABILITY&&card(s,ctx.sourceCardId).definitionId===MORIARTY_S3){
+        const copy=liveMoriartyNativeCopy(s,ctx.sourceCardId,ctx.controllerId,EMIYA_CALADBOLG_CARD,abilityId,(st,id)=>Boolean(cardTextSuppressionSource(st,id)));
+        return !!copy&&!!currentMoriartyNativeDeclaration(s,ctx.sourceCardId,ctx.controllerId,abilityId,copy.receiptId);
+      }
       const ability = definition(s, ctx.sourceCardId)?.abilities.find(entry => entry.id === abilityId);
       return !!ability && classifyAbilityInteraction(ability).kind === 'phase_activation' &&
         (abilityId === DEATH_CLAW_PULL || abilityId === RIN_ASCENSION_GAIN_SPENT
@@ -8489,7 +8493,7 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
   }
   if ((a.id === STHENO_WIN_SETTLEMENT || a.id === EMIYA_CALADBOLG_SETTLEMENT) && (!sourceCard || !liveSthenoWinSource(s,sourceCard) ||
       runtime(s).usedAbilities[sourceId+':'+a.id] === s.round.roundNumber ||
-      ((sourceCard.definitionId===STHENO_WIN_CARD || sourceCard.definitionId===EMIYA_CALADBOLG_CARD) && !validLiveSthenoWinSettlement(s,sourceCard,a,event)))) return false;
+      ((sourceCard.definitionId===STHENO_WIN_CARD || sourceCard.definitionId===EMIYA_CALADBOLG_CARD || a.id===EMIYA_CALADBOLG_SETTLEMENT&&sourceCard.definitionId===MORIARTY_S3) && !validLiveSthenoWinSettlement(s,sourceCard,a,event)))) return false;
   const committedPhaseTerminal = !!sourceCard && !!phaseClauseDeclaration(s,sourceCard,a);
   if (sourceCard && !committedPhaseTerminal && !ordinaryRedSkillSourceEligible(s,sourceCard,a,event)) return false;
   if(isTokiomiBurnCandidate(a)){
@@ -11926,11 +11930,14 @@ function liveSthenoWinSource(s:GameState,source:CardInstance):boolean {
 function validLiveSthenoWinSettlement(s:GameState,source:CardInstance,a:AuthoringAbility,event?:AbilityEvent):boolean {
   if (!event || phase(s)!=='combat' || !liveSthenoWinSource(s,source)) return false;
   const r=runtime(s),round=s.round.roundNumber;
-  const contract=personalResultPhaseContract(r.pack.cards[source.definitionId] as ExecutableCardDefinition|undefined,a,exactRestoreValue);
+  const pen=source.definitionId===MORIARTY_S3&&a.id===EMIYA_CALADBOLG_SETTLEMENT;
+  if(pen&&!liveMoriartyNativeCopy(s,source.instanceId,source.controllerPlayerId,EMIYA_CALADBOLG_CARD,a.id,(st,id)=>Boolean(cardTextSuppressionSource(st,id))))return false;
+  const contract=personalResultPhaseContract(r.pack.cards[pen?EMIYA_CALADBOLG_CARD:source.definitionId] as ExecutableCardDefinition|undefined,a,exactRestoreValue);
   if (!contract) return false;
   const evidence=readCommittedPhaseObligationEvidence(r,round,source,contract.declarationId);
   const result=trustedBattleOutcome(s,event,source.controllerPlayerId,contract.outcome);
-  return evidence.declaration.usedThisRound && evidence.declaration.phaseActionCount===1 &&
+  return (!pen||condition(s,context(s,source.instanceId,a.id,event),{type:'source_phase_ability_used_this_round',abilityId:contract.declarationId}))&&
+    evidence.declaration.usedThisRound && evidence.declaration.phaseActionCount===1 &&
     !evidence.declaration.selectionPending && !evidence.settledThisRound && evidence.playIdentityConsistent &&
     result?.battlePhaseResolutionId==='battle-phase:'+round &&
     doHasProcessedEvent(r.processedEvents,result.resultId) && doHasProcessedEvent(r.processedEvents,event.id);
@@ -27012,7 +27019,7 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
     if (!liveSthenoWinSource(s,source)) return;
     const contract = personalResultPhaseContract(
       r.pack.cards[source.definitionId] as ExecutableCardDefinition | undefined,a,exactRestoreValue);
-    if (contract || source.definitionId===STHENO_WIN_CARD || source.definitionId===EMIYA_CALADBOLG_CARD) {
+    if (contract || source.definitionId===STHENO_WIN_CARD || source.definitionId===EMIYA_CALADBOLG_CARD || a.id===EMIYA_CALADBOLG_SETTLEMENT&&source.definitionId===MORIARTY_S3) {
       if (livePhaseCommand || ctx.controllerId !== source.controllerPlayerId ||
           !validLiveSthenoWinSettlement(s,source,a,ctx.event) || !canActivate(s,ctx.sourceCardId,a,ctx.event)) return;
       r.usedAbilities[source.instanceId+':'+a.id] = round;
@@ -27823,9 +27830,9 @@ function finishCommittedAbility(s: GameState, ctx: EffectContext, a: AuthoringAb
       !canExecuteMasterAscensionUnlock(s, ctx, a)) {
     revealPositionCapabilitySource(s, ctx);
   }
-  if(a.id===SASAKI_SILENCE_ABILITY&&committedSource?.definitionId===MORIARTY_S3&&
+  if((a.id===SASAKI_SILENCE_ABILITY||a.id===EMIYA_CALADBOLG_WIN_ABILITY)&&committedSource?.definitionId===MORIARTY_S3&&
     !recordMoriartyNativeDeclaration(s,ctx.sourceCardId,ctx.controllerId,a.id,(st,id)=>Boolean(cardTextSuppressionSource(st,id))))
-    reject('invalid_source','Copied Sasaki silence lacks actual committed declaration');
+    reject('invalid_source','Copied native phase ability lacks actual committed declaration');
   if (a.id === MELT_ABSORB && activeMeltAbsorbSource(s, ctx.sourceCardId, a)) {
     armSkillInfection(s, ctx, runtime(s).cardState[ctx.sourceCardId]?.reversed === true);
     return;
