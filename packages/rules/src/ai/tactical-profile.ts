@@ -91,6 +91,27 @@ export function buildTacticalProfile(character:ExecutableCharacterDefinition,
             ability.activation.requiresSourceState==='active'&&effect?.type===ARJUNA_JUDGMENT_EFFECT&&Object.keys(effect).length===1&&
             !ability.cost.length&&!ability.targets.length){mark('defeat',id);mark('control',id);}
         }
+        if (character.id === 'servant.moriarty' && card.cardType === 'servant_skill' &&
+            (card as ExecutableCardDefinition).ownerId === character.id && ability.execution.mode === 'automatic') {
+          if (card.id === 'servant.moriarty.skill.sc-moriarty-1' && id === 'sc-moriarty-1.amplify' && ability.kind === 'passive') {
+            mark('draw', id); mark('attachment', id); mark('control', id);
+          }
+          if (card.id === 'servant.moriarty.skill.sc-moriarty-2' && id === 'sc-moriarty-2.reckoning' &&
+              ability.kind === 'phase_action' && ability.activation.phase === 'action' &&
+              ability.effects.length === 1 && ability.effects[0]?.type === 'moriarty_reckoning') {
+            mark('scoring', id); mark('control', id);
+          }
+          if (card.id === 'servant.moriarty.skill.sc-moriarty-2' && id === 'sc-moriarty-2.deception' &&
+              ability.kind === 'phase_action' && ability.activation.phase === 'combat' &&
+              ability.effects.length === 1 && ability.effects[0]?.type === 'moriarty_deception') {
+            mark('extraAttack', id); mark('power', id);
+          }
+          if (card.id === 'servant.moriarty.skill.sc-moriarty-3' && id === 'sc-moriarty-3.evil-pen' &&
+              ability.kind === 'phase_action' && ability.activation.phase === 'action' &&
+              ability.effects.length === 1 && ability.effects[0]?.type === 'moriarty_evil_pen') {
+            mark('copy', id); mark('control', id); mark('power', id);
+          }
+        }
         if (character.id==='servant.chloe' && card.cardType==='servant_skill' &&
             (card as ExecutableCardDefinition).ownerId===character.id && ability.kind==='phase_action' &&
             ability.execution.mode==='automatic' && ability.effects.length===1) {

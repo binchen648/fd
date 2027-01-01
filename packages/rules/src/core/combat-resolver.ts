@@ -64,6 +64,7 @@ import { ryuunosukeBlasphemerBattleEffects, settleRyuunosukeBlasphemerBattle, of
 import { isScoredEventCountVpAbility, isAcceptedRoundActiveAttackPaidCostCombatPowerAbility, isAcceptedStaticCombatRewardDistributionAbility } from '../ability/loader';
 import { roundTotalPowerAdjustment } from '../ability/outer-god-life';
 import { mapCombatModifierRulesByColorToken, mapReplaceableAttribute, sameColorTokenAttribute } from '../ability/color-token';
+import { isEffectiveMoriartyAmplifiedSkill } from '../ability/moriarty-abilities';
 import { getEffectiveCardAttributes } from '../ability/card-instance-state';
 import { isClimaxRound, logicalDayForPlayer } from './rule-overrides';
 import { alicePhantom, presentInExactField } from '../ability/alice-play-and-loss';
@@ -368,7 +369,7 @@ function getEventBreakdowns(
           const cs = state.abilityRuntime?.cardState[attack.instanceId];
           return physical?.controllerPlayerId === controller.id && physical.zone === 'attack_area' &&
             physical.visibility.scope === 'public' && cs?.active && !cs.faceDown &&
-            classifyCardPlay(effectiveCardDefinition(state,attack.instanceId)).playKind === 'attack';
+            (classifyCardPlay(effectiveCardDefinition(state,attack.instanceId)).playKind === 'attack' || isEffectiveMoriartyAmplifiedSkill(state, attack.instanceId));
         });
         if (nativeLostbeltAttack) {
           if (placement.visibility.scope === 'public') for (const attack of live) {
@@ -625,7 +626,7 @@ function bradamanteShieldedAttackIds(state: GameState, battlefieldId: CombatReso
   for (const attack of participant.attackCards) {
     const physical = state.cards.find(c => c.instanceId === attack.instanceId);
     if (physical && physical.controllerPlayerId === participant.playerId && available(physical) &&
-        classifyCardPlay(effectiveCardDefinition(state,physical.instanceId)).playKind === 'attack' &&
+        (classifyCardPlay(effectiveCardDefinition(state,physical.instanceId)).playKind === 'attack' || isEffectiveMoriartyAmplifiedSkill(state, physical.instanceId)) &&
         getEffectiveCardAttributes(state,physical.instanceId,battlefieldId).some(attribute => attributes.has(attribute))) ids.add(physical.instanceId);
   }
   return ids.size ? ids : undefined;
@@ -852,7 +853,7 @@ export function deriveBattleParticipantsFromState(
       let cardFloorAdjustments: number[] | undefined;
       const authoredPower = authoredAttacks.reduce((sum, card) => {
         if (state.abilityRuntime!.cardState[card.instanceId]?.faceDown ||
-            !qualifiesAsBattleAttack(state,card,battlefieldId,classifyCardPlay(effectiveCardDefinition(state, card.instanceId)).playKind==='attack')) return sum + calculateCardPower(state,card.instanceId).value;
+            !qualifiesAsBattleAttack(state,card,battlefieldId,classifyCardPlay(effectiveCardDefinition(state, card.instanceId)).playKind==='attack' || isEffectiveMoriartyAmplifiedSkill(state, card.instanceId))) return sum + calculateCardPower(state,card.instanceId).value;
         const tags = getEffectiveCardAttributes(state,card.instanceId,battlefieldId);
         const context=cardBattleEnvironment(state,battlefieldId,player.id,card.instanceId,tags);
         // Environment is itemized separately at the aggregate layer; include it only once.
@@ -1004,7 +1005,9 @@ function currentRoundActiveAttackPaidCost(state: GameState, playerId: string): {
     const sourceState = runtime.cardState[attack.instanceId];
     if (!sourceState || sourceState.active !== true || sourceState.faceDown === true || sourceState.playedRound !== state.round.roundNumber) continue;
     const definition = runtime.pack.cards[attack.definitionId];
-    const playClassification = classifyCardPlay(definition);
+    const playClassification = isEffectiveMoriartyAmplifiedSkill(state, attack.instanceId)
+      ? { playKind: 'attack' as const, destinationZone: 'attack_area' as const }
+      : classifyCardPlay(definition);
     if (!definition || playClassification.playKind !== 'attack' || playClassification.destinationZone !== 'attack_area') continue;
     const paid = sourceState.paidManaOnPlay;
     if (!Number.isSafeInteger(paid) || paid! < 0) continue;

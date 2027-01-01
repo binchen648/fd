@@ -206,6 +206,20 @@ describe('production servant art identity', () => {
     }
   });
 
+  it('binds the Moriarty overview and each skill to its reviewed original image', () => {
+    const hashes: Record<string, string> = {
+      'servant.moriarty': '4e061ce6a050aa75ebc61e5e0103a91bef1f41b53f30d3f2a5105ce1b0b5f5e9',
+      'servant.moriarty.skill.sc-moriarty-1': '1b90ec732beaa6058773d28323a8451337f68208ca974feda56e4ac62d1d0e61',
+      'servant.moriarty.skill.sc-moriarty-2': '17d2ca68fb1c6a519e3ca8211805da8f10f34f42630a7e2d69922188df04f2ad',
+      'servant.moriarty.skill.sc-moriarty-3': '328c061b9c104ffbf31123d123e57f4f164d4e8d92a77298c70a845785cf32e7',
+    };
+    for (const [definitionId, digest] of Object.entries(hashes)) {
+      const url = definitionId === 'servant.moriarty' ? resolveEntityImageUrl('servant', definitionId) : resolveCardImageUrl({ definitionId });
+      expect(url, definitionId).toBe(`/assets/fd/real/production-servants/${definitionId}.png`);
+      expect(createHash('sha256').update(readFileSync(resolve(__dirname, '../../public', '.' + url))).digest('hex'), definitionId).toBe(digest);
+    }
+  });
+
   it('binds every production servant and card to dedicated PNG art', () => {
     const approvedServantIds = [...packManifest.servantFiles, ...(packManifest.authoringServantFiles ?? [])]
       .map((file: string) => JSON.parse(readFileSync(resolve(__dirname, '../../../..', file), 'utf8')).id as string);

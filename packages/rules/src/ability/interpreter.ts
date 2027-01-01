@@ -330,6 +330,49 @@ import { isSetupCreateToSkillCandidate, isSetupCreateToSkillSemantic } from './s
 import { PUBLIC_TOOL, TOKIOMI_TEACHER, TOKIOMI_TOOLS, toolAbilityId, isPublicToolCandidate, publicToolAbilityKind, type TokiomiTool } from './tokiomi-contracts';
 import { provisionPublicTools, trustedPublicToolProvision, publicToolOffer, recordPublicToolCommit, recordPublicToolBookCost, consumePublicToolStage, tokiomiGemAttackDiscount, tokiomiSwordCardBonus, tokiomiSwordTargets, publicToolDecisionStage, isPublicToolPaidStage, isPublicToolDecision, expectedPublicToolDecision, openPublicToolDecision, paidPublicToolContinuation, validPublicToolCommitsForRestore, publicToolHand, bookFirstTargets, bookSecondTargets, bookSearchTargets, type PublicToolSource, type PublicToolStage } from './tokiomi-public-tools';
 import { isOpeningDeckProvisionCandidate, isOpeningDeckProvision, KUZUKI_ASC, KUZUKI_PURGE, isKuzukiHandGrantCandidate, isKuzukiQuick } from './kuzuki-contracts';
+import {
+  MORIARTY,
+  MORIARTY_AMPLIFY_ABILITY,
+  MORIARTY_AMPLIFY_CARD_TARGET,
+  MORIARTY_AMPLIFY_SKILL_TARGET,
+  MORIARTY_DETACH_ABILITY,
+  MORIARTY_DETACH_EFFECT,
+  MORIARTY_DETACH_TARGET,
+  MORIARTY_PEN_ABILITY,
+  MORIARTY_PEN_EFFECT,
+  MORIARTY_PEN_TARGET,
+  MORIARTY_RESIDUAL_ABILITY,
+  MORIARTY_RESIDUAL_EFFECT,
+  MORIARTY_SETTLE_ABILITY,
+  MORIARTY_SETTLE_EFFECT,
+  buildMoriartyAmplifyCardDecision,
+  buildMoriartyAmplifySkillDecision,
+  buildMoriartyDetachDecision,
+  buildMoriartyPenDecision,
+  getMoriartyAmplifyForSkill,
+  isEffectiveMoriartyAmplifiedSkill,
+  isEffectiveMoriartyPenCopy,
+  isNativeMoriartyS1Source,
+  isNativeMoriartyS2Source,
+  isNativeMoriartyS3Source,
+  isSkillLockedByMoriartyPen,
+  moriartyAmplifies,
+  moriartyAmplifyBonusCost,
+  moriartyAmplifyBonusPower,
+  moriartyDetachCandidates,
+  moriartyPenCandidates,
+  moriartyPenCopies,
+  moriartyPenLockedSkills,
+  moriartyReckoningTargets,
+  moriartyRevealedServantKey,
+  validMoriartyAmplifyCardDecision,
+  validMoriartyAmplifySkillDecision,
+  validMoriartyDetachDecision,
+  validMoriartyPenDecision,
+  type MoriartyAmplifyAttachment,
+  type MoriartyDeferredAmplify,
+  type MoriartyPenCopy,
+} from './moriarty-abilities';
 import { trustedOpeningDeckProvision } from './kuzuki-opening-deck';
 import { kuzukiHandGrantAvailable, trustedKuzukiPurge } from './kuzuki-granted-abilities';
 import { liveGrantedMasterSource } from './native-master-granted-source';
@@ -794,6 +837,28 @@ function availableCardAbilities(s: GameState, sourceId: string, activeGrantsOnly
     const luck = runtime(s).pack.cards['basic.luck']?.abilities.find(a => a.id === 'basic.luck.immune-to-defeat');
     if (luck && !list.some(a => a.id === luck.id)) list.push(luck);
   }
+  const penCopy = isEffectiveMoriartyPenCopy(s, sourceId, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
+  if (penCopy) {
+    const copiedList: AuthoringAbility[] = list.filter(a => !authored.some(au => au.id === a.id));
+    const origAbilities = runtime(s).pack.cards[penCopy.originalDefinitionId]?.abilities ?? [];
+    for (const ab of origAbilities) {
+      if (!copiedList.some(a => a.id === ab.id)) copiedList.push(ab);
+    }
+    const ampCard = s.cards.find(c => c.instanceId === penCopy.amplifyCardId);
+    const ampAbilities = ampCard ? runtime(s).pack.cards[ampCard.definitionId]?.abilities ?? [] : [];
+    for (const ab of ampAbilities) {
+      if (!copiedList.some(a => a.id === ab.id)) copiedList.push(ab);
+    }
+    list.length = 0;
+    list.push(...copiedList);
+  } else if (isEffectiveMoriartyAmplifiedSkill(s, sourceId)) {
+    const ampAtt = getMoriartyAmplifyForSkill(s, sourceId)!;
+    const ampCard = s.cards.find(c => c.instanceId === ampAtt.amplifyCardId && c.zone === 'attached');
+    const ampAbilities = ampCard ? runtime(s).pack.cards[ampCard.definitionId]?.abilities ?? [] : [];
+    for (const ab of ampAbilities) {
+      if (!list.some(a => a.id === ab.id)) list.push(ab);
+    }
+  }
   if (def?.id === 'card.x-musashi-twin-flowers') {
     const twinCard = s.cards.find(c => c.instanceId === sourceId);
     const yin = Number(runtime(s).cardState[sourceId]?.values?.tengen_yin ?? 0) > 0;
@@ -876,6 +941,7 @@ export function classifyCardPlay(d: AuthoringCard | undefined): CardPlayClassifi
   return attack ? { playKind: 'attack', destinationZone: 'attack_area' } : { playKind: 'support', destinationZone: 'field' };
 }
 function cardPlayClassification(s: GameState, sourceId: string): CardPlayClassification {
+  if (isEffectiveMoriartyAmplifiedSkill(s, sourceId)) return { playKind: 'attack', destinationZone: 'attack_area' };
   const d = definition(s, sourceId);
   return runtime(s).playRulesVersion === 'legacy-v0' ? legacyCardPlayClassification(d) : classifyCardPlay(d);
 }
@@ -2422,12 +2488,15 @@ function cardManaCostIncludingAuras(s: GameState, instanceId: string, gilBabylon
     const painDiscount = d?.cardFace.cost !== undefined && ['master_skill','servant_skill'].includes(d.cardType)
       ? (fujinoPainCount(s, source.controllerPlayerId) ?? 0) : 0;
     const currentPlayer=player(s,source.controllerPlayerId);
+    const isAttackPlay = cardPlayClassification(s, instanceId).playKind === 'attack';
     const eventCost=currentPlayer.status==='active'&&currentPlayer.locationId&&
-      (source.zone==='hand'||source.zone==='skill')&&classifyCardPlay(d).playKind==='attack'
+      (source.zone==='hand'||source.zone==='skill')&&isAttackPlay
       ? neutralEventManaCostAddition(s,currentPlayer.locationId,source.zone,currentPlayer.id) : 0;
     const aura = continuousManaCostAddition(s, source, boostedBase, ignoreSmallGrail) + eventCost;
-    const gemDiscount=classifyCardPlay(d).playKind==='attack'?tokiomiGemAttackDiscount(s,source.controllerPlayerId):0;
-    const total = boostedBase + aura - akashaDiscount - painDiscount - gemDiscount;
+    const gemDiscount=isAttackPlay?tokiomiGemAttackDiscount(s,source.controllerPlayerId):0;
+    const ampCostBonus = moriartyAmplifyBonusCost(s, instanceId);
+    const rawTotal = boostedBase + ampCostBonus + aura - akashaDiscount - painDiscount - gemDiscount;
+    const total = isEffectiveMoriartyAmplifiedSkill(s, instanceId) ? Math.min(12, rawTotal) : rawTotal;
     if (!Number.isSafeInteger(trainingReduction) || trainingReduction < 0 || !Number.isSafeInteger(rawCost) || !Number.isSafeInteger(replayGrowth) || replayGrowth < 0 ||
         !Number.isSafeInteger(cuGrowth) || cuGrowth < 0 || cuGrowth % 2 !== 0 || !Number.isSafeInteger(base) || base < 0 || !Number.isSafeInteger(aura) || !Number.isSafeInteger(total)) {
       reject('invalid_cost', 'Card mana cost must be a safe nonnegative integer');
@@ -3911,6 +3980,19 @@ export function projectTokiomiBurnOptions(s:GameState,d:PendingDecision):{id:str
 function drainTokiomiBurnRemoval(s:GameState):void {
   if(!drainTokiomiBurn(s,tokiomiBurnPrice,p=>nextId(s,p)))reject('invalid_state','Invalid Burn batch or continuation');
 }
+function drainMoriartyDeferredAmplifies(s: GameState): void {
+  const r = runtime(s);
+  const mode = modeState(s);
+  const q = mode.moriartyDeferredAmplifies as MoriartyDeferredAmplify[] | undefined;
+  if (!q?.length || r.pendingDecision || r.preventEffects) return;
+  while (q.length && !r.pendingDecision) {
+    const next = q.shift()!;
+    if (isNativeMoriartyS1Source(s, next.moriartyId, (st, id) => Boolean(cardTextSuppressionSource(st, id))) !== next.s1Id) continue;
+    const dec = buildMoriartyAmplifyCardDecision(s, next.moriartyId, next.s1Id, next.revealedPlayerId, nextId(s, 'moriarty-amp-card'));
+    if (dec) r.pendingDecision = dec;
+  }
+  if (!q.length) delete mode.moriartyDeferredAmplifies;
+}
 function chooseTokiomiBurnRemoval(s:GameState,d:PendingDecision,selected:string[]):void {
   if(!exactRestoreValue(d,expectedTokiomiBurnDecision(s,d))||!Array.isArray(selected)||
      !submitTokiomiBurnRemoval(s,d,selected,tokiomiBurnPrice,p=>nextId(s,p),(actor,amount,quoted,id)=>{
@@ -4100,8 +4182,30 @@ function printedCardPower(s: GameState, instanceId: string, useEventBase=false, 
     def.abilities.some(a => isAmakusaEventPowerInitializer(def.id,a)) &&
     !Object.prototype.hasOwnProperty.call(physical?.values ?? {}, AMAKUSA_EVENT_POWER_VALUE);
   // A cancelled or not-yet-resolved on-play effect removed no events. Do not invent a printed number.
-  const result = evaluateFormulaWithCopyPowerDefault(unresolvedRemoval ? 0 : def?.cardFace.basePower ?? 0, s,
-    source.controllerPlayerId, instanceId, {}, {}, !!physical?.temporaryAttack?.copiedFrom);
+  const penCopy = isEffectiveMoriartyPenCopy(s, instanceId, (st, id) => Boolean(cardTextSuppressionSource(st, id, battleLocation)));
+  let result: { value: number; lines: CalculationLine[] };
+  if (penCopy) {
+    const origDef = runtime(s).pack.cards[penCopy.originalDefinitionId];
+    const origEval = evaluateFormulaWithCopyPowerDefault(origDef?.cardFace.basePower ?? 0, s,
+      source.controllerPlayerId, instanceId, {}, {}, true);
+    const ampCard = s.cards.find(c => c.instanceId === penCopy.amplifyCardId);
+    const ampDef = ampCard ? runtime(s).pack.cards[ampCard.definitionId] : undefined;
+    const ampEval = evaluateFormulaWithCopyPowerDefault(ampDef?.cardFace.basePower ?? 0, s,
+      source.controllerPlayerId, instanceId, {}, {}, true);
+    const totalCopiedBase = origEval.value + ampEval.value;
+    result = {
+      value: totalCopiedBase,
+      lines: [...origEval.lines, { label: MORIARTY_PEN_ABILITY, value: totalCopiedBase }],
+    };
+  } else {
+    result = evaluateFormulaWithCopyPowerDefault(unresolvedRemoval ? 0 : def?.cardFace.basePower ?? 0, s,
+      source.controllerPlayerId, instanceId, {}, {}, !!physical?.temporaryAttack?.copiedFrom);
+    const ampPowerBonus = moriartyAmplifyBonusPower(s, instanceId);
+    if (ampPowerBonus > 0) {
+      result.value += ampPowerBonus;
+      result.lines.push({ label: MORIARTY_AMPLIFY_ABILITY, value: result.value });
+    }
+  }
   if(useEventBase) applyNeutralAttackBasePower(s,source,result,battleLocation,preventBaseEvent);
   if (akihaAscensionSource(s,source) && isAkihaRedVermilion(s,source.controllerPlayerId)) {
     result.value+=4;
@@ -4361,7 +4465,7 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
   // Rule-side queries (comparisons, copying an attack's final power) use the same live battlefield as settlement.
   // Passing an explicit 0 requests the intrinsic computation for provenance/diagnostic readers.
   if (environmentalPower===undefined) {
-    if(source.zone==='attack_area' && active(s,sourceId) && classifyCardPlay(d).playKind==='attack') {
+    if(source.zone==='attack_area' && active(s,sourceId) && cardPlayClassification(s,sourceId).playKind==='attack') {
       battleLocation??=player(s,source.controllerPlayerId).locationId;
     }
     environmentalPower=battleLocation ? cardBattleEnvironment(s,battleLocation,source.controllerPlayerId,sourceId) : 0;
@@ -7381,6 +7485,32 @@ function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbilit
  if (a.id === SASAKI_SILENCE_ABILITY && (!isSasakiSilenceAbility(a) || !sasakiSilenceSource(s, sourceId, ctx.controllerId))) {
    return {code:'invalid_source',message:'Declaring Sasaki silence requires the active face-up Second Blade'};
  }
+ if (isSkillLockedByMoriartyPen(s, sourceId)) {
+   return {code:'ability_forbidden',message:'Skill is locked this round by Moriarty Evil Pen'};
+ }
+ if (a.id === MORIARTY_RESIDUAL_ABILITY || a.id === MORIARTY_SETTLE_ABILITY || a.id === MORIARTY_DETACH_ABILITY ||
+     a.effects.some(e => e.type === MORIARTY_RESIDUAL_EFFECT || e.type === MORIARTY_SETTLE_EFFECT || e.type === MORIARTY_DETACH_EFFECT)) {
+   if (!isNativeMoriartyS2Source(s, sourceId, ctx.controllerId, a.id, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
+     return {code:'invalid_source',message:'Requires active native Moriarty S2'};
+   }
+   if (a.id === MORIARTY_DETACH_ABILITY) {
+     const ctrlLoc = player(s, ctx.controllerId).locationId;
+     if (!ctrlLoc || !isBattlefield(s, groupLocation(s, ctrlLoc))) {
+       return {code:'invalid_location',message:'Moriarty Deception requires controller at a battlefield'};
+     }
+     if (moriartyDetachCandidates(s).length === 0) {
+       return {code:'no_target',message:'No attached Amplify card available'};
+     }
+   }
+ }
+ if (a.id === MORIARTY_PEN_ABILITY || a.effects.some(e => e.type === MORIARTY_PEN_EFFECT)) {
+   if (!isNativeMoriartyS3Source(s, sourceId, ctx.controllerId, a.id, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
+     return {code:'invalid_source',message:'Requires active native Moriarty S3'};
+   }
+   if (moriartyPenCandidates(s).length === 0) {
+     return {code:'no_target',message:'No inactive amplified skill available'};
+   }
+ }
  if (a.id === ARJUNA_BLESSED_HERO_ABILITY || a.effects.some(e => e.type === ARJUNA_BLESSED_HERO_EFFECT)) {
    if (!isNativeArjunaS1Source(s, sourceId, ctx.controllerId, a.id)) {
      return {code:'invalid_source',message:'Blessed Hero requires Arjuna native passive skill'};
@@ -8321,6 +8451,7 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
 
   if (a.id === 'fou.mark-of-beast' && !canRunFouTuning(s,sourceId,card(s,sourceId).controllerPlayerId,event)) return false;
   if (a.id === DAN_PLAY && (event || !danSupplyChoices(s,context(s,sourceId,a.id)).length)) return false;
+  if (isSkillLockedByMoriartyPen(s, sourceId)) return false;
   if (!chloeProjectionUnpreventable(s,sourceId,a.id) && isVoluntaryAbilityUse(a) && amakusaOriginalLocked(s,sourceId,card(s,sourceId).controllerPlayerId)) return false;
   if (isAmakusaLinkedAbility(a.id) && !canRunAmakusaLinked(s,context(s,sourceId,a.id,event),a,id=>skillCurrentlyFaceUp(s,card(s,id)))) return false;
   if(a.id==='musashi.granted-mastery'&&playFailure(s,card(s,sourceId).controllerPlayerId,sourceId,false,true,true,false,false,true))return false;
@@ -10008,7 +10139,7 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   if(isMealAttack(s,sourceId)&&(!mealFoodPlay(s,sourceId)||faceDown||!MEAL_FOODS.some(f=>foodCount(s,p,f)>0)))return 'play_requirement';
   if(cremationMode!==undefined && (cremationMode!=='additional'||faceDown||ignoreTiming||!canChooseCielAdditionalCremation(s,p,sourceId)))return 'play_requirement';
   if (ishtarClaim(s,p)) return 'controller_off_board';
-  if (amakusaOriginalLocked(s,sourceId,p)) return 'play_forbidden';
+  if (amakusaOriginalLocked(s,sourceId,p) || isSkillLockedByMoriartyPen(s, sourceId)) return 'play_forbidden';
   if (hasEffectDefeat(s, p)) return 'defeated_cannot_play';
   if(physicalTrainingCover(s,sourceId))return 'play_forbidden';
   const restricted = !ignoreRestrictedDrawLock ? runtime(s).restrictedActionTurnPlayByPlayer?.[p] : undefined;
@@ -10030,20 +10161,22 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
     return 'play_requirement';
   }
   if (c.definitionId === 'servant.caenis.skill.sc-caenis-1' && structuredCounterValue(s, p, 'caenis_favor_forbid_round') === s.round.roundNumber) return 'play_forbidden';
-  if (d.playTiming.mode === 'ability_only') return 'activation_only';
+  const amplifiedByMoriarty = isEffectiveMoriartyAmplifiedSkill(s, sourceId);
+  if (d.playTiming.mode === 'ability_only' && !amplifiedByMoriarty) return 'activation_only';
   if (logicalDayStageCardPlayForbidden(s, p, sourceId)) return 'play_requirement';
   if (d.mode !== 'automatic') return d.mode;
   if (c.controllerPlayerId !== p || !sourceZones.includes(c.zone) || player(s, p).status !== 'active') return 'illegal_action';
-  if (d.abilities.some(isAcceptedDefinitionSetRelocationAbility)) return 'activation_only';
-  if (isPassiveRecycleSource(d) || d.abilities.some(isRulerSealUseSemantic) || (c.zone === 'skill' && !isSkillCopyId(sourceId) && isActivationOnlyDefinition(s, c.definitionId))) return 'activation_only';
+  if (!amplifiedByMoriarty && d.abilities.some(isAcceptedDefinitionSetRelocationAbility)) return 'activation_only';
+  if (!amplifiedByMoriarty && (isPassiveRecycleSource(d) || d.abilities.some(isRulerSealUseSemantic) || (c.zone === 'skill' && !isSkillCopyId(sourceId) && isActivationOnlyDefinition(s, c.definitionId)))) return 'activation_only';
   const hasLegacyAppendOnlyMarker = d.abilities.some(a => a.effects.some(effect => effect.type === 'append_only_rule' && effect.rule !== 'ignore_battle_loss_effects'));
   const requiredAdditionalPlay = isRequiredAdditionalPlayCard(s,sourceId);
   if(requiredAdditionalPlay&&!allowRequiredAdditionalPlay)return 'append_only';
   if (d.id === SASAKI_TRIPLE_BLADE && (!allowRequiredAdditionalPlay || faceDown || !isPlayableSasakiTripleBlade(s, p, sourceId))) return 'append_only';
   if (hasLegacyAppendOnlyMarker && (!allowRequiredAdditionalPlay || !requiredAdditionalPlay)) return 'append_only';
   const grantedCombatPlay = !faceDown && phase(s) === 'combat' && hasAddedCombatPlayPhase(s, p, sourceId);
-  if (!ignoreTiming && ((phase(s) !== d.playTiming.phase && !grantedCombatPlay) || s.round.prioritySeat !== player(s, p).seat)) return 'illegal_timing';
-  if (faceDown && (!isAttack(d) || (isRedSkillCard(d) && !allowsFaceDownSkillPlay(s, p, c.definitionId)))) return 'illegal_face_down';
+  const expectedPlayPhase = amplifiedByMoriarty && !d.playTiming.phase ? 'action' : d.playTiming.phase;
+  if (!ignoreTiming && ((phase(s) !== expectedPlayPhase && !grantedCombatPlay) || s.round.prioritySeat !== player(s, p).seat)) return 'illegal_timing';
+  if (faceDown && ((!isAttack(d) && !amplifiedByMoriarty) || (isRedSkillCard(d) && !allowsFaceDownSkillPlay(s, p, c.definitionId)))) return 'illegal_face_down';
   if (infectedSkillUseForbidden(s, p, sourceId) || noblePhantasmBound(s,p,sourceId) || karnaOtherNoblePhantasmForbidden(s,p,sourceId) || useCategoryForbidden(s,p,sourceId)) return 'play_forbidden';
   if (isSkillCopyId(sourceId) && (faceDown || runtime(s).abilityUsage[copyPlayKey(sourceId)] ||
       runtime(s).abilityUsage[copyUsageKey(sourceId)] ||
@@ -10074,6 +10207,11 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
       (isSkillZoneManaGateRequirement(d, r)
         ? satisfiesSkillZoneManaGate(s, p, sourceId, r, waiveEightManaGate)
         : condition(s, context(s, sourceId, ''), r)))) return 'play_requirement';
+  if (amplifiedByMoriarty && c.zone === 'skill' && isRedSkillCard(d) &&
+      !requirements.some(r => isSkillZoneManaGateRequirement(d, r)) &&
+      !satisfiesSkillZoneManaGate(s, p, sourceId, { type: 'skill_zone_mana_at_least', value: 8 }, waiveEightManaGate)) {
+    return 'play_requirement';
+  }
 
   if (!faceDown && (!ignoreManaCost || typeof d.cardFace.cost === 'object')) {
     let cost: number;
@@ -11044,6 +11182,18 @@ function projectedPendingDecisionCandidates(s: GameState, pending: PendingDecisi
   if (pending.target.id === ASHWATTHAMA_DUST_TARGET) {
     return validAshwatthamaDustDecision(s, pending, (st, id) => Boolean(cardTextSuppressionSource(st, id))) ? pending.candidates : [];
   }
+  if (pending.target.id === MORIARTY_AMPLIFY_CARD_TARGET) {
+    return validMoriartyAmplifyCardDecision(s, pending, (st, id) => Boolean(cardTextSuppressionSource(st, id))) ? pending.candidates : [];
+  }
+  if (pending.target.id === MORIARTY_AMPLIFY_SKILL_TARGET) {
+    return validMoriartyAmplifySkillDecision(s, pending, (st, id) => Boolean(cardTextSuppressionSource(st, id))) ? pending.candidates : [];
+  }
+  if (pending.target.id === MORIARTY_DETACH_TARGET) {
+    return validMoriartyDetachDecision(s, pending, (st, id) => Boolean(cardTextSuppressionSource(st, id))) ? pending.candidates : [];
+  }
+  if (pending.target.id === MORIARTY_PEN_TARGET) {
+    return validMoriartyPenDecision(s, pending, (st, id) => Boolean(cardTextSuppressionSource(st, id))) ? pending.candidates : [];
+  }
   if (pending.context.abilityId === MORDRED_HELM_PLAY) return mordredHelmPendingCandidates(s, pending);
   if (pending.context.abilityId === DIVINE_OCEAN_ACTION) return validOceanDecision(s, pending) ? pending.candidates : [];
   if (summerExchanges[pending.context.abilityId]) return validSummerExchangeDecision(s, pending) ? pending.candidates : [];
@@ -11111,6 +11261,14 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
     if(isPublicToolDecision(pending)){const choice=publicToolStageAction(s,pending);return choice?[choice]:[];}
     if(pending.target.id===indiaRockTakeTarget||pending.target.id===indiaRockReplaceTarget)
       return validIndiaRockDecision(s,pending)?[{type:'choose_target',decisionId:pending.id,candidates:[...pending.candidates],min:pending.min,max:pending.max}]:[];
+    if (pending.target.id === MORIARTY_AMPLIFY_CARD_TARGET)
+      return validMoriartyAmplifyCardDecision(s, pending, (st, id) => Boolean(cardTextSuppressionSource(st, id))) ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...pending.candidates], min: pending.min, max: pending.max }] : [];
+    if (pending.target.id === MORIARTY_AMPLIFY_SKILL_TARGET)
+      return validMoriartyAmplifySkillDecision(s, pending, (st, id) => Boolean(cardTextSuppressionSource(st, id))) ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...pending.candidates], min: pending.min, max: pending.max }] : [];
+    if (pending.target.id === MORIARTY_DETACH_TARGET)
+      return validMoriartyDetachDecision(s, pending, (st, id) => Boolean(cardTextSuppressionSource(st, id))) ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...pending.candidates], min: pending.min, max: pending.max }] : [];
+    if (pending.target.id === MORIARTY_PEN_TARGET)
+      return validMoriartyPenDecision(s, pending, (st, id) => Boolean(cardTextSuppressionSource(st, id))) ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...pending.candidates], min: pending.min, max: pending.max }] : [];
     if (pending.target.id === ASHWATTHAMA_CURSE_TARGET)
       return validAshwatthamaCurseDecision(s, pending, (st, id) => Boolean(cardTextSuppressionSource(st, id)))
         ? [{ type: 'choose_target', decisionId: pending.id, candidates: ashwatthamaCurseLiveCandidates(s, pending.controllerId), min: pending.min, max: pending.max }]
@@ -12331,13 +12489,13 @@ function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardI
     removeCommanderRoundEffectsOnSourceExit(s, id);
   if (!['field', 'attack_area'].includes(zone) && runtime(s).logicalDayCounterArms)
     delete runtime(s).logicalDayCounterArms![id];
-  if (!['hand', 'deck', 'discard', 'field', 'skill', 'attack_area', 'removed_from_game', 'looked_cards'].includes(zone)) reject('unsupported', 'Unmapped destination zone');
+  if (!['hand', 'deck', 'discard', 'field', 'skill', 'attack_area', 'removed_from_game', 'looked_cards', 'attached'].includes(zone)) reject('unsupported', 'Unmapped destination zone');
   const c = card(s, id); const fromZone = c.zone; const prevVisibility = c.visibility; const moved = fromZone === zone ? 0 : 1; const enteredSkillZone = moved === 1 && zone === 'skill'; c.zone = zone;
   const privateGravityPayment = origin?.preserveHiddenGravityPayment===true && origin.abilityId==='uolga.gravity-circle.unlock' &&
     zone==='removed_from_game' && (prevVisibility.scope!=='public' || runtime(s).cardState[id]?.faceDown===true);
   const privateExile = privateGravityPayment || origin?.preservePrivateExile && zone === 'removed_from_game' &&
     (fromZone === 'hand' || fromZone === 'deck') && prevVisibility.scope !== 'public';
-  c.visibility = coldStorage ? {scope:'hidden_until_trigger'} : !privateExile && (zone === 'field' || zone === 'attack_area' || zone === 'removed_from_game')
+  c.visibility = coldStorage ? {scope:'hidden_until_trigger'} : !privateExile && (zone === 'field' || zone === 'attack_area' || zone === 'removed_from_game' || zone === 'attached')
     ? { scope: 'public' } : { scope: 'owner_only', ownerPlayerId: c.ownerPlayerId };
   if (!['field', 'attack_area'].includes(zone)) {
     if (runtime(s).cardState[id]) { runtime(s).cardState[id]!.active = false; delete runtime(s).cardState[id]!.boardLocationId; }
@@ -13603,6 +13761,27 @@ function reveal(s: GameState, controllerId: string, options: { suppressTriggers?
   completeServantRevealThroughConcealment(s,controllerId);
   r.revealedServants.push(controllerId); r.events.push({ type: 'servant_package_revealed', playerId: controllerId });
   publishTrueNameSkillSlots(s,controllerId);
+  const everRevealed = (modeState(s).moriartyRevealedServants ??= []) as string[];
+  const revealKey = moriartyRevealedServantKey(controllerId, player(s, controllerId).servantCardId);
+  const isFirstTrueNameRelease = !everRevealed.includes(revealKey) && !everRevealed.includes(controllerId);
+  if (isFirstTrueNameRelease) {
+    everRevealed.push(revealKey);
+    if (!options.suppressTriggers && !r.preventEffects) {
+      for (const pl of s.players) {
+        if (pl.status !== 'active') continue;
+        const s1Id = isNativeMoriartyS1Source(s, pl.id, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
+        if (!s1Id) continue;
+        drawCardsWithAutomaticRecycle(s, context(s, s1Id, MORIARTY_AMPLIFY_ABILITY), 1, []);
+        if (!r.pendingDecision) {
+          const dec = buildMoriartyAmplifyCardDecision(s, pl.id, s1Id, controllerId, nextId(s, 'moriarty-amp-card'));
+          if (dec) r.pendingDecision = dec;
+        } else {
+          const deferred = (modeState(s).moriartyDeferredAmplifies ??= []) as MoriartyDeferredAmplify[];
+          deferred.push({ moriartyId: pl.id, s1Id, revealedPlayerId: controllerId });
+        }
+      }
+    }
+  }
   if (!options.suppressTriggers) processEvent(s, {id:nextId(s,'servant-package-revealed'),type:'servant_package_revealed',playerId:controllerId});
   if (!options.suppressTriggers && s.cards.some(c => c.controllerPlayerId === controllerId &&
       (['skill', 'attack_area'].includes(c.zone) || c.zone === 'field' && firstActivationStoredValueId(definition(s, c.instanceId)) !== undefined && active(s, c.instanceId)) &&
@@ -16851,6 +17030,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const arjunaBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.arjuna';
       const chloeBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.chloe';
       const arashBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && (previousServantDefinitionId===ARASH || servantId===ARASH);
+      const moriartyBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && (previousServantDefinitionId===MORIARTY || servantId===MORIARTY);
       const retiredFrankSkills = frankBookReplacement&&previousServantDefinitionId==='servant.frank' ?
         s.cards.filter(c=>c.ownerPlayerId===p.id&&!c.generatedBy&&
           c.instanceId===p.id+'-'+c.definitionId&&/^servant\.frank\.skill\.sc-frank-[123]$/.test(c.definitionId))
@@ -16934,7 +17114,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         sourceCardId: ctx.sourceCardId,
         abilityId: ctx.abilityId,
         movedCount: drawnCount,
-        ...((frankBookReplacement||emiyaBookReplacement||lionKingBookReplacement||ashwatthamaBookReplacement||arjunaBookReplacement||chloeBookReplacement||arashBookReplacement)?{roundNumber:s.round.roundNumber,visibility:p.id,details:{
+        ...((frankBookReplacement||emiyaBookReplacement||lionKingBookReplacement||ashwatthamaBookReplacement||arjunaBookReplacement||chloeBookReplacement||arashBookReplacement||moriartyBookReplacement)?{roundNumber:s.round.roundNumber,visibility:p.id,details:{
           servantDefinitionId:servantId,previousServantDefinitionId,
           skillInstances:JSON.stringify(provisionedSkillIds.map((id,i)=>[id,skillCardIds[i]])),
           ...(retiredFrankSkills?{retiredFrankSkillInstances:JSON.stringify(retiredFrankSkills)}:{})
@@ -18075,6 +18255,55 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       break;
     }
     case 'shuffle_deck': shuffle(s, p.id); break;
+    case MORIARTY_RESIDUAL_EFFECT: {
+      if (!isNativeMoriartyS2Source(s, ctx.sourceCardId, p.id, ctx.abilityId, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
+        reject('invalid_source', 'Requires active native Moriarty S2');
+      }
+      if (active(s, ctx.sourceCardId) && !isCardCloseForbidden(s, ctx.sourceCardId, p.id)) {
+        closeOwnAttack(s, p.id, ctx.sourceCardId, false, ctx.abilityId);
+      }
+      break;
+    }
+    case MORIARTY_SETTLE_EFFECT: {
+      if (!isNativeMoriartyS2Source(s, ctx.sourceCardId, p.id, ctx.abilityId, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
+        reject('invalid_source', 'Requires active native Moriarty S2');
+      }
+      const victims = moriartyReckoningTargets(s, p.id, targetId => isProtectedFromEffectContext(s, ctx, targetId));
+      const vpOrigin = { sourceCardId: ctx.sourceCardId, controllerId: p.id, abilityId: ctx.abilityId };
+      for (const vid of victims) {
+        const v = player(s, vid);
+        if (v.vp >= 1) {
+          const lossProof = commitVictoryPoints(s, { ...vpOrigin, playerId: vid, after: v.vp - 1, semantic: 'transfer' }, r.events);
+          const stolen = Math.max(0, -lossProof.delta);
+          if (stolen > 0) {
+            commitVictoryPoints(s, { ...vpOrigin, playerId: p.id, after: p.vp + stolen, semantic: 'transfer' }, r.events);
+          }
+        }
+      }
+      break;
+    }
+    case MORIARTY_DETACH_EFFECT: {
+      if (!isNativeMoriartyS2Source(s, ctx.sourceCardId, p.id, ctx.abilityId, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
+        reject('invalid_source', 'Requires active native Moriarty S2');
+      }
+      const ctrlLoc = p.locationId;
+      if (!ctrlLoc || !isBattlefield(s, groupLocation(s, ctrlLoc))) {
+        reject('invalid_location', 'Moriarty Deception requires controller at a battlefield');
+      }
+      if (moriartyDetachCandidates(s).length > 0 && !r.pendingDecision) {
+        r.pendingDecision = buildMoriartyDetachDecision(s, ctx, nextId(s, 'moriarty-detach'));
+      }
+      break;
+    }
+    case MORIARTY_PEN_EFFECT: {
+      if (!isNativeMoriartyS3Source(s, ctx.sourceCardId, p.id, ctx.abilityId, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
+        reject('invalid_source', 'Requires active native Moriarty S3');
+      }
+      if (moriartyPenCandidates(s).length > 0 && !r.pendingDecision) {
+        r.pendingDecision = buildMoriartyPenDecision(s, ctx, nextId(s, 'moriarty-pen'));
+      }
+      break;
+    }
     case ARJUNA_BLESSED_HERO_EFFECT: {
       if (!isNativeArjunaS1Source(s, ctx.sourceCardId, p.id, ctx.abilityId)) {
         reject('invalid_source', 'Blessed Hero requires Arjuna native passive skill');
@@ -20389,6 +20618,10 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
   if(decision.target.id===indiaRemovalTarget) return validIndiaRemovalDecision(s,decision);
   if(decision.target.id===indiaRockTakeTarget||decision.target.id===indiaRockReplaceTarget)
     return validIndiaRockDecision(s,decision);
+  if (decision.target.id === MORIARTY_AMPLIFY_CARD_TARGET) return validMoriartyAmplifyCardDecision(s, decision, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
+  if (decision.target.id === MORIARTY_AMPLIFY_SKILL_TARGET) return validMoriartyAmplifySkillDecision(s, decision, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
+  if (decision.target.id === MORIARTY_DETACH_TARGET) return validMoriartyDetachDecision(s, decision, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
+  if (decision.target.id === MORIARTY_PEN_TARGET) return validMoriartyPenDecision(s, decision, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
   if (decision.target.id === ASHWATTHAMA_CURSE_TARGET) return validAshwatthamaCurseDecision(s, decision, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
   if (decision.target.id === ASHWATTHAMA_EXTRA_SITUATION_TARGET) return validAshwatthamaExtraSituationDecision(s, decision);
   if (decision.target.id === ASHWATTHAMA_DUST_TARGET) return validAshwatthamaDustDecision(s, decision, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
@@ -27552,6 +27785,27 @@ function processEvent(s: GameState, event: AbilityEvent, openingUpkeep?: Opening
     }
   }
   if (event.type === 'round_end' && s.abilityRuntime?.logicalDayCycles) beginLogicalDayBoundary(s);
+  if (event.type === 'round_end') {
+    const copies = moriartyPenCopies(s);
+    const amps = moriartyAmplifies(s);
+    const locks = moriartyPenLockedSkills(s);
+    for (const [copyCardId, entry] of Object.entries(copies)) {
+      if (entry.round === s.round.roundNumber) {
+        const ampCard = s.cards.find(c => c.instanceId === entry.amplifyCardId);
+        if (ampCard && ampCard.zone === 'attached') {
+          moveCard(s, ampCard.instanceId, 'discard');
+          ampCard.visibility = { scope: 'public' };
+        }
+        delete amps[entry.originalSkillId];
+        delete copies[copyCardId];
+      }
+    }
+    for (const [lockedSkillId, lockRound] of Object.entries(locks)) {
+      if (lockRound <= s.round.roundNumber) {
+        delete locks[lockedSkillId];
+      }
+    }
+  }
   // A holder's unused reverse seal disappears; their physical skill card does not move.
   if(event.type==='on_any_player_defeated_or_eliminated' && event.playerId &&
       event.id==='any-player-eliminated:'+s.round.roundNumber+':'+event.playerId && player(s,event.playerId).status==='eliminated'){
@@ -31583,6 +31837,82 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         }
         break;
       }
+      if (d.target.id === MORIARTY_AMPLIFY_CARD_TARGET) {
+        if (!validMoriartyAmplifyCardDecision(s, d, (st, id) => Boolean(cardTextSuppressionSource(st, id))) || selected.length !== 1 || !d.candidates.includes(selected[0]!)) {
+          reject('illegal_target', 'Select one basic attack card from hand as Amplify card');
+        }
+        const revealedPlayerId = typeof d.target.revealedPlayerId === 'string'
+          ? d.target.revealedPlayerId
+          : d.context.selections.revealedPlayerId![0]!;
+        const chosenBasicId = selected[0]!;
+        delete r.pendingDecision;
+        const nextDec = buildMoriartyAmplifySkillDecision(s, d.context, revealedPlayerId, chosenBasicId, nextId(s, 'moriarty-amp-skill'));
+        if (nextDec) r.pendingDecision = nextDec;
+        break;
+      }
+      if (d.target.id === MORIARTY_AMPLIFY_SKILL_TARGET) {
+        if (!validMoriartyAmplifySkillDecision(s, d, (st, id) => Boolean(cardTextSuppressionSource(st, id))) || selected.length !== 1 || !d.candidates.includes(selected[0]!)) {
+          reject('illegal_target', 'Select one skill of the revealed servant to Amplify');
+        }
+        const revealedPlayerId = typeof d.target.revealedPlayerId === 'string'
+          ? d.target.revealedPlayerId
+          : d.context.selections.revealedPlayerId![0]!;
+        const chosenBasicId = typeof d.target.chosenBasicId === 'string'
+          ? d.target.chosenBasicId
+          : d.context.selections.chosenBasicId![0]!;
+        const targetSkillId = selected[0]!;
+        delete r.pendingDecision;
+        moveCard(s, chosenBasicId, 'attached');
+        recordCardExposure(s, chosenBasicId, 'public', [], true);
+        const amps = (modeState(s).moriartyAmplifies ??= {}) as Record<string, MoriartyAmplifyAttachment>;
+        amps[targetSkillId] = {
+          amplifyCardId: chosenBasicId,
+          moriartyPlayerId: playerId,
+          targetSkillId,
+          targetOwnerId: revealedPlayerId,
+        };
+        break;
+      }
+      if (d.target.id === MORIARTY_DETACH_TARGET) {
+        if (!validMoriartyDetachDecision(s, d, (st, id) => Boolean(cardTextSuppressionSource(st, id))) || selected.length !== 1 || !d.candidates.includes(selected[0]!)) {
+          reject('illegal_target', 'Select one attached Amplify card to join your attack');
+        }
+        const ampCardId = selected[0]!;
+        delete r.pendingDecision;
+        const amps = moriartyAmplifies(s);
+        for (const [skillId, att] of Object.entries(amps)) {
+          if (att.amplifyCardId === ampCardId) {
+            delete amps[skillId];
+            break;
+          }
+        }
+        const ampCard = card(s, ampCardId);
+        const joined = joinAttackArea(s, ampCard, { move: moveCard, controllerId: playerId });
+        if (!joined) reject('play_forbidden', 'Detached Amplify card could not join attack area');
+        recordCardExposure(s, ampCardId, 'public', [], true);
+        r.cardState[ampCardId] = { active: true, faceDown: false, playedRound: s.round.roundNumber, playedAtSequence: ++r.sequence };
+        break;
+      }
+      if (d.target.id === MORIARTY_PEN_TARGET) {
+        if (!validMoriartyPenDecision(s, d, (st, id) => Boolean(cardTextSuppressionSource(st, id))) || selected.length !== 1 || !d.candidates.includes(selected[0]!)) {
+          reject('illegal_target', 'Select one inactive amplified skill to copy');
+        }
+        const targetSkillId = selected[0]!;
+        const att = getMoriartyAmplifyForSkill(s, targetSkillId);
+        if (!att) reject('illegal_target', 'Target skill is no longer amplified');
+        delete r.pendingDecision;
+        const targetSkill = card(s, targetSkillId);
+        const copies = (modeState(s).moriartyPenCopies ??= {}) as Record<string, MoriartyPenCopy>;
+        copies[d.context.sourceCardId] = {
+          round: s.round.roundNumber,
+          originalSkillId: targetSkillId,
+          originalDefinitionId: targetSkill.definitionId,
+          amplifyCardId: att.amplifyCardId,
+        };
+        const locks = (modeState(s).moriartyPenLockedSkills ??= {}) as Record<string, number>;
+        locks[targetSkillId] = s.round.roundNumber;
+        break;
+      }
       if(d.target.id==='zouken-siphon-loser'){
         const check=zoukenSiphonDecision(s,d.context,d.id),key=zoukenSiphonKey(d.context);
         if(!check||!exactRestoreValue(d,check)||selected.length!==1||!check.candidates.includes(selected[0]!)||r.usedAbilities[key]===s.round.roundNumber)
@@ -34158,6 +34488,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     if (copy.round.roundNumber === 11 && phase(copy) === 'preparation') resumeIndiaJudgment(copy);
     drainTokiomiBurnRemoval(copy);
     drainArjunaDeferredProphecy(copy);
+    drainMoriartyDeferredAmplifies(copy);
     runtime(copy).revision++;
     Object.assign(s, copy);
     copyOpponentCloseToOneServerAuthority(copy, s);
