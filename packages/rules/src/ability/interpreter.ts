@@ -11327,9 +11327,18 @@ function isParvatiBasicAttackFace(s: GameState, id: string): boolean {
 }
 type OptionalEffectPlaySpec = { readonly sourceZones: readonly string[]; readonly max: number; readonly allowsFace?: EffectPlayPolicy['allowsFace'] };
 const parvatiEffectPlaySpec: OptionalEffectPlaySpec = { ...PARVATI_HAND_PLAY_SPEC, allowsFace: isParvatiBasicAttackFace };
-function optionalEffectPlaySpec(targetId: unknown): OptionalEffectPlaySpec | undefined {
+function optionalEffectPlaySpec(pending: PendingDecision): OptionalEffectPlaySpec | undefined {
+  const targetId=pending.target.id;
   if (targetId === CHLOE_UBW_PLAY_TARGET) return CHLOE_UBW_PLAY_SPEC;
   if (targetId === 'parvati-trishula-hand') return parvatiEffectPlaySpec;
+  if (pending.context.abilityId==='sc-boudica-3.summon-mount' && targetId==='mount_cards' &&
+      pending.interaction?.kind==='private_optional_hand_play_v1' &&
+      pending.remainingEffects[0]?.type==='play_selected_cards' && pending.remainingEffects[0].target===targetId)
+    return {sourceZones:['hand'],max:3};
+  if (pending.context.abilityId==='sc-suzuka-2.tenkiame-replay' && targetId==='discard_basic_replay' &&
+      pending.interaction?.kind==='discard_basic_replay_choice_v1' &&
+      Number.isSafeInteger(pending.interaction.counterSpent) && pending.interaction.counterSpent>=0 && pending.interaction.counterSpent<=2)
+    return {sourceZones:['discard'],max:3+pending.interaction.counterSpent,allowsFace:isParvatiBasicAttackFace};
   return undefined;
 }
 function effectPlayOriginalFace(cardInstanceId: string): BabylonPlay {
@@ -11535,6 +11544,18 @@ function projectedPendingDecisionCandidates(s: GameState, pending: PendingDecisi
   if (pending.target.id === RYOUMA_EXTRA_PLAY) return ryoumaExtraPlayOptions(s, pending.context).filter(id=>pending.candidates.includes(id));
   if (pending.target.id === RYOUMA_DRAGON_DISCARD) return ryoumaDiscardOptions(s, viewerId);
   if (isNurseryGriefDecision(pending)) return nurseryGriefPendingOptions(s, pending);
+  // Keep the signed opening inventory. Only these exact two paid optional
+  // interactions receive the existing quote's real-time selectable subset.
+  const optionalSpec=optionalEffectPlaySpec(pending);
+  if(optionalSpec && (pending.interaction?.kind==='private_optional_hand_play_v1'||
+      pending.interaction?.kind==='discard_basic_replay_choice_v1')) {
+    const source=s.cards.find(c=>c.instanceId===pending.context.sourceCardId);
+    if(!source||source.controllerPlayerId!==pending.controllerId||!isActiveCardSource(s,source.instanceId)||phase(s)!=='action')return [];
+    const live=pending.interaction.kind==='discard_basic_replay_choice_v1'
+      ? controllerDiscardBasicAttackIds(s,pending.controllerId)
+      : candidates(s,pending.context,pending.target);
+    return pending.candidates.filter(id=>live.includes(id)&&canPlayEffectCardCandidate(s,pending.controllerId,id,optionalSpec.sourceZones,optionalSpec.allowsFace));
+  }
   if (isServerRewardChoiceDecision(pending) || pending.target.id === durgaTarget || pending.target.id === hassanVarTarget ||
       pending.interaction || pending.sharedAttackPayment || pending.amakusaDeploymentEntry || pending.skillUseGuard ||
       isIshtarChoice(pending) || pending.target.id === BRYN_TARGET || pending.target.id === ECHO_COLLECTION_CHOICE ||
@@ -11551,7 +11572,7 @@ function projectedPendingDecisionMaximum(
   projectedBudget?: ReturnType<typeof pendingPlayBudget>,
 ): number {
   const seiFullMoon = pending.target.id === SEI_FULL_MOON_TARGET;
-  const spec = optionalEffectPlaySpec(pending.target.id);
+  const spec = optionalEffectPlaySpec(pending);
   if (!spec && !seiFullMoon) return pending.max;
   let max = Math.min(pending.max, seiFullMoon ? liveChoices.length : spec!.max, liveChoices.length);
   while (max > 0 && faceUpCardPlayLimitReached(s, pending.controllerId, max)) max--;
@@ -11559,7 +11580,7 @@ function projectedPendingDecisionMaximum(
 
   // The cheapest quoted individual modes give a lower bound on group cost:
   // joint attack adjustments only add costs. Prune over-budget subsets before
-  // asking the same full batch gate that submission uses (at most 2/3 cards).
+  // asking the same full batch gate that submission uses (at most 5 cards).
   const budget = projectedBudget ?? pendingPlayBudget(s, pending, [...liveChoices]);
   if (!budget) return 0;
   const ranked = liveChoices.flatMap(id => {
@@ -20007,7 +20028,7 @@ function pendingPlayBudget(s: GameState, pending: PendingDecision, choices: stri
       })),
     };
   }
-  const spec = optionalEffectPlaySpec(pending.target.id);
+  const spec = optionalEffectPlaySpec(pending);
   if (spec) {
     const policy = effectPlayPolicyFor(spec.sourceZones, spec.allowsFace);
     return {
@@ -33293,17 +33314,32 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           const effect = ability?.effects[0];
           const currentCounter = structuredCounterValue(s, meta.controllerId, meta.counterKey);
           const currentCandidates = controllerDiscardBasicAttackIds(s, meta.controllerId);
-          const expectedMax = Math.min(3 + meta.counterSpent, currentCandidates.length);
+          const spec=optionalEffectPlaySpec(d);
+          // The server-owned raw inventory is the same opening decision, not
+          // a new affordability quote. A spent credit may narrow it before
+          // confirmation; keep its original size and authenticate its exact
+          // ordered physical discard identities before selecting the live subset.
+          const rawIds=new Set(d.candidates);
+          const orderedPhysical=spec?s.cards.filter(c=>rawIds.has(c.instanceId)&&c.ownerPlayerId===meta.controllerId&&
+            c.controllerPlayerId===meta.controllerId&&c.zone==='discard'&&
+            r.pack.cards[c.definitionId]?.cardType==='basic_attack').map(c=>c.instanceId):currentCandidates;
+          const expectedMax = Math.min(3 + meta.counterSpent, orderedPhysical.length);
           if (!source || source.controllerPlayerId !== meta.controllerId || !active(s, source.instanceId) || !ability || !isAcceptedDiscardBasicReplayCounterAbility(ability) ||
               str(effect?.counterKey) !== meta.counterKey || meta.counterSpent < 0 || meta.counterSpent > 2 || currentCounter < meta.counterSpent ||
               d.controllerId !== meta.controllerId || playerId !== meta.controllerId || d.context.controllerId !== meta.controllerId ||
               d.context.sourceCardId !== meta.sourceCardInstanceId || d.context.abilityId !== meta.abilityId || meta.createdRevision !== r.revision ||
               meta.continuationRef !== `${d.id}:continuation` || meta.baseCount !== 3 || meta.constraints.kind !== 'target' ||
               meta.constraints.targetKind !== 'card' || meta.constraints.min !== 0 || meta.constraints.max !== expectedMax || d.min !== 0 || d.max !== expectedMax ||
-              !sameSuzukaIds(meta.candidateIds, currentCandidates) || !sameSuzukaIds(d.candidates, currentCandidates) ||
+              !sameSuzukaIds(meta.candidateIds, orderedPhysical) || !sameSuzukaIds(d.candidates, orderedPhysical) ||
               !Array.isArray(selected) || selected.length > expectedMax || new Set(selected).size !== selected.length ||
               selected.some((id) => !currentCandidates.includes(id))) {
             reject('resolution_failed', 'Corrupt or stale discard-basic replay interaction state');
+          }
+          if(spec){
+            const live=projectedPendingDecisionCandidates(s,d,playerId);
+            if(selected.length>projectedPendingDecisionMaximum(s,d,live)||!selected.every(id=>live.includes(id))||
+                !canPlayEffectBatch(s,playerId,selected,spec.sourceZones,spec.allowsFace))
+              reject('illegal_target','Discard replay requires a currently payable distinct batch');
           }
           delete r.pendingDecision;
           setStructuredCounter(s, meta.controllerId, meta.counterKey, currentCounter - meta.counterSpent);
@@ -33857,9 +33893,11 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
               physical.ownerPlayerId !== d.controllerId || !active(s, physical.instanceId) ||
               runtime(s).cardState[physical.instanceId]?.reversed !== true) reject('illegal_action', 'Reversed hand-play source is no longer available');
         }
-        const currentAllowed = candidates(s, d.context, d.target);
-        if (!Array.isArray(selected) || selected.length < d.min || selected.length > d.max || new Set(selected).size !== selected.length ||
-          selected.some(id => !d.candidates.includes(id) || !currentAllowed.includes(id))) {
+        const spec=optionalEffectPlaySpec(d);
+        const currentAllowed = spec ? projectedPendingDecisionCandidates(s,d,playerId) : candidates(s, d.context, d.target);
+        if (!Array.isArray(selected) || selected.length < d.min || selected.length > (spec?projectedPendingDecisionMaximum(s,d,currentAllowed):d.max) || new Set(selected).size !== selected.length ||
+          selected.some(id => !d.candidates.includes(id) || !currentAllowed.includes(id)) ||
+          spec&&!canPlayEffectBatch(s,playerId,selected,spec.sourceZones,spec.allowsFace)) {
           reject('illegal_target', 'Selected targets are not legal');
         }
       } else {
