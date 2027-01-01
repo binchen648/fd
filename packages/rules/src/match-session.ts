@@ -1,3 +1,4 @@
+import { SEI_S1, SEI_INHERIT_ABILITY_TARGET, SEI_FULL_MOON_TARGET, validSeiBasicHistory, validSeiPillowHistory, validSeiFullMoonHistory, validSeiStoredValues, validSeiSpringChoices } from './ability/sei-shonagon-abilities';
 import { BABYLON_PAYMENT, SIEG_PAYMENT } from './ability/pre-stage-payment-contract';
 import {settleOrdinaryMealRecycle} from "./ability/shirou-meal";
 import {ASC_FINISH,COLD_RECEIPT,COLD_PUBLIC,isColdStorageLifecycle} from './ability/shishigou-cold-storage';
@@ -2307,7 +2308,10 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
     }
   }
   for (const [id, count] of Object.entries(cardRuntime.cardPlayCountByInstance ?? {})) {
-    if (count < 1 || !abilitiesFor(id).some(ability =>
+    const source=physicalCards.get(id);
+    // Exact generated shape only here; the typed state's Pillow creation and use receipts are required below.
+    const pillow=count===1&&source?.definitionId===SEI_S1&&typeof source.generatedBy==='string'&&id.includes('-'+SEI_S1+'-copy-');
+    if (count < 1 || !pillow && !abilitiesFor(id).some(ability =>
       isAcceptedPhysicalCardReplayGrowthAbility(ability) || isSourcePlayVpLossAbility(ability) ||
       sourceReplayCostStep(ability) > 0 && Number.isSafeInteger(count * sourceReplayCostStep(ability)))) return false;
   }
@@ -2569,7 +2573,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   const volumenWindows=restoredState.abilityRuntime?.responseWindows.filter(isKaynethVolumenDrawWindow)??[];
   if(new Set(volumenWindows.map(w=>w.id)).size!==volumenWindows.length||
       volumenWindows.some(w=>!validKaynethVolumenWindow(restoredState,w,false,kaynethCurrentOpeningCursor(restoredState))))return false;
-  if (!validShiftedRefillState(restoredState)||!validJuliusStealthForRestore(restoredState)||!validJuliusAgingForRestore(restoredState)) return false;
+  if (!validShiftedRefillState(restoredState)||!validJuliusStealthForRestore(restoredState)||!validJuliusAgingForRestore(restoredState)||!validSeiPillowHistory(restoredState)||!validSeiBasicHistory(restoredState)||!validSeiFullMoonHistory(restoredState)||!validSeiStoredValues(restoredState)||!validSeiSpringChoices(restoredState)) return false;
   if (!validateManaLossPowerObligationsForRestore(restoredState)) return false;
   if (!isDeferredAbilityRuntimeProvenanceValidForRestore(restoredState) || !isCanonicalBattleStartQueueForRestore(restoredState) || !isCanonicalPostScoringCursorForRestore(restoredState) || !validSionAetherForRestore(restoredState)) return false;
   if (!isCanonicalAfterPlayBatchQueue(restoredState) || !isCanonicalCurseGuardResume(restoredState) || !isCanonicalCurseGuardPlayQueue(restoredState) ||
@@ -3588,12 +3592,23 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
     windows.push({
       id: view.pendingDecision.id,
       kind: 'target',
-      title: burnChoice?'燃烧：双暗置攻击后移除一枚标记':(lawOrder&&publicToolDecisionStage(lawOrder.id)?({sword:'水银剑：选择已打出的基础攻击',meter:'魔力计：选择当前战场空闲地利格','book-first':'魔导书：选择第一张弃置手牌','book-second':'魔导书：选择第二张弃置手牌','book-search':'魔导书：从自己的开局牌库中选一张加入手牌','book-owner-discard':'魔导书：时臣选择弃置一张手牌'} as const)[publicToolDecisionStage(lawOrder.id)!]:undefined) ?? skadiTitle ?? (decisionTargetId === 'ashwatthama-krishna-curse' ? '奎师那的诅咒：支付 1 点战果或关闭此牌' : decisionTargetId === ASHWATTHAMA_EXTRA_SITUATION_TARGET ? '空无边处天：选择一张弃牌堆局势生效' : decisionTargetId === 'ashwatthama-dust-situations' ? '尘归尘：选择至多 3 张非生效局势移出游戏' : isRoundEndHandLimitDecision(lawOrder) ? '回合结束：弃置超出手牌上限的牌' : isAmakusaEntryChoice ? '神仆：是否支付令咒进入天草所在战场？' : isMolayClose ? '如此漫长的巡礼之旅：选择关闭此牌或一张【领域外生命】' : isSaitouFlagClose ? '诚之旗：选择要关闭的基础攻击属性（力量或迅捷）' : isNurseryGriefCard ? '炸脖龙：选择一张手中的基础攻击作为【殇】' : isNurseryGriefRecipient ? '炸脖龙：选择一名同地点对手将【殇】洗入其牌库' : isEchoHunt ? '妖精吸血：选择分身' : isEchoCollection ? '妖精的精美收藏：选择对手' : isCopyChoice && typeof lawOrder?.target.label==='string' ? lawOrder.target.label : isStanceChoice ? '仁王立姿：选择本回合禁用项' : isAmakusaManaChoice ? '天草代付：选择支付方式' : isBitenPayment ? '毗天八相车悬之阵：选择如何支付攻击魔力' : isGilBabylon ? '巴比伦之门：选择属性与魔力消耗' : isIskandar ? (lawOrder?.target.id==='iskandar-discard-event'?'神威车轮：选择要弃置的事件':'神威车轮：选择要明置的事件') : isHijikataOrder ? '同时违反法度：选择先结算哪一条' : isMorganPayment ? '来自止境：选择支付一枚令咒' : isNitocrisRestore ? '选择要放回战场的事件牌' : isCurseGuard ?
+      title: burnChoice?'燃烧：双暗置攻击后移除一枚标记':(lawOrder&&publicToolDecisionStage(lawOrder.id)?({sword:'水银剑：选择已打出的基础攻击',meter:'魔力计：选择当前战场空闲地利格','book-first':'魔导书：选择第一张弃置手牌','book-second':'魔导书：选择第二张弃置手牌','book-search':'魔导书：从自己的开局牌库中选一张加入手牌','book-owner-discard':'魔导书：时臣选择弃置一张手牌'} as const)[publicToolDecisionStage(lawOrder.id)!]:undefined) ?? skadiTitle ?? (decisionTargetId === SEI_INHERIT_ABILITY_TARGET ? '尊酒重文：选择至多一种上回合基础攻击的阶段能力' : decisionTargetId === SEI_FULL_MOON_TARGET ? '月是满月：选择要从对手技能区打出的【暮云春树】' : decisionTargetId === 'ashwatthama-krishna-curse' ? '奎师那的诅咒：支付 1 点战果或关闭此牌' : decisionTargetId === ASHWATTHAMA_EXTRA_SITUATION_TARGET ? '空无边处天：选择一张弃牌堆局势生效' : decisionTargetId === 'ashwatthama-dust-situations' ? '尘归尘：选择至多 3 张非生效局势移出游戏' : isRoundEndHandLimitDecision(lawOrder) ? '回合结束：弃置超出手牌上限的牌' : isAmakusaEntryChoice ? '神仆：是否支付令咒进入天草所在战场？' : isMolayClose ? '如此漫长的巡礼之旅：选择关闭此牌或一张【领域外生命】' : isSaitouFlagClose ? '诚之旗：选择要关闭的基础攻击属性（力量或迅捷）' : isNurseryGriefCard ? '炸脖龙：选择一张手中的基础攻击作为【殇】' : isNurseryGriefRecipient ? '炸脖龙：选择一名同地点对手将【殇】洗入其牌库' : isEchoHunt ? '妖精吸血：选择分身' : isEchoCollection ? '妖精的精美收藏：选择对手' : isCopyChoice && typeof lawOrder?.target.label==='string' ? lawOrder.target.label : isStanceChoice ? '仁王立姿：选择本回合禁用项' : isAmakusaManaChoice ? '天草代付：选择支付方式' : isBitenPayment ? '毗天八相车悬之阵：选择如何支付攻击魔力' : isGilBabylon ? '巴比伦之门：选择属性与魔力消耗' : isIskandar ? (lawOrder?.target.id==='iskandar-discard-event'?'神威车轮：选择要弃置的事件':'神威车轮：选择要明置的事件') : isHijikataOrder ? '同时违反法度：选择先结算哪一条' : isMorganPayment ? '来自止境：选择支付一枚令咒' : isNitocrisRestore ? '选择要放回战场的事件牌' : isCurseGuard ?
         (lawOrder.skillUseGuard?.stage === 'offer' ? '诅咒守卫：是否发动' : '诅咒守卫：是否支付 2 点魔力') : '选择目标'),
       controllerId: viewerId,
       min: view.pendingDecision.min,
       max: view.pendingDecision.max,
       candidates: view.pendingDecision.candidates.map((id) => {
+        if (decisionTargetId === SEI_INHERIT_ABILITY_TARGET && id.includes('::')) {
+          const [defId, abId] = id.split('::');
+          const cardDef = defId ? state.abilityRuntime?.pack.cards[defId] : undefined;
+          const ability = cardDef?.abilities.find(entry => entry.id === abId && entry.kind === 'phase_action');
+          if (cardDef && ability) {
+            const clause = typeof ability.printedClause === 'string' && ability.printedClause.trim().length > 0
+              ? ability.printedClause.trim()
+              : ability.id;
+            return { id, label: cardDef.name + '：' + clause, kind: 'option' as const };
+          }
+        }
         if (isNitocrisRestore) {
           const match = options.find(entry => entry && typeof entry === 'object' && entry.id === id &&
               typeof entry.eventCardId === 'string' && Number.isSafeInteger(entry.printedVp));
@@ -7827,7 +7842,8 @@ export class MatchSession {
       // end even if another effect already closed it back into its owner's skill zone.
       if (candidate.zone !== 'skill' || candidate.controllerPlayerId !== candidate.ownerPlayerId) return false;
       const closed = runtime?.cardState[candidate.instanceId];
-      if (!(closed?.active === false && closed.faceDown === false && closed.removeAtRoundEnd === true &&
+      if (!(closed?.active === false && closed.faceDown === false &&
+          (closed.removeAtRoundEnd === true || runtime?.abilityUsage[`sei-copy-per-game:${candidate.instanceId}`] === 1) &&
           closed.playedRound === this.state.round.roundNumber)) return false;
       if (candidate.definitionId === 'servant.tezcat.skill.sc-tezcat-3') {
         return runtime?.abilityUsage[`play:${candidate.instanceId}:sc-tezcat-3.seal-play-cost`] === 1;
@@ -7907,7 +7923,9 @@ export class MatchSession {
       }
       // Rule 11.6 consumes this exact once-per-game non-residual card even
       // if another effect already closed it back into its owner's skill zone.
-      if (cardState && (cardState.removeAtRoundEnd === true || spentShadowRealm(card))) {
+      const isPlayedSeiPerGameCopy = this.state.abilityRuntime?.abilityUsage[`sei-copy-per-game:${card.instanceId}`] === 1 &&
+        cardState?.playedRound === this.state.round.roundNumber;
+      if (cardState && (cardState.removeAtRoundEnd === true || spentShadowRealm(card) || isPlayedSeiPerGameCopy)) {
         const removalRecord = card.zone === 'attack_area' ? 'attack_area_card_removed' : 'spent_skill_removed_at_round_end';
         const previousZone=card.zone;
         card.zone = 'removed_from_game';
