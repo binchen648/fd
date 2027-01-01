@@ -2,7 +2,7 @@ import type { GameState } from '../schema/game';
 import type { CardInstance } from '../schema/card';
 import { isActiveAbilitySource, physicalCardFaceStateMatches } from '../core/card-source-state';
 import {historicalGrantedMasterSource,liveGrantedMasterSource} from './native-master-granted-source';
-import { appendProcessedKey, doEventsOfType, doEventsOfTypesInOrder, doHasProcessedEvent, processedKeysWithPrefix } from '../do-incremental-capture';
+import { appendProcessedKey, doEventsOfType, doFindEventOfType, doSomeEventOfType, doEventsOfTypesInOrder, doHasProcessedEvent, processedKeysWithPrefix } from '../do-incremental-capture';
 import {isInnateMasterAbilityDefinition} from './native-master-contracts';
 import {isFaceUpActualAttackPlayFact} from './attack-entry-facts';
 import type { AuthoringAbility, ExecutableCardDefinition, PendingDecision, RuleNode, SafeEvent, ShishigouColdStorageLifecycle } from './types';
@@ -204,7 +204,7 @@ export function currentColdReveal(s:GameState,sourceId:string,actor:string,id:st
 }
 export function coldRevealSpells(s:GameState,sourceId:string,actor:string,id:string):ColdSpell[]|undefined {
   if(!currentColdReveal(s,sourceId,actor,id))return;
-  const e=doEventsOfType(s.abilityRuntime!.events,COLD_REVEALED).find(e=>e.type===COLD_REVEALED&&e.cardInstanceId===id);
+  const e=doFindEventOfType(s.abilityRuntime!.events,COLD_REVEALED,e=>e.type===COLD_REVEALED&&e.cardInstanceId===id);
   return e?spellOptions(e):undefined;
 }
 export function commitColdCast(s:GameState,sourceId:string,actor:string,id:string,spell:ColdSpell,movement?:{from:string;to:string},agilityProof?:ColdAgilityProof,specialTarget?:string):boolean {
@@ -416,7 +416,7 @@ function validAscensionHistory(s:GameState,pending:PendingDecision|undefined):bo
       try{const proof:unknown=JSON.parse(agilityProof??'');if(!isColdAgilityProof(proof)||details.outcome!==(proof.kind==='played'?'played':'skipped')||proof.kind==='played'&&details.target!==proof.topInstanceId)return false;}catch{return false;}
     }else if(agilityProof!==undefined)return false;
     if(details.spell==='special'&&details.outcome!=='skipped'&&!s.cards.some(c=>c.instanceId===details.target))return false;
-    if(details.spell==='strength'&&details.outcome!=='skipped'&&!doEventsOfType(r.events,'ability_player_moved').some(m=>m.type==='ability_player_moved'&&m.abilityId===ASC_CAST&&m.sourceCardId===e.sourceCardId&&m.playerId===e.playerId&&m.details?.fromLocationId===details.from&&m.details?.locationId===details.target))return false;
+    if(details.spell==='strength'&&details.outcome!=='skipped'&&!doSomeEventOfType(r.events,'ability_player_moved',m=>m.type==='ability_player_moved'&&m.abilityId===ASC_CAST&&m.sourceCardId===e.sourceCardId&&m.playerId===e.playerId&&m.details?.fromLocationId===details.from&&m.details?.locationId===details.target))return false;
   }
   const ordered=doEventsOfTypesInOrder(r.events,[ASC_START,ASC_FINISH]),open=new Set<string>();
   for(const e of ordered){const key=e.details?.paymentKey;if(!key)return false;if(e.type===ASC_START){if(open.has(key))return false;open.add(key);}else if(!open.delete(key))return false;}

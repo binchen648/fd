@@ -1,5 +1,5 @@
 import type {GameState} from '../schema/game';
-import {doEventsOfType,doEventPositionsOfTypesInOrder} from '../do-incremental-capture';
+import {doFindEventOfType,doEventPositionsOfTypesInOrder} from '../do-incremental-capture';
 import {isAcceptedBattleLuckCloseDrawPlayAbility} from './divine-core-capability';
 import {readMeltCopyOrigin} from './meltryllis-copy-origin';
 import {DRAW_BONUS_FACT,DRAW_CALLBACK_FACT,readOrdinaryDrawChain,type OrdinaryDrawChain} from './master-deck-draw-bonus';
@@ -15,7 +15,7 @@ export function validOrdinaryDrawCallbackState(s:GameState):boolean {
   const parentTransactionId=first.details.parentTransactionId;if(operation==='battle_close_draw'&&(!parentTransactionId||!/^battle-close-draw-play-\d+$/.test(parentTransactionId))||operation!=='battle_close_draw'&&parentTransactionId!==undefined)return false;
   const claim:OrdinaryDrawChain={chain,baseRequested:Number(first.details.baseRequested),operation,...(parentTransactionId?{parentTransactionId,drawingPlayerId:first.playerId}:{})};
   const source=s.cards.find(c=>c.instanceId===first.sourceCardId);
-  const creator=source?.ownerPlayerId??doEventsOfType(r.events,'melt_infected_copy_created').find(e=>e.type==='melt_infected_copy_created'&&e.cardInstanceId===first.sourceCardId)?.playerId;
+  const creator=source?.ownerPlayerId??doFindEventOfType(r.events,'melt_infected_copy_created',e=>e.type==='melt_infected_copy_created'&&e.cardInstanceId===first.sourceCardId)?.playerId;
   const copy=creator?readMeltCopyOrigin(s,first.sourceCardId,creator,first.roundNumber,true):undefined;
   // A live generated physical is not itself authority; it must have the same typed creation proof.
   if((source?.generatedBy!==undefined||first.sourceCardId.startsWith('melt-infected-copy-')||!source)&&!copy)return false;

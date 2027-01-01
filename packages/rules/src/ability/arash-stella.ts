@@ -1,5 +1,5 @@
 import { isActiveCardSource } from '../core/card-source-state';
-import { doEventsOfType, doHasProcessedEvent } from '../do-incremental-capture';
+import { doEventsOfType, doSomeEventOfType, doHasProcessedEvent } from '../do-incremental-capture';
 import type { SafeEvent } from './types';
 import type { GameState } from '../schema/game';
 import { exactBookReplacementEvents } from './attack-entry-facts';
@@ -120,7 +120,7 @@ export function isArashStellaCloseProtected(state: GameState, cardInstanceId: st
 export function isArashServantDead(state: GameState, playerId: string): boolean {
   const r = state.abilityRuntime;
   if (!r) return false;
-  return doEventsOfType(r.events, ARASH_DEATH_RECEIPT).some(e => e.type === ARASH_DEATH_RECEIPT && e.playerId === playerId);
+  return doSomeEventOfType(r.events, ARASH_DEATH_RECEIPT,e => e.type === ARASH_DEATH_RECEIPT && e.playerId === playerId);
 }
 
 /** One live effective servant id read for rules and public projection; returns undefined once the servant dies (e.g. Arash after Stella). */

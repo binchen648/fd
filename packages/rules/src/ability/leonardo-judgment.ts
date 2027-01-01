@@ -1,7 +1,7 @@
 import type { GameState } from '../schema/game';
 import type { CardInstance } from '../schema/card';
 import type { AbilityEvent, RuleNode, SafeEvent } from './types';
-import { doEventsOfType, doHasProcessedEvent } from '../do-incremental-capture';
+import { doEventsOfType, doSomeEventOfType, doHasProcessedEvent } from '../do-incremental-capture';
 import { isActiveCardSource } from '../core/card-source-state';
 import { isRedSkillCard } from './skill-copy-stance';
 import { isAcceptedMasterAscensionUnlockAbility } from './master-ascension-unlock-capability';
@@ -23,7 +23,7 @@ function nativeProof(s:GameState,nativeId:string,index?:number):SourceProof|unde
   if(!r||!root||root.definitionId!==JUDGMENT_CARD||root.instanceId!=='master-ascension:'+root.ownerPlayerId+':'+JUDGMENT_CARD||
       !root.generatedBy||!s.players.some(p=>p.id===root.ownerPlayerId&&p.masterCardId==='master.leonardo')||!hasJudgmentComparison(r))return;
   const provider=s.cards.find(c=>c.instanceId===root.generatedBy&&c.ownerPlayerId===root.ownerPlayerId);
-  if(!provider||!doEventsOfType(r.events,'card_created').some(e=>e.type==='card_created'&&e.cardInstanceId===nativeId&&e.sourceCardId===provider.instanceId&&e.playerId===root.ownerPlayerId&&
+  if(!provider||!doSomeEventOfType(r.events,'card_created',e=>e.type==='card_created'&&e.cardInstanceId===nativeId&&e.sourceCardId===provider.instanceId&&e.playerId===root.ownerPlayerId&&
       e.toZone==='skill'&&e.movedCount===1&&r.pack.cards[provider.definitionId]?.abilities.some(a=>a.id===e.abilityId&&isAcceptedMasterAscensionUnlockAbility(a))))return;
   const matches=s.players.flatMap(p=>{
     const i=committedFaceUpAttackPlayIndex(s,root,p.id,index);
@@ -68,7 +68,7 @@ function validInvocation(s:GameState,actor:string,sourceId:string,key:string):bo
 }
 export function recordJudgmentDeclaration(s:GameState,source:CardInstance,actor:string,proof:SourceProof,invocation:string):boolean{
   const r=s.abilityRuntime!;
-  if(!validInvocation(s,actor,source.instanceId,invocation)||doEventsOfType(r.events,DECLARED).some(e=>e.type===DECLARED&&e.details?.invocation===invocation))return false;
+  if(!validInvocation(s,actor,source.instanceId,invocation)||doSomeEventOfType(r.events,DECLARED,e=>e.type===DECLARED&&e.details?.invocation===invocation))return false;
   r.events.push({type:DECLARED,sourceCardId:source.instanceId,abilityId:JUDGMENT_DECLARE,playerId:actor,controllerId:actor,
     roundNumber:s.round.roundNumber,visibility:actor,details:{invocation,nativeId:proof.nativeId,ownerId:proof.ownerId,providerId:proof.providerId,
       playIndex:String(proof.playIndex),...(proof.copyProvider?{copyProvider:proof.copyProvider}:{})}});
@@ -104,7 +104,7 @@ function declarations(s:GameState):Declaration[]|undefined{
 }
 export function validJudgmentRestoreReceipts(s:GameState):boolean{
   const r=s.abilityRuntime;if(!r)return true;
-  if(!hasJudgmentComparison(r))return !doEventsOfType(r.events,DECLARED).some(x=>x.type===DECLARED);
+  if(!hasJudgmentComparison(r))return !doSomeEventOfType(r.events,DECLARED,x=>x.type===DECLARED);
   const rows=declarations(s);if(!rows)return false;
   // An ordinary actual declaration consumes its existing phase-use marker.
   // A signed internally inconsistent candidate cannot omit the outstanding receipt.

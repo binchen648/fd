@@ -157,11 +157,10 @@ export function commitDoExecutionLedger(state: GameState): void {
   }
 }
 
-/** Legacy callers receive the exact same array, so original predicates evaluate
- * unchanged. Opted-in queries only read the matching bucket and current suffix. */
+/** Return only exact-type events, in native append order in either execution mode. */
 export function doEventsOfType(events: Runtime['events'], type: string): Runtime['events'] {
   const e = eventIndexes.get(events);
-  if (!e) return events;
+  if (!e) return events.filter(event => event.type === type);
   const values: Runtime['events'] = [];
   for (const row of e.root.byType.get(type) ?? []) {
     if (row.position >= e.prefix) break;
@@ -174,6 +173,25 @@ export function doEventsOfType(events: Runtime['events'], type: string): Runtime
   return values;
 }
 
+/** Exact, allocation-free first match. Native indexed readers only visit the
+ * requested bucket in their own committed prefix, followed by their live suffix. */
+export function doFindEventOfType(events: Runtime['events'], type: string, test: (event: NativeEvent) => unknown): NativeEvent | undefined {
+  const e = eventIndexes.get(events);
+  if (!e) return events.find(event => event.type === type && test(event));
+  for (const row of e.root.byType.get(type) ?? []) {
+    if (row.position >= e.prefix) break;
+    if (test(row.value)) return row.value;
+  }
+  for (let i = e.prefix; i < events.length; i++) {
+    const event = events[i]!;
+    if (event.type === type && test(event)) return event;
+  }
+  return undefined;
+}
+
+export function doSomeEventOfType(events: Runtime['events'], type: string, test: (event: NativeEvent) => unknown): boolean {
+  return doFindEventOfType(events, type, test) !== undefined;
+}
 /** Query real append order across a bounded set of types, without scanning an indexed prefix. */
 export function doEventsOfTypesInOrder(events: Runtime['events'], types: readonly string[]): Runtime['events'] {
   const selected = new Set(types);
