@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [root-1, root-2, apps, browser]
+        suite: [root-1, root-2, root-3, root-4, apps, browser]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -76,7 +76,7 @@ jobs:
           FD_SOURCE_ASSET_ROOT: ${{ runner.temp }}/fd-source-assets
           ASSET_RUN: ${{ inputs.asset_run_id }}
         run: |
-          args=(--maxWorkers=1 --shard="${SUITE#root-}/2")
+          args=(--maxWorkers=1 --shard="${SUITE#root-}/4")
           if [[ -z "$ASSET_RUN" ]]; then
             echo "::notice::External CHM assets unavailable. Dispatch with asset_run_id to include the assets tier."
             asset_paths=$(node scripts/testing/test-tiers.mjs asset-paths)
