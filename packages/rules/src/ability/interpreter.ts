@@ -21594,12 +21594,20 @@ function mordredHelmFaceSupported(s:GameState,id:string,burst:number|undefined):
     actions.some(action=>action.id===MORDRED_BURST_ACTION)===(burst!==undefined);
 }
 
-function mordredHelmBurstTarget(s:GameState, controllerId:string, targetId:string): RuleNode {
-  const max=Math.max(0,Math.min(10,player(s,controllerId).mana-quotePlay(s,{type:'play_card',cardInstanceId:targetId})));
+function mordredHelmBurstTarget(s:GameState, controllerId:string, targetId:string, legacyOwnOnly=false): RuleNode|undefined {
+  const choice:BabylonPlay={type:'play_card',cardInstanceId:targetId};
+  // Only the played card's real cost may reduce the available own balance.
+  // X itself must fit the remaining own mana at activation. Shared credit is
+  // available once, and can never increase X beyond the controller's balance.
+  const quoted=legacyOwnOnly?quotePlay(s,choice):effectPlayBatchQuote(s,controllerId,[choice],
+    effectPlayPolicyFor(['hand','skill'],(preview,id)=>mordredHelmFaceSupported(preview,id,0)));
+  if(quoted===undefined)return;
+  const own=legacyOwnOnly?quoted:Math.max(0,quoted-availableManaPaymentCredit(s,controllerId));
+  const max=Math.max(0,Math.min(10,player(s,controllerId).mana-own));
   return {id:MORDRED_HELM_VALUE,type:'choice',count:{min:0,max:1},options:Array.from({length:max+1},(_,x)=>
     ({id:'mordred-helm-x:'+x,label:'支付 '+x+' 魔力'}))};
 }
-function mordredHelmDecisionShape(s:GameState,ctx:EffectContext,targetId?:string) {
+function mordredHelmDecisionShape(s:GameState,ctx:EffectContext,targetId?:string,legacyOwnOnly=false) {
   const a=restoredAbility(s,ctx.sourceCardId,ctx.abilityId);
   const source=s.cards.find(c=>c.instanceId===ctx.sourceCardId);
   if (!a || ctx.abilityId!==MORDRED_HELM_PLAY || source?.controllerPlayerId!==ctx.controllerId ||
@@ -21611,8 +21619,8 @@ function mordredHelmDecisionShape(s:GameState,ctx:EffectContext,targetId?:string
       !exactStringSequence(ctx.selections[MORDRED_HELM_TARGET]??[],[targetId]) ||
       card(s,targetId).definitionId!==MORDRED_NP || !mordredHelmPrintedActions(s,targetId).some(a=>a.id===MORDRED_BURST_ACTION))
     return undefined;
-  const target=mordredHelmBurstTarget(s,ctx.controllerId,targetId);
-  return {target,candidates:nodes(target.options).map(option=>str(option.id))};
+  const target=mordredHelmBurstTarget(s,ctx.controllerId,targetId,legacyOwnOnly);
+  return target?{target,candidates:nodes(target.options).map(option=>str(option.id))}:undefined;
 }
 /** The paid-play and X stages are not ordinary zone selectors. Never expand the opening offer. */
 function mordredHelmPendingCandidates(s: GameState, d: PendingDecision): string[] {
@@ -21649,9 +21657,13 @@ export function isOwnedMordredHelmOffer(s: GameState,d: PendingDecision): boolea
 }
 function validMordredHelmDecision(s:GameState,d:PendingDecision):boolean {
   const targetId=d.target.id===MORDRED_HELM_VALUE?d.context.selections[MORDRED_HELM_TARGET]?.[0]:undefined;
-  const shape=mordredHelmDecisionShape(s,d.context,targetId);
-  return !!shape && d.controllerId===d.context.controllerId && !d.interaction && !d.remainingEffects.length &&
-    d.min===0 && d.max===1 && exactRestoreValue(d.target,shape.target) && exactStringSequence(d.candidates,shape.candidates);
+  if(d.controllerId!==d.context.controllerId||d.interaction||d.remainingEffects.length||d.min!==0||d.max!==1)return false;
+  const matches=(shape:ReturnType<typeof mordredHelmDecisionShape>)=>!!shape&&
+    exactRestoreValue(d.target,shape.target)&&exactStringSequence(d.candidates,shape.candidates);
+  // Old signed snapshots and payment continuations keep their precise original
+  // own-only menu. This reader never widens the live opening offer.
+  return matches(mordredHelmDecisionShape(s,d.context,targetId))||
+    (targetId!==undefined&&matches(mordredHelmDecisionShape(s,d.context,targetId,true)));
 }
 function settleMordredHelmPlay(s:GameState,ctx:EffectContext,targetId:string,burst?:number) {
   const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId);
