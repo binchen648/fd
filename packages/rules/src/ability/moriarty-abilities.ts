@@ -793,6 +793,7 @@ function validMoriartyPenHistory(s:GameState):{copies:Record<string,MoriartyPenC
 const PEN_NATIVE_CLAUSES: Readonly<Record<string,string>> = {
   'sc-arjuna-2.prophecy-shot':'servant.arjuna.skill.sc-arjuna-2',
   'sc-chloe-2.projection-magic':'servant.chloe.skill.sc-chloe-2',
+  'sc-sasaki-2.same-battlefield-silence':'servant.sasaki.skill.sc-sasaki-2',
 };
 const PEN_LIVE_RESIDUALS:Readonly<Record<string,string>>={
   'sc-emiya-1.ubw-residual':'servant.emiya.skill.sc-emiya-1',
@@ -833,12 +834,15 @@ function nativeDeclarationProof(e:SafeEvent):string{
   return PEN_NATIVE_PROOF+JSON.stringify([e.type,e.roundNumber,e.playerId,e.sourceCardId,e.abilityId,e.triggerEventId,
     e.details?.donor,e.details?.attempt,e.details?.attackFactCount]);
 }
+function copiedPhaseUseKey(sourceId:string,actor:string,abilityId:string):string{
+  return sourceId+':'+abilityId+(abilityId==='sc-sasaki-2.same-battlefield-silence'?':'+actor:'');
+}
 export function recordMoriartyNativeDeclaration(s:GameState,sourceId:string,actor:string,abilityId:string,
   suppressed:PenTextSuppression):boolean {
   const r=s.abilityRuntime,def=PEN_NATIVE_CLAUSES[abilityId];
   if(!r||!def)return false;
   const copy=liveMoriartyNativeCopy(s,sourceId,actor,def,abilityId,suppressed);
-  if(!copy||r.usedAbilities[sourceId+':'+abilityId]!==s.round.roundNumber||
+  if(!copy||r.usedAbilities[copiedPhaseUseKey(sourceId,actor,abilityId)]!==s.round.roundNumber||
     (r.abilityUsage[`phase_action:${s.round.roundNumber}:${sourceId}:${abilityId}`]??0)!==1)return false;
   const e:SafeEvent={type:MORIARTY_NATIVE_DECLARED,roundNumber:copy.round,playerId:actor,sourceCardId:sourceId,
     abilityId,triggerEventId:copy.receiptId,details:{donor:def,attempt:String(copy.attempt),attackFactCount:String(r.attackPlayFacts?.length??0)}};
@@ -961,8 +965,15 @@ function validMoriartyNativeDeclarations(s:GameState):boolean {
     if(!row||r.events.indexOf(row)>=at)return false;
     const key=JSON.stringify([e.triggerEventId,e.abilityId]);if(seen.has(key))return false;seen.add(key);
     if(e.roundNumber===s.round.roundNumber&&e.details.attempt===String(nativeRoundAttempt(s))&&
-      (Number(e.details.attackFactCount)>(r.attackPlayFacts?.length??0)||r.usedAbilities[e.sourceCardId+':'+e.abilityId]!==e.roundNumber||
+      (Number(e.details.attackFactCount)>(r.attackPlayFacts?.length??0)||r.usedAbilities[copiedPhaseUseKey(e.sourceCardId,e.playerId,e.abilityId!)]!==e.roundNumber||
        r.abilityUsage[`phase_action:${e.roundNumber}:${e.sourceCardId}:${e.abilityId}`]!==1))return false;
+  }
+  for(const o of r.ongoingEffects){
+    if(o.abilityId!=='sc-sasaki-2.same-battlefield-silence'||!s.cards.some(c=>c.instanceId===o.sourceCardId&&c.definitionId===MORIARTY_S3))continue;
+    const declaration=declarations.find(e=>e.sourceCardId===o.sourceCardId&&e.playerId===o.controllerId&&e.abilityId===o.abilityId&&e.roundNumber===o.startRound);
+    if(!declaration||o.id!==copiedPhaseUseKey(o.sourceCardId,o.controllerId,o.abilityId)||o.starts!=='immediate'||
+      o.duration!=='this_round'||o.expiresAtRound!==o.startRound+1||o.startRound!==s.round.roundNumber||o.cleanup!==''||
+      declaration.details?.attempt!==String(nativeRoundAttempt(s))||o.ruleModifiers.length||o.publicZones.length)return false;
   }
   const offers=doEventsOfType(r.events,PEN_PROPHECY_OFFERED).filter(e=>e.type===PEN_PROPHECY_OFFERED);
   const offerKeys=offers.map(prophecyOfferProof),registeredOffers=processedKeysWithPrefix(r.processedEvents,PEN_PROPHECY_OFFER_PROOF);

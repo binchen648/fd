@@ -362,6 +362,7 @@ import {
   isEffectiveMoriartyPenCopy,
   liveMoriartyNativeCopy,
   recordMoriartyNativeDeclaration,
+  currentMoriartyNativeDeclaration,
   recordMoriartyProphecyResolution,
   recordMoriartyProphecyOffer,
   isNativeMoriartyS1Source,
@@ -1014,8 +1015,10 @@ function isSasakiSilenceAbility(a: AuthoringAbility): boolean {
 
 function sasakiSilenceSource(s: GameState, sourceId: string, controllerId: string): boolean {
   const physical = s.cards.find(c => c.instanceId === sourceId);
-  const d = physical && definition(s, sourceId, physical);
-  return !!physical && physical.controllerPlayerId === controllerId && physical.definitionId === SASAKI_SILENCE &&
+  const pen=physical?.definitionId===MORIARTY_S3&&liveMoriartyNativeCopy(s,sourceId,controllerId,SASAKI_SILENCE,SASAKI_SILENCE_ABILITY,
+    (st,id)=>Boolean(cardTextSuppressionSource(st,id)));
+  const d=pen?runtime(s).pack.cards[SASAKI_SILENCE]:physical&&definition(s,sourceId,physical);
+  return !!physical && physical.controllerPlayerId === controllerId && (physical.definitionId === SASAKI_SILENCE||!!pen) &&
     d?.id === SASAKI_SILENCE && d.cardType === 'servant_skill' && 'ownerId' in d && d.ownerId === 'servant.sasaki' &&
     d.cardFace.cost === 3 && d.cardFace.basePower === 5 && Array.isArray(d.cardFace.attributes) &&
     d.cardFace.attributes.length === 1 && d.cardFace.attributes[0] === SASAKI_AGILITY &&
@@ -1023,6 +1026,13 @@ function sasakiSilenceSource(s: GameState, sourceId: string, controllerId: strin
     runtime(s).cardState[sourceId]?.faceDown !== true && active(s, sourceId);
 }
 
+function committedSasakiSilenceSource(s:GameState,sourceId:string,actor:string):boolean{
+  if(!sasakiSilenceSource(s,sourceId,actor))return false;
+  if(card(s,sourceId).definitionId!==MORIARTY_S3)return true;
+  const pen=liveMoriartyNativeCopy(s,sourceId,actor,SASAKI_SILENCE,SASAKI_SILENCE_ABILITY,
+    (st,id)=>Boolean(cardTextSuppressionSource(st,id)));
+  return !!pen&&!!currentMoriartyNativeDeclaration(s,sourceId,actor,SASAKI_SILENCE_ABILITY,pen.receiptId);
+}
 function phaseAbilityUseKey(s: GameState, sourceId: string, abilityId: string): string {
   if(abilityId==='musashi.granted-peak'||abilityId==='musashi.granted-mastery')return abilityId+':'+card(s,sourceId).controllerPlayerId;
   // B.B.《权限访问》两个分支属于同一条被动/行动阶段能力，每回合共享 1 次发动上限。
@@ -1043,7 +1053,7 @@ function sasakiSilenceApplies(s: GameState, controllerId: string): boolean {
     const owner = player(s, receipt.controllerId);
     return owner.status === 'active' && !isClosedBattlefield(s, owner.locationId) &&
       (sameBattlefield(s, owner.locationId, target.locationId) || sameBattlefield(s, owner.locationId, phantom)) &&
-      sasakiSilenceSource(s, receipt.sourceCardId, owner.id);
+      committedSasakiSilenceSource(s, receipt.sourceCardId, owner.id);
   });
 }
 
@@ -2595,7 +2605,7 @@ function ongoingRetained(s: GameState, o: OngoingEffect): boolean {
     if(m.sourceCardId===o.sourceCardId && m.definition.rule==='attack.currentPower' &&
         m.definition.operation==='multiply' && m.definition.value===2 && node(m.definition.scope).object==='source_card') return false;
   }
-  return enumaOngoingLive(s,o) && (o.abilityId !== SASAKI_SILENCE_ABILITY || sasakiSilenceSource(s, o.sourceCardId, o.controllerId)) &&
+  return enumaOngoingLive(s,o) && (o.abilityId !== SASAKI_SILENCE_ABILITY || committedSasakiSilenceSource(s, o.sourceCardId, o.controllerId)) &&
     sourceBoundOngoingIsLive(s, o) &&
     (!o.publicZones.includes('hand') || s.round.activePhase !== 'round_end' || roundEndDispatchInProgress.has(s) ||
       !!runtime(s).pendingDecision || runtime(s).responseWindows.length > 0 || runtime(s).hostRequests.length > 0) &&
@@ -27746,6 +27756,9 @@ function finishCommittedAbility(s: GameState, ctx: EffectContext, a: AuthoringAb
       !canExecuteMasterAscensionUnlock(s, ctx, a)) {
     revealPositionCapabilitySource(s, ctx);
   }
+  if(a.id===SASAKI_SILENCE_ABILITY&&committedSource?.definitionId===MORIARTY_S3&&
+    !recordMoriartyNativeDeclaration(s,ctx.sourceCardId,ctx.controllerId,a.id,(st,id)=>Boolean(cardTextSuppressionSource(st,id))))
+    reject('invalid_source','Copied Sasaki silence lacks actual committed declaration');
   if (a.id === MELT_ABSORB && activeMeltAbsorbSource(s, ctx.sourceCardId, a)) {
     armSkillInfection(s, ctx, runtime(s).cardState[ctx.sourceCardId]?.reversed === true);
     return;
