@@ -6,6 +6,7 @@ import {refreshDerivedCardPlayForbids} from '../../src/ability/color-token';
 import {jinakoConversionGrant,jinakoConversionForPlay} from '../../src/ability/jinako-basic-conversion';
 import {basicAttackConversionTarget} from '../../src/ability/basic-attack-conversion';
 import {AMAKUSA_MANA_TARGET,AMAKUSA_MANA_CANCEL,quoteAmakusaMana} from '../../src/ability/amakusa-mana-payment';
+import {nativeRoundAttempt} from '../../src/ability/round-attempt-event';
 import {effectiveCardDefinition} from '../../src/ability/temporary-attacks';
 import {rejectAtomically} from '../acceptance/seven-roster-test-helpers';
 import {createAiPublicMemory,HeuristicPolicy} from '../../src/ai';
@@ -56,9 +57,16 @@ it.each([false,true])('exposes face-up conversion of the actual Wolf draw (origi
  const mana=room.state.players[0]!.mana,original=pending(room).id;
  const draws=()=>room.state.abilityRuntime!.events.filter(e=>e.type==='visual_deck_draw_committed'&&e.sourceCardId===wolf&&e.abilityId==='sc-gareth-2.wolf-sleepless');
  expect(draws()).toHaveLength(1);expect(draws()[0]?.cardInstanceId).toBe(top);
+ const occurrences=()=>room.state.abilityRuntime!.events.filter(e=>e.type==='gareth_wolf_draw_choice_opened'&&e.sourceCardId===wolf);
+ expect(occurrences()).toEqual([expect.objectContaining({playerId:'p1',visibility:'p1',cardInstanceId:top,details:expect.objectContaining({decisionId:original,round:'1',attempt:String(nativeRoundAttempt(room.state)),step:'0'})})]);
+ const receipt=structuredClone(occurrences());
  expect(pending(room).candidates).toContain('face_down');
  expect(pending(room).candidates).toContain('face_up');
- for(const other of ['p2','spectator:gareth'])expect(room.getPlayerView(other).pendingDecision).toBeUndefined();
+ for(const other of ['p2','spectator:gareth']){
+   expect(room.getPlayerView(other).pendingDecision).toBeUndefined();
+   const client=JSON.stringify(room.projectToClientState(other));
+   expect(client).not.toContain('gareth_wolf_draw_choice_opened');expect(client).not.toContain(original);
+ }
  const view=room.projectToClientState('p1');const ai=new HeuristicPolicy().decide({playerId:'p1',seat:1,seed:20261231,view:view.view,matchView:view,memory:createAiPublicMemory(),config:{difficulty:'advanced',archetype:'balanced'}}).command;
  expect(ai?.type).toBe('choose_target');if(ai?.type==='choose_target')expect(ai.selectedIds.every(id=>pending(room).candidates.includes(id))).toBe(true);
  room=restoreMatchSession(room.serializeSession(),auth);
@@ -68,7 +76,7 @@ it.each([false,true])('exposes face-up conversion of the actual Wolf draw (origi
  if(blocked){expect(pending(room).candidates).not.toContain('original');rejectAtomically(room,'p1',{type:'choose_target',decisionId:pending(room).id,selectedIds:['original']});}
  room=restoreMatchSession(room.serializeSession(),auth);
  expect(choose(room,['cancel-effect-play']).ok).toBe(true);
- expect(pending(room).id).toBe(original);expect(room.state.players[0]!.mana).toBe(mana);expect(draws()).toHaveLength(1);
+ expect(pending(room).id).toBe(original);expect(room.state.players[0]!.mana).toBe(mana);expect(draws()).toHaveLength(1);expect(occurrences()).toEqual(receipt);
  expect(choose(room,['face_up']).ok).toBe(true);const conversion=pending(room).id;
  expect(choose(room,['basic.preparation']).ok).toBe(true);
  expect(room.state.players[0]!.mana).toBe(mana-1);
@@ -78,7 +86,7 @@ it.each([false,true])('exposes face-up conversion of the actual Wolf draw (origi
  expect(draws()).toHaveLength(1);
  expect(room.state.abilityRuntime!.structuredPlayerFlagsByPlayer?.p1?.gareth_wolf_next_extra??0).toBe(0);
  rejectAtomically(room,'p1',{type:'choose_target',decisionId:conversion,selectedIds:['basic.preparation']});
- room=restoreMatchSession(room.serializeSession(),auth);expect(draws()).toHaveLength(1);
+ room=restoreMatchSession(room.serializeSession(),auth);expect(draws()).toHaveLength(1);expect(occurrences()).toEqual(receipt);
  expect(effectiveCardDefinition(room.state,top)?.id).toBe('basic.preparation');
 },20000);
 it('still plays the actual drawn card face down for zero and records the original once-only dark penalties',()=>{
@@ -120,6 +128,10 @@ it('retains each actual additional opponent draw after a converted first play, t
  expect(pending(room).target.id).toBe('gareth-wolf-play');expect(pending(room).context.selections['gareth-wolf-card']).toEqual([second]);
  room=restoreMatchSession(room.serializeSession(),auth);expect(choose(room,['face_down']).ok).toBe(true);
  expect(room.state.abilityRuntime!.events.filter(e=>e.type==='visual_deck_draw_committed'&&e.sourceCardId===wolf).map(e=>e.cardInstanceId)).toEqual([top,second]);
+ const receipts=room.state.abilityRuntime!.events.filter(e=>e.type==='gareth_wolf_draw_choice_opened'&&e.sourceCardId===wolf);
+ expect(receipts.map(e=>e.cardInstanceId)).toEqual([top,second]);expect(receipts.map(e=>e.details?.step)).toEqual(['1','0']);
+ expect(new Set(receipts.map(e=>e.details?.decisionId)).size).toBe(2);
+ expect(receipts.every(e=>e.details?.round==='1'&&e.details?.attempt===String(nativeRoundAttempt(room.state)))).toBe(true);
  expect(room.state.abilityRuntime!.attackPlayFacts?.filter(F=>[top,second].includes(F.instanceId))).toHaveLength(2);
  expect(room.state.abilityRuntime!.cardState[second]?.faceDown).toBe(true);
  expect(room.state.abilityRuntime!.structuredPlayerFlagsByPlayer?.p1?.gareth_wolf_next_extra).toBe(1);
@@ -169,4 +181,18 @@ it('rejects a previous genuine Wolf-step drawn instance even if it is back in ha
  expect(isCanonicalGenericPendingDecisionForRestore(room.state,fullOldOccurrence)).toBe(false);
  rejectAtomically(room,'p1',{type:'choose_target',decisionId:fullOldOccurrence.id,selectedIds:['face_up']});
  r.pendingDecision=original;expect(isCanonicalGenericPendingDecisionForRestore(room.state,original)).toBe(true);
+},20000);
+it('rejects a genuine current occurrence with a mismatched round, attempt, or step on nested restoration',()=>{
+ let {room,wolf}=setup(true);expect(choose(room,['face_up']).ok).toBe(true);
+ room=restoreMatchSession(room.serializeSession(),auth);
+ const r=room.state.abilityRuntime!,d=pending(room),receipt=r.events.find(e=>e.type==='gareth_wolf_draw_choice_opened'&&e.sourceCardId===wolf)!;
+ expect(isCanonicalGenericPendingDecisionForRestore(room.state,d)).toBe(true);
+ for(const key of ['round','attempt','step'] as const){
+   const old=receipt.details![key];receipt.details![key]=String(Number(old)+1);
+   expect(isCanonicalGenericPendingDecisionForRestore(room.state,d)).toBe(false);
+   expect(()=>restoreMatchSession(room.serializeSession(),auth)).toThrow();
+   receipt.details![key]=old!;
+ }
+ expect(isCanonicalGenericPendingDecisionForRestore(room.state,d)).toBe(true);
+ expect(choose(room,['basic.preparation']).ok).toBe(true);
 },20000);
