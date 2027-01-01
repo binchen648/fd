@@ -6889,6 +6889,15 @@ function recallDefinitionSetCandidateIds(s: GameState, controllerId: string, abi
   if (!isAcceptedRecallActiveDefinitionJoinSourceAbility(ability)) return [];
   return liveOwnedDefinitionSetCards(s, controllerId, definitionIdsFromNode(ability.effects[0]?.definitionIds)).map((entry) => entry.instanceId);
 }
+/** Steel Shield pays its current printed cost before a native non-play join.
+ * Only effects supported by payManaWithAmakusa can fund that ability payment. */
+function commanderRecallPaymentQuote(s:GameState,controllerId:string,sourceId:string) {
+  const nominalCost=cardManaCost(s,sourceId);
+  if(!Number.isSafeInteger(nominalCost)||nominalCost<0)return undefined;
+  const cost=quoteOwnManaPayment(s,controllerId,nominalCost)??nominalCost;
+  const mana=player(s,controllerId).mana+availableSingleAbilityManaPaymentCredit(s,controllerId);
+  return {nominalCost,cost,mana,affordable:cost<=mana};
+}
 function commanderSkillSourceAvailable(s: GameState, id: string, controllerId: string): boolean {
   const source = s.cards.find(entry => entry.instanceId === id);
   const state = runtime(s).cardState[id];
@@ -8623,7 +8632,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     const source = card(s, sourceId);
     const controllerId = source.controllerPlayerId;
     if (!commanderSkillSourceAvailable(s, sourceId, controllerId) ||
-        player(s, controllerId).mana < cardManaCost(s, sourceId) ||
+        !commanderRecallPaymentQuote(s,controllerId,sourceId)?.affordable ||
         recallDefinitionSetCandidateIds(s, controllerId, a).length < 1) return false;
   }
   if (containsCuttingNode(a) && !isAcceptedCuttingAbility(definition(s,sourceId)?.id,a)) return false;
@@ -9447,6 +9456,11 @@ function akihaManaPayers(s: GameState, actor: string, reserved: ReadonlyMap<stri
 }
 function availableManaPaymentCredit(s: GameState, actor: string, reserved: ReadonlyMap<string,number> = new Map()): number {
   return akihaManaPayers(s,actor,reserved).length + (quoteAmakusaMana(s,actor,reserved) ? 1 : 0);
+}
+/** One payManaWithAmakusa call can use Akiha payers or Amakusa, not both.
+ * The sum helper above is for batches which separately compose those credits. */
+function availableSingleAbilityManaPaymentCredit(s:GameState,actor:string):number {
+  return Math.max(akihaManaPayers(s,actor).length,quoteAmakusaMana(s,actor)?1:0);
 }
 function chooseAkihaMana(s: GameState, actor: string, subject: string, amount: number,
   reserved: ReadonlyMap<string,number> = new Map(), playCardId?: string): string[] {
@@ -19248,6 +19262,12 @@ function pendingPlayBudget(s: GameState, pending: PendingDecision, choices: stri
   if (pending.target.type !== 'card_instance' || !['play_selected_cards', 'play_revealed_card', 'play_card_group',
       RECALL_ACTIVE_DEFINITION_AND_JOIN_SOURCE_EFFECT].includes(str(first?.type)) ||
       str(first?.target) !== str(pending.target.id)) return undefined;
+  if(first!.type===RECALL_ACTIVE_DEFINITION_AND_JOIN_SOURCE_EFFECT){
+    try {
+      const quote=commanderRecallPaymentQuote(s,pending.controllerId,pending.context.sourceCardId);
+      return quote?{mana:quote.mana,costs:Object.fromEntries(choices.map(id=>[id,quote.cost]))}:undefined;
+    } catch { return undefined; }
+  }
   const costs: Record<string, number> = {};
   for (const id of choices) {
     try {
@@ -19262,8 +19282,7 @@ function pendingPlayBudget(s: GameState, pending: PendingDecision, choices: stri
         if(quote!==undefined)costs[id]=quote;
         continue;
       }
-      if (first!.type === RECALL_ACTIVE_DEFINITION_AND_JOIN_SOURCE_EFFECT) costs[id] = cardManaCost(s, pending.context.sourceCardId);
-      else if (first!.type === 'play_card_group') costs[id] = cardPlayManaCost(s, pending.context.sourceCardId) + cardPlayManaCost(s, id);
+      if (first!.type === 'play_card_group') costs[id] = cardPlayManaCost(s, pending.context.sourceCardId) + cardPlayManaCost(s, id);
       else if (first!.type === 'play_revealed_card') {
         const preview = cloneGameStateSharingPack(s);
         card(preview, id).controllerPlayerId = pending.controllerId;
@@ -25333,16 +25352,19 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     return;
   }
   if (isAcceptedRecallActiveDefinitionJoinSourceAbility(a)) {
+    const source = card(s, ctx.sourceCardId);
+    const quote=commanderRecallPaymentQuote(s,ctx.controllerId,source.instanceId);
+    if (phase(s)!=='combat'||!commanderSkillSourceAvailable(s,source.instanceId,ctx.controllerId)||!quote?.affordable)
+      reject('resolution_failed','Recall/source-join preflight failed');
+    // Recheck funding before publishing a mandatory choice, and again on its
+    // resumed submission. The signed target records identity, not payer choice.
     const pending = findPendingTarget(s, ctx, a, effects);
     if (pending) { runtime(s).pendingDecision = pending; return; }
     const targetId = ctx.selections.active_definition_card?.[0];
     const eligible = recallDefinitionSetCandidateIds(s, ctx.controllerId, a);
     if (!targetId || !eligible.includes(targetId)) reject('invalid_target', 'Recall requires one current live definition-set card');
-    const source = card(s, ctx.sourceCardId); const sourceState = runtime(s).cardState[source.instanceId] ??= { active: false, faceDown: false, playedRound: s.round.roundNumber };
-    const cost = cardManaCost(s, source.instanceId); const controller = player(s, ctx.controllerId);
-    if (phase(s) !== 'combat' || !commanderSkillSourceAvailable(s, source.instanceId, ctx.controllerId) ||
-        !Number.isSafeInteger(cost) || cost < 0 || controller.mana+(quoteAmakusaMana(s,controller.id)?1:0)<cost) reject('resolution_failed', 'Recall/source-join preflight failed');
-    payManaWithAmakusa(s,ctx.controllerId,'recall-source-join:'+source.instanceId,cost);
+    const sourceState = runtime(s).cardState[source.instanceId] ??= { active: false, faceDown: false, playedRound: s.round.roundNumber };
+    const ownPaid=payManaWithAmakusa(s,ctx.controllerId,'recall-source-join:'+source.instanceId,quote.nominalCost);
     card(s, targetId); moveCard(s, targetId, 'hand');
     const targetState = runtime(s).cardState[targetId] ??= { active: false, faceDown: false, playedRound: s.round.roundNumber };
     targetState.active = false; targetState.faceDown = false; delete targetState.paidManaOnPlay;
@@ -25350,7 +25372,7 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     sourceState.active = true; sourceState.faceDown = false; sourceState.playedRound = s.round.roundNumber; sourceState.paidManaOnPlay = 0;
     recordFirstActivationRound(s, source.instanceId);
     runtime(s).events.push({ type: 'active_definition_recalled_source_joined_without_play', playerId: ctx.controllerId,
-      sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, cardInstanceId: targetId, toZone: 'hand', movedCount: 1, resource: 'mana', requestedDelta: -cost, delta: -cost });
+      sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, cardInstanceId: targetId, toZone: 'hand', movedCount: 1, resource: 'mana', requestedDelta: -quote.nominalCost, delta: -ownPaid });
     return;
   }
   if (isAcceptedRetriggerActiveDefinitionSetAbility(a)) {
