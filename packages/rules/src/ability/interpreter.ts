@@ -24289,9 +24289,12 @@ function hasAvailableManaForFixedCosts(s: GameState, ctx: EffectContext, a: Auth
   if (!Number.isSafeInteger(total)) return false;
   if (hasSakuraCorruptedChalice(s,ctx.controllerId)) return true;
   if (!isVoluntaryAbilityUse(a)) return player(s,ctx.controllerId).mana>=total;
-  // The ordinary fee is ONE payManaWithAmakusa invocation. A mandatory
-  // source-card play is a separate payment if present; only that second leg
-  // may use any remaining provider rather than adding credits to this fee.
+  // Preserve the pre-existing quote for unproven generic source-play routes.
+  // Only the accepted typed source-play response actually calls playBatch
+  // after its fixed payment; ordinary abilities have no second payment leg.
+  if (sourcePlay && !isPlaySourceCardWithCostResponseRouteCandidate(a)) {
+    return player(s,ctx.controllerId).mana + availableManaPaymentCredit(s,ctx.controllerId) >= total;
+  }
   return canAffordFixedFeeThenEffectPlay(s,ctx.controllerId,abilityCost,printedPlayCost);
 }
 
