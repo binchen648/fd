@@ -1,3 +1,6 @@
+import { isFaceUpActualAttackPlayFact } from './attack-entry-facts';
+import { PARVATI_DEFEAT,validCopiedParvatiDefeat } from './parvati-trishula';
+import { MORIARTY_S3,provenMoriartyProphecyResolution,validMoriartyJudgmentDefeat } from './moriarty-abilities';
 import {KIREI_ASCENSION,KIREI_ASCENSION_DEFEAT,KIREI_DEFEAT_COMMITTED,isHistoricalKireiAscension,isKireiSupervisorDefeat} from './kirei-role';
 import {validParticipantEffectDefeatState} from './participant-defeat-history';
 export {validParticipantEffectDefeatState,validatedParticipantDefeatAssignmentHistory,appendParticipantEffectDefeat,closeParticipantEffectDefeatEpoch,closeParticipantEffectDefeatAfterNativeRestart,hasUnsupportedParticipantRestart,PARTICIPANT_DEFEAT_AUTHORIZED,PARTICIPANT_DEFEAT_ASSIGNED,PARTICIPANT_DEFEAT_EPOCH_CLOSED,type ParticipantEffectDefeat} from './participant-defeat-history';
@@ -171,6 +174,21 @@ export function validEffectDefeatState(state: GameState): boolean {
         result.battlePhaseResolutionId==='battle-phase:'+fact.round&&result.battlefieldId===fact.battlefieldId&&
         result.battleParticipantIds.includes(fact.controllerId)&&fact.targetPlayerIds.every(id=>result.battleParticipantIds.includes(id))));
     const arjunaProphecyDefeat = fact.abilityId === ARJUNA_PROPHECY_ABILITY && fact.sourceDefinitionId === ARJUNA_S2;
+    if(fact.abilityId===PARVATI_DEFEAT&&fact.sourceDefinitionId===MORIARTY_S3)
+      return state.map.locations.some(l=>l.id===fact.battlefieldId&&l.tags.includes('battlefield'))&&validCopiedParvatiDefeat(state,fact);
+    if(fact.abilityId===ARJUNA_JUDGMENT_ABILITY&&fact.sourceDefinitionId===MORIARTY_S3)
+      return validMoriartyJudgmentDefeat(state,fact);
+    const copiedProphecy=fact.abilityId===ARJUNA_PROPHECY_ABILITY&&fact.sourceDefinitionId===MORIARTY_S3;
+    if(copiedProphecy){
+      const src=state.cards.find(c=>c.instanceId===fact.sourceCardId);
+      return !!runtime&&src?.definitionId===MORIARTY_S3&&state.map.locations.some(l=>l.id===fact.battlefieldId)&&
+        fact.targetPlayerIds.length===1&&fact.targetPlayerIds[0]!==fact.controllerId&&runtime.events.some(ev=>
+          ev.type===ARJUNA_PROPHECY_DEFEAT_EVENT&&ev.sourceCardId===fact.sourceCardId&&ev.playerId===fact.controllerId&&
+          ev.abilityId===fact.abilityId&&ev.battlefieldId===fact.battlefieldId&&ev.details?.round===String(fact.round)&&
+          ev.details.targetId===fact.targetPlayerIds[0]&&provenMoriartyProphecyResolution(state,ev)&&
+          runtime.attackPlayFacts?.some(play=>play.instanceId===ev.details?.usedCardId&&play.playerId===ev.details?.targetId&&
+            play.round===fact.round&&!play.faceDown));
+    }
     if(!state.map.locations.some(location=>location.id===fact.battlefieldId&&(location.tags.includes('battlefield')||dynamicVoidBattle||arjunaProphecyDefeat)))return false;
     const source = state.cards.find(card => card.instanceId === fact.sourceCardId);
     const producer = runtime?.pack.cards[fact.sourceDefinitionId]?.abilities.find(ability => ability.id === fact.abilityId);
@@ -224,7 +242,7 @@ export function validEffectDefeatState(state: GameState): boolean {
           ev.battlefieldId === fact.battlefieldId && ev.details?.round === String(fact.round) &&
           ev.details.targetId === fact.targetPlayerIds[0] &&
           (!arjunaProphecyDefeat || isHistoricalArjunaSource(state,fact.sourceCardId,ARJUNA_S2,fact.controllerId,fact.round,runtime.events.indexOf(ev))) && runtime.attackPlayFacts?.some(play =>
-            play.instanceId === ev.details?.usedCardId && play.playerId === ev.details?.targetId && play.round === fact.round && !play.faceDown))) ||
+            play.instanceId === ev.details?.usedCardId && play.playerId === ev.details?.targetId && play.round === fact.round && isFaceUpActualAttackPlayFact(play)))) ||
       (fact.abilityId===INDIA_MILK_ABILITY&&source?.definitionId===fact.sourceDefinitionId&&source.ownerPlayerId===fact.controllerId&&
         currentIndiaCycle(state)?.controllerId===fact.controllerId&&isIndiaEventMarker(producer,fact.sourceDefinitionId)&&
         runtime?.events.some(ev=>ev.type==='india_milk_defeat'&&ev.sourceCardId===fact.sourceCardId&&ev.playerId===fact.controllerId&&

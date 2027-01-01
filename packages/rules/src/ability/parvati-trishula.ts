@@ -1,3 +1,4 @@
+import { liveMoriartyNativeCopy,historicalMoriartyDelegatedCopy,MORIARTY_S3 } from './moriarty-abilities';
 import type { GameState } from '../schema/game';
 import type { CardInstance } from '../schema/card';
 import type { AuthoringAbility, PendingAfterPlayBatch, PendingDecision, SafeEvent } from './types';
@@ -28,12 +29,14 @@ export function isParvatiTrishulaPlay(a:AuthoringAbility|undefined,definitionId:
  a.activation.opens==='controller_action_window'&&a.activation.requiresSourceState==='active'&&a.effects.length===1&&
  a.effects[0]?.type==='parvati_trishula_play'&&exactKeys(a.effects[0],['type'])&&!a.targets.length&&!a.cost.length;
 }
-export function liveParvatiPlaySource(s:GameState,source:CardInstance,actor:string):boolean{
+export function liveParvatiPlaySource(s:GameState,source:CardInstance,actor:string,suppressed?:(s:GameState,id:string)=>boolean):boolean{
  const r=s.abilityRuntime;
  return !!r&&!r.preventEffects&&s.round.activePhase==='action'&&source.controllerPlayerId===actor&&
  source.zone==='attack_area'&&isActiveCardSource(s,source.instanceId)&&
  s.players.some(p=>p.id===actor&&p.status==='active')&&
- isParvatiTrishulaPlay(r.pack.cards[source.definitionId]?.abilities.find(a=>a.id===PARVATI_PLAY),source.definitionId);
+ (isParvatiTrishulaPlay(r.pack.cards[source.definitionId]?.abilities.find(a=>a.id===PARVATI_PLAY),source.definitionId)||
+  !!liveMoriartyNativeCopy(s,source.instanceId,actor,PARVATI_TRISHULA,PARVATI_PLAY,suppressed)&&
+  isParvatiTrishulaPlay(r.pack.cards[PARVATI_TRISHULA]?.abilities.find(a=>a.id===PARVATI_PLAY),PARVATI_TRISHULA));
 }
 const authRows=(s:GameState,type:string)=>doEventsOfType(s.abilityRuntime?.events??[],type).filter(e=>e.type===type);
 const authKey=(e:SafeEvent)=>AUTH+JSON.stringify([e.type,e.playerId,e.sourceCardId,e.roundNumber,e.cardInstanceId,e.details]);
@@ -41,11 +44,20 @@ function appendAuthority(s:GameState,e:SafeEvent):void{const r=s.abilityRuntime!
 function sameUse(s:GameState,e:SafeEvent,sourceId:string,actor:string):boolean{
  return e.playerId===actor&&e.sourceCardId===sourceId&&e.roundNumber===s.round.roundNumber&&e.details?.epoch===String(nativeRoundAttempt(s));
 }
-export function recordParvatiTrishulaDeclaration(s:GameState,sourceId:string,actor:string):boolean{
+function validTrishulaDeclarationIdentity(s:GameState,use:SafeEvent):boolean{
+ const r=s.abilityRuntime,src=s.cards.find(c=>c.instanceId===use.sourceCardId);if(!r||!src||!use.playerId||!use.roundNumber)return false;
+ const at=r.events.indexOf(use);if(at<0)return false;
+ if(src.definitionId===MORIARTY_S3)return !!use.details?.copyReceiptId&&exactKeys(use.details,['epoch','phase','sequence','copyReceiptId'])&&
+  historicalMoriartyDelegatedCopy(s,src.instanceId,use.playerId,PARVATI_PLAY,use.details.copyReceiptId,use.roundNumber,at);
+ return use.details?.copyReceiptId===undefined&&isHistoricalParvatiSource(s,src.instanceId,PARVATI_TRISHULA,use.playerId,use.roundNumber,at);
+}
+export function recordParvatiTrishulaDeclaration(s:GameState,sourceId:string,actor:string,suppressed?:(s:GameState,id:string)=>boolean):boolean{
  const r=s.abilityRuntime,source=s.cards.find(c=>c.instanceId===sourceId);
- if(!r||!source||!liveParvatiPlaySource(s,source,actor)||!isHistoricalParvatiSource(s,sourceId,PARVATI_TRISHULA,actor,s.round.roundNumber,r.events.length)||
-   authRows(s,DECLARED).some(e=>sameUse(s,e,sourceId,actor)))return false;
- appendAuthority(s,{type:DECLARED,playerId:actor,sourceCardId:sourceId,abilityId:PARVATI_PLAY,roundNumber:s.round.roundNumber,details:{epoch:String(nativeRoundAttempt(s)),phase:'action',sequence:String(r.sequence)}});return true;
+ if(!r||!source||!liveParvatiPlaySource(s,source,actor,suppressed)||authRows(s,DECLARED).some(e=>sameUse(s,e,sourceId,actor)))return false;
+ const copy=liveMoriartyNativeCopy(s,sourceId,actor,PARVATI_TRISHULA,PARVATI_PLAY,suppressed);
+ if(!copy&&!isHistoricalParvatiSource(s,sourceId,PARVATI_TRISHULA,actor,s.round.roundNumber,r.events.length))return false;
+ appendAuthority(s,{type:DECLARED,playerId:actor,sourceCardId:sourceId,abilityId:PARVATI_PLAY,roundNumber:s.round.roundNumber,
+   details:{epoch:String(nativeRoundAttempt(s)),phase:'action',sequence:String(r.sequence),...(copy?{copyReceiptId:copy.receiptId}:{})}});return true;
 }
 export function recordParvatiTrishulaSelection(s:GameState,sourceId:string,actor:string,selected:readonly string[]):boolean{
  const declarations=authRows(s,DECLARED).filter(e=>sameUse(s,e,sourceId,actor));
@@ -77,8 +89,9 @@ function readRows(e:SafeEvent):Row[]|undefined{
  * The original source need not be native-owned: legal copied/stolen active sources may use their own physical receipt. */
 export function recordParvatiCommittedAttacks(s:GameState,sourceId:string,batch:PendingAfterPlayBatch,attributes:(id:string)=>string[]):boolean {
  const r=s.abilityRuntime, source=s.cards.find(c=>c.instanceId===sourceId);
- if(!r||!source||source.definitionId!==PARVATI_TRISHULA||source.controllerPlayerId!==batch.actorId||
-   batch.round!==s.round.roundNumber||r.usedAbilities[sourceId+':'+PARVATI_PLAY]!==batch.round)return false;
+ if(!r||!source||source.controllerPlayerId!==batch.actorId||
+   batch.round!==s.round.roundNumber||r.usedAbilities[sourceId+':'+PARVATI_PLAY]!==batch.round||
+   !authRows(s,DECLARED).some(e=>sameUse(s,e,sourceId,batch.actorId)&&validTrishulaDeclarationIdentity(s,e)))return false;
  const selection=authRows(s,SELECTED).find(e=>sameUse(s,e,sourceId,batch.actorId));
  if(!selection||selection.details?.selected!==JSON.stringify(batch.playedCards.map(c=>c.instanceId)))return false;
  const facts=(r.attackPlayFacts??[]).slice(batch.attackFactStart,batch.attackFactEnd);
@@ -116,7 +129,8 @@ function validReceipt(s:GameState,e:SafeEvent):boolean{
  start===undefined||end!==start+3||epoch===undefined||epoch!==nativeRoundAttempt(s,e.roundNumber,index)||
  d.batchId!=='after-card-batch-'+Math.max(...rows.map(row=>row.sequence))||rows.some(row=>row.sequence>r.sequence)||
  !doHasProcessedEvent(r.processedEvents,marker(e)))return false;
- if(!isHistoricalParvatiSource(s,e.sourceCardId,PARVATI_TRISHULA,e.playerId,e.roundNumber,index))return false;
+ const declaration=authRows(s,DECLARED).find(x=>x.sourceCardId===e.sourceCardId&&x.playerId===e.playerId&&x.roundNumber===e.roundNumber&&x.details?.epoch===d.epoch);
+ if(!declaration||r.events.indexOf(declaration)>=index||!validTrishulaDeclarationIdentity(s,declaration))return false;
  const committed=authRows(s,ACTUAL).filter(row=>row.playerId===e.playerId&&row.sourceCardId===e.sourceCardId&&row.roundNumber===e.roundNumber&&row.details?.epoch===d.epoch&&row.details?.batchId===d.batchId);
  if(committed.length!==3||!rows.every((row,i)=>committed[i]?.cardInstanceId===row.fact.instanceId&&committed[i]?.details?.index===String(start+i)&&committed[i]?.details?.row===JSON.stringify(row)&&r.events.indexOf(committed[i]!)<index))return false;
  // Live attempt also has the original formal-play inventory; earlier attempts retain the frozen receipt.
@@ -127,13 +141,51 @@ function validReceipt(s:GameState,e:SafeEvent):boolean{
  return rows.every(row=>r.events.slice(0,index).some(move=>move.type==='visual_card_transition_committed'&&
   move.playerId===e.playerId&&move.cardInstanceId===row.fact.instanceId&&move.fromZone==='hand'&&move.toZone==='attack_area'));
 }
-export function parvatiTrishulaArmed(s:GameState,sourceId:string,actor:string):boolean{
+export function parvatiTrishulaArmed(s:GameState,sourceId:string,actor:string,suppressed?:(s:GameState,id:string)=>boolean):boolean{
  const r=s.abilityRuntime,c=s.cards.find(c=>c.instanceId===sourceId);
- if(!r||!c||c.definitionId!==PARVATI_TRISHULA||c.controllerPlayerId!==actor||c.zone!=='attack_area'||!isActiveCardSource(s,sourceId)||
+ if(!r||!c||(c.definitionId!==PARVATI_TRISHULA&&!liveMoriartyNativeCopy(s,sourceId,actor,PARVATI_TRISHULA,PARVATI_DEFEAT,suppressed))||c.controllerPlayerId!==actor||c.zone!=='attack_area'||!isActiveCardSource(s,sourceId)||
  c.visibility.scope!=='public')return false;
  const found=receipts(s).filter(e=>e.playerId===actor&&e.sourceCardId===sourceId&&e.roundNumber===s.round.roundNumber&&
  e.details?.epoch===String(nativeRoundAttempt(s)));
+ if(c.definitionId===MORIARTY_S3){
+   const copy=liveMoriartyNativeCopy(s,sourceId,actor,PARVATI_TRISHULA,PARVATI_DEFEAT,suppressed);
+   if(!copy||!authRows(s,DECLARED).some(e=>sameUse(s,e,sourceId,actor)&&e.details?.copyReceiptId===copy.receiptId))return false;
+ }
  return found.length===1&&validReceipt(s,found[0]!);
+}
+
+const COPY_DEFEAT='moriarty_parvati_defeat_committed',COPY_DEFEAT_PROOF='moriarty-parvati-defeat-proof:';
+const copiedDefeatKey=(e:SafeEvent)=>COPY_DEFEAT_PROOF+JSON.stringify([e.playerId,e.sourceCardId,e.abilityId,e.roundNumber,e.battlefieldId,e.details]);
+/** Called only after the common effect-defeat writer has committed the selected actual target. */
+export function recordCopiedParvatiDefeat(s:GameState,sourceId:string,actor:string,battlefieldId:string,targets:readonly string[],
+  suppressed:(s:GameState,id:string)=>boolean):boolean{
+ const r=s.abilityRuntime,copy=liveMoriartyNativeCopy(s,sourceId,actor,PARVATI_TRISHULA,PARVATI_DEFEAT,suppressed);
+ if(!r||!copy||targets.length!==1||!parvatiTrishulaArmed(s,sourceId,actor,suppressed))return false;
+ const receipt=receipts(s).find(x=>sameUse(s,x,sourceId,actor));
+ if(!receipt?.details?.batchId)return false;
+ const e:SafeEvent={type:COPY_DEFEAT,playerId:actor,sourceCardId:sourceId,abilityId:PARVATI_DEFEAT,roundNumber:s.round.roundNumber,
+   battlefieldId,details:{epoch:String(copy.attempt),copyReceiptId:copy.receiptId,batchId:receipt.details.batchId,targetId:targets[0]!}};
+ if(doHasProcessedEvent(r.processedEvents,copiedDefeatKey(e)))return false;
+ r.events.push(e);appendProcessedKey(r.processedEvents,copiedDefeatKey(e));return true;
+}
+function provenCopiedParvatiDefeat(s:GameState,e:SafeEvent):boolean{
+ const r=s.abilityRuntime;if(!r||!e.sourceCardId||!e.playerId||!e.roundNumber||!e.battlefieldId||e.abilityId!==PARVATI_DEFEAT||
+   !e.details?.copyReceiptId||!e.details.batchId||!e.details.targetId||e.details.targetId===e.playerId||
+   !exactKeys(e,['type','playerId','sourceCardId','abilityId','roundNumber','battlefieldId','details'])||
+   !exactKeys(e.details,['epoch','copyReceiptId','batchId','targetId'])||!doHasProcessedEvent(r.processedEvents,copiedDefeatKey(e)))return false;
+ const at=r.events.indexOf(e);if(at<0||e.details.epoch!==String(nativeRoundAttempt(s,e.roundNumber,at)))return false;
+ const decl=authRows(s,DECLARED).find(x=>x.sourceCardId===e.sourceCardId&&x.playerId===e.playerId&&x.roundNumber===e.roundNumber&&
+   x.details?.epoch===e.details!.epoch&&x.details?.copyReceiptId===e.details!.copyReceiptId);
+ const receipt=receipts(s).find(x=>x.sourceCardId===e.sourceCardId&&x.playerId===e.playerId&&x.roundNumber===e.roundNumber&&
+   x.details?.epoch===e.details!.epoch&&x.details?.batchId===e.details!.batchId);
+ return !!decl&&!!receipt&&r.events.indexOf(decl)<r.events.indexOf(receipt)&&r.events.indexOf(receipt)<at&&validReceipt(s,receipt);
+}
+export function validCopiedParvatiDefeat(s:GameState,fact:{sourceCardId:string;sourceDefinitionId:string;controllerId:string;abilityId:string;round:number;
+  battlefieldId:string;targetPlayerIds:string[]}):boolean {
+ const r=s.abilityRuntime;return !!r&&fact.sourceDefinitionId===MORIARTY_S3&&fact.abilityId===PARVATI_DEFEAT&&fact.targetPlayerIds.length===1&&
+  doEventsOfType(r.events,COPY_DEFEAT).some(e=>e.type===COPY_DEFEAT&&e.sourceCardId===fact.sourceCardId&&e.playerId===fact.controllerId&&
+   e.roundNumber===fact.round&&e.battlefieldId===fact.battlefieldId&&e.details?.targetId===fact.targetPlayerIds[0]&&
+   e.details?.epoch===String(nativeRoundAttempt(s))&&provenCopiedParvatiDefeat(s,e));
 }
 /** A real Trishula declaration may still be awaiting its original card choice
  * while a server-owned effect-play payment temporarily wraps that decision.
@@ -162,7 +214,7 @@ export function validParvatiTrishulaHistory(s:GameState,verifySharedDecision?: (
  const same=(a:SafeEvent,b:SafeEvent)=>a.playerId===b.playerId&&a.sourceCardId===b.sourceCardId&&a.roundNumber===b.roundNumber&&a.details?.epoch===b.details?.epoch;
  for(const use of declarations){
   const at=r.events.indexOf(use),choices=selections.filter(e=>same(use,e)),plays=actual.filter(e=>same(use,e)),magic=rows.filter(e=>same(use,e));
-  if(!use.playerId||!use.sourceCardId||!use.roundNumber||use.abilityId!==PARVATI_PLAY||use.details?.phase!=='action'||use.details.epoch!==String(nativeRoundAttempt(s,use.roundNumber,at))||!isHistoricalParvatiSource(s,use.sourceCardId,PARVATI_TRISHULA,use.playerId,use.roundNumber,at)||choices.length>1)return false;
+  if(!use.playerId||!use.sourceCardId||!use.roundNumber||use.abilityId!==PARVATI_PLAY||use.details?.phase!=='action'||use.details.epoch!==String(nativeRoundAttempt(s,use.roundNumber,at))||!validTrishulaDeclarationIdentity(s,use)||choices.length>1)return false;
   if(!choices.length){if(plays.length||magic.length||!pendingTrishulaSelection(s,use,verifySharedDecision))return false;continue;}
   const choice=choices[0]!;let ids:unknown;try{ids=JSON.parse(choice.details?.selected??'null');}catch{return false;}
   if(choice.visibility!==choice.playerId||choice.abilityId!==PARVATI_PLAY||!Array.isArray(ids)||ids.length>PARVATI_HAND_PLAY_SPEC.max||new Set(ids).size!==ids.length||ids.length!==plays.length||!plays.every((e,i)=>e.cardInstanceId===ids[i]&&r.events.indexOf(e)>r.events.indexOf(choice))||r.events.indexOf(choice)<=at)return false;
@@ -187,6 +239,13 @@ export function validParvatiTrishulaHistory(s:GameState,verifySharedDecision?: (
  if(rows.length!==keys.length||new Set(keys).size!==keys.length||new Set(rows.map(marker)).size!==rows.length||
  new Set(rows.map(e=>JSON.stringify([e.playerId,e.sourceCardId,e.roundNumber,e.details?.epoch]))).size!==rows.length||
  !rows.every(e=>validReceipt(s,e)))return false;
+ const copied=doEventsOfType(r.events,COPY_DEFEAT).filter(e=>e.type===COPY_DEFEAT),copyKeys=processedKeysWithPrefix(r.processedEvents,COPY_DEFEAT_PROOF);
+ if(copied.length!==copyKeys.length||new Set(copied.map(copiedDefeatKey)).size!==copied.length||
+  new Set(copied.map(e=>e.details?.copyReceiptId)).size!==copied.length||copied.some(e=>!provenCopiedParvatiDefeat(s,e)))return false;
+ for(const e of copied)if(e.roundNumber===s.round.roundNumber&&e.details?.epoch===String(nativeRoundAttempt(s))&&
+   !r.effectDefeats?.some(f=>f.sourceDefinitionId===MORIARTY_S3&&f.sourceCardId===e.sourceCardId&&f.controllerId===e.playerId&&
+    f.abilityId===PARVATI_DEFEAT&&f.round===e.roundNumber&&f.battlefieldId===e.battlefieldId&&f.targetPlayerIds.length===1&&
+    f.targetPlayerIds[0]===e.details!.targetId))return false;
  return (r.effectDefeats??[]).filter(f=>f.abilityId===PARVATI_DEFEAT).every(f=>
   rows.some(e=>e.playerId===f.controllerId&&e.sourceCardId===f.sourceCardId&&e.roundNumber===f.round&&e.details?.epoch===String(nativeRoundAttempt(s))));
 }
