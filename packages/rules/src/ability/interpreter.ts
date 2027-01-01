@@ -363,6 +363,7 @@ import {
   liveMoriartyNativeCopy,
   recordMoriartyNativeDeclaration,
   recordMoriartyProphecyResolution,
+  recordMoriartyProphecyOffer,
   isNativeMoriartyS1Source,
   isNativeMoriartyS2Source,
   isNativeMoriartyS3Source,
@@ -28107,6 +28108,10 @@ function enqueueArjunaProphecyWindows(s: GameState, event: AbilityEvent): void {
       if (isProtectedFromEffectContext(s, ctx, target.id)) continue;
       const winId = arjunaProphecyWindowId(src.instanceId, event.id);
       if (r.responseWindows.some(w => w.id === winId)) continue;
+      if(src.definitionId===MORIARTY_S3){
+        const factIndex=committedFaceUpAttackPlayIndex(s,played,target.id);
+        if(factIndex===undefined||!recordMoriartyProphecyOffer(s,src.instanceId,owner.id,event,factIndex,printedPower,(st,id)=>Boolean(cardTextSuppressionSource(st,id))))continue;
+      }
       r.responseWindows.push({
         id: winId,
         opens: ARJUNA_PROPHECY_WINDOW,

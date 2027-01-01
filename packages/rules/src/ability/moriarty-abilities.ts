@@ -8,7 +8,7 @@ import { groupedAt } from './moon-merge';
 import { isHistoricalServantSource } from './servant-source-provenance';
 import { isRedSkillCard, isWholeCardCopyDefinition } from './skill-copy-stance';
 import { isRulerSealBindingSemantic } from './ruler-seal';
-import type { AuthoringCard, EffectContext, PendingDecision, RuleNode, SafeEvent } from './types';
+import type { AuthoringCard, EffectContext, PendingDecision, RuleNode, SafeEvent, AbilityEvent } from './types';
 
 export const MORIARTY = 'servant.moriarty';
 export const MORIARTY_S1 = `${MORIARTY}.skill.sc-moriarty-1`;
@@ -848,6 +848,53 @@ export function historicalMoriartyNativeDeclaration(s:GameState,sourceId:string,
   return declaration;
 }
 
+
+const PEN_PROPHECY_OFFERED='moriarty_pen_prophecy_offered';
+const PEN_PROPHECY_OFFER_PROOF='moriarty-pen-prophecy-offer-proof:';
+function prophecyOfferProof(e:SafeEvent):string{
+  return PEN_PROPHECY_OFFER_PROOF+JSON.stringify([e.type,e.roundNumber,e.playerId,e.sourceCardId,e.abilityId,
+    e.triggerEventId,e.cardInstanceId,e.details?.copyReceiptId,e.details?.targetId,e.details?.attempt,e.details?.attackFactIndex,e.details?.printedPower]);
+}
+function exactProphecyOfferFact(s:GameState,e:SafeEvent):boolean{
+  const r=s.abilityRuntime,raw=e.details?.attackFactIndex;
+  if(!r||!/^(0|[1-9][0-9]*)$/.test(raw??'')||!Number.isSafeInteger(Number(raw)))return false;
+  const fact=r.attackPlayFacts?.[Number(raw)],physical=s.cards.find(c=>c.instanceId===e.cardInstanceId);
+  return !!fact&&!!physical&&fact.definitionId===physical.definitionId&&fact.round===e.roundNumber&&fact.instanceId===e.cardInstanceId&&fact.playerId===e.details?.targetId&&!fact.faceDown;
+}
+export function recordMoriartyProphecyOffer(s:GameState,sourceId:string,actor:string,event:AbilityEvent,attackFactIndex:number,printedPower:number,
+  suppressed:PenTextSuppression):boolean {
+  const r=s.abilityRuntime,abilityId='sc-arjuna-2.prophecy-shot';
+  if(!r||!Number.isFinite(printedPower)||event.type!=='on_card_played'||!event.playerId||event.playerId===actor||!event.sourceCardId||
+    !event.playedCards?.some(c=>c.instanceId===event.sourceCardId&&c.controllerId===event.playerId&&!c.faceDown))return false;
+  const copy=liveMoriartyNativeCopy(s,sourceId,actor,PEN_NATIVE_CLAUSES[abilityId]!,abilityId,suppressed);
+  const declaration=copy&&currentMoriartyNativeDeclaration(s,sourceId,actor,abilityId,copy.receiptId);
+  if(!copy||!declaration||!Number.isSafeInteger(attackFactIndex)||attackFactIndex<Number(declaration.details?.attackFactCount))return false;
+  const row:SafeEvent={type:PEN_PROPHECY_OFFERED,roundNumber:copy.round,playerId:actor,sourceCardId:sourceId,abilityId,
+    triggerEventId:event.id,cardInstanceId:event.sourceCardId,details:{copyReceiptId:copy.receiptId,targetId:event.playerId,
+      attempt:String(copy.attempt),attackFactIndex:String(attackFactIndex),printedPower:String(printedPower)}};
+  if(!exactProphecyOfferFact(s,row)||doEventsOfType(r.events,PEN_PROPHECY_OFFERED).some(e=>e.type===PEN_PROPHECY_OFFERED&&
+    e.details?.copyReceiptId===copy.receiptId&&(e.triggerEventId===event.id||e.details.attackFactIndex===row.details!.attackFactIndex)))return false;
+  r.events.push(row);appendProcessedKey(r.processedEvents,prophecyOfferProof(row));return true;
+}
+export function currentMoriartyProphecyOffer(s:GameState,sourceId:string,actor:string,event:AbilityEvent):SafeEvent|undefined {
+  const r=s.abilityRuntime;if(!r)return;
+  const row=doEventsOfType(r.events,PEN_PROPHECY_OFFERED).find(e=>e.type===PEN_PROPHECY_OFFERED&&e.sourceCardId===sourceId&&
+    e.playerId===actor&&e.triggerEventId===event.id&&e.cardInstanceId===event.sourceCardId&&e.details?.targetId===event.playerId&&
+    e.roundNumber===s.round.roundNumber&&e.details?.attempt===String(nativeRoundAttempt(s)));
+  if(!row||!row.details?.copyReceiptId||!exactProphecyOfferFact(s,row)||!doHasProcessedEvent(r.processedEvents,event.id)||
+    !doHasProcessedEvent(r.processedEvents,prophecyOfferProof(row))||
+    !currentMoriartyNativeDeclaration(s,sourceId,actor,'sc-arjuna-2.prophecy-shot',row.details.copyReceiptId))return;
+  if(doEventsOfType(r.events,'arjuna_prophecy_defeat').some(e=>e.type==='arjuna_prophecy_defeat'&&e.details?.copyReceiptId===row.details!.copyReceiptId))return;
+  return row;
+}
+function historicalMoriartyProphecyOffer(s:GameState,e:SafeEvent,beforeIndex:number):SafeEvent|undefined{
+  const r=s.abilityRuntime;if(!r)return;
+  return doEventsOfType(r.events,PEN_PROPHECY_OFFERED).find(x=>x.type===PEN_PROPHECY_OFFERED&&r.events.indexOf(x)<beforeIndex&&
+    x.sourceCardId===e.sourceCardId&&x.playerId===e.playerId&&x.abilityId===e.abilityId&&x.triggerEventId===e.triggerEventId&&
+    x.cardInstanceId===e.details?.usedCardId&&x.details?.targetId===e.details?.targetId&&x.details?.copyReceiptId===e.details?.copyReceiptId&&
+    x.roundNumber===Number(e.details?.round)&&doHasProcessedEvent(r.processedEvents,prophecyOfferProof(x)));
+}
+
 const PEN_PROPHECY_PROOF='moriarty-pen-prophecy-proof:';
 function prophecyResolutionProof(e:SafeEvent):string {
   return PEN_PROPHECY_PROOF+JSON.stringify([e.type,e.playerId,e.sourceCardId,e.abilityId,e.battlefieldId,e.details?.round,
@@ -856,7 +903,7 @@ function prophecyResolutionProof(e:SafeEvent):string {
 export function recordMoriartyProphecyResolution(s:GameState,e:SafeEvent):boolean{
   const r=s.abilityRuntime;if(!r||!e.sourceCardId||!e.playerId||!e.details?.copyReceiptId||!e.abilityId||!e.triggerEventId||!doHasProcessedEvent(r.processedEvents,e.triggerEventId)||
     !historicalMoriartyNativeDeclaration(s,e.sourceCardId,e.playerId,e.abilityId,s.round.roundNumber,e.details.copyReceiptId,r.events.length)||
-    doHasProcessedEvent(r.processedEvents,prophecyResolutionProof(e)))return false;
+    !historicalMoriartyProphecyOffer(s,e,r.events.length)||doHasProcessedEvent(r.processedEvents,prophecyResolutionProof(e)))return false;
   appendProcessedKey(r.processedEvents,prophecyResolutionProof(e));return true;
 }
 export function provenMoriartyProphecyResolution(s:GameState,e:SafeEvent):boolean {
@@ -866,12 +913,12 @@ export function provenMoriartyProphecyResolution(s:GameState,e:SafeEvent):boolea
     !e.details.usedCardId||!e.battlefieldId||!e.triggerEventId||!Number.isSafeInteger(round)||
     !doHasProcessedEvent(r.processedEvents,prophecyResolutionProof(e)))return false;
   const declaration=historicalMoriartyNativeDeclaration(s,e.sourceCardId,e.playerId,e.abilityId,round,e.details.copyReceiptId,at);
-  if(!declaration)return false;
+  const offer=historicalMoriartyProphecyOffer(s,e,at);
+  if(!declaration||!offer)return false;
   // Only current-attempt attack facts remain authoritative after a restart.
   if(round!==s.round.roundNumber||declaration.details?.attempt!==String(nativeRoundAttempt(s)))return true;
   return doHasProcessedEvent(r.processedEvents,e.triggerEventId)&&
-    !!r.attackPlayFacts?.slice(Number(declaration.details?.attackFactCount)).some(f=>f.instanceId===e.details!.usedCardId&&
-      f.playerId===e.details!.targetId&&f.round===round&&!f.faceDown)&&
+    exactProphecyOfferFact(s,offer)&&Number(offer.details?.attackFactIndex)>=Number(declaration.details?.attackFactCount)&&
     !!r.effectDefeats?.some(f=>f.sourceCardId===e.sourceCardId&&f.sourceDefinitionId===MORIARTY_S3&&
       f.abilityId===e.abilityId&&f.controllerId===e.playerId&&f.round===round&&f.battlefieldId===e.battlefieldId&&
       f.targetPlayerIds.length===1&&f.targetPlayerIds[0]===e.details!.targetId);
@@ -898,6 +945,25 @@ function validMoriartyNativeDeclarations(s:GameState):boolean {
     if(e.roundNumber===s.round.roundNumber&&e.details.attempt===String(nativeRoundAttempt(s))&&
       (Number(e.details.attackFactCount)>(r.attackPlayFacts?.length??0)||r.usedAbilities[e.sourceCardId+':'+e.abilityId]!==e.roundNumber||
        r.abilityUsage[`phase_action:${e.roundNumber}:${e.sourceCardId}:${e.abilityId}`]!==1))return false;
+  }
+  const offers=doEventsOfType(r.events,PEN_PROPHECY_OFFERED).filter(e=>e.type===PEN_PROPHECY_OFFERED);
+  const offerKeys=offers.map(prophecyOfferProof),registeredOffers=processedKeysWithPrefix(r.processedEvents,PEN_PROPHECY_OFFER_PROOF);
+  if(offerKeys.length!==registeredOffers.length||new Set(offerKeys).size!==offerKeys.length||
+    new Set(offers.map(e=>JSON.stringify([e.details?.copyReceiptId,e.triggerEventId]))).size!==offers.length||
+    new Set(offers.map(e=>JSON.stringify([e.details?.copyReceiptId,e.details?.attackFactIndex]))).size!==offers.length)return false;
+  for(const e of offers){
+    const at=r.events.indexOf(e);
+    if(!e.sourceCardId||!e.playerId||!e.abilityId||!e.details?.copyReceiptId||!e.triggerEventId||!e.cardInstanceId||
+      !e.roundNumber||e.abilityId!=='sc-arjuna-2.prophecy-shot'||!e.details.targetId||e.details.targetId===e.playerId||
+      !hasExactKeys(e as unknown as Record<string,unknown>,['type','roundNumber','playerId','sourceCardId','abilityId','triggerEventId','cardInstanceId','details'])||
+      !hasExactKeys(e.details,['copyReceiptId','targetId','attempt','attackFactIndex','printedPower'])||
+      !e.details.printedPower||!Number.isFinite(Number(e.details.printedPower))||String(Number(e.details.printedPower))!==e.details.printedPower||
+      !/^(0|[1-9][0-9]*)$/.test(e.details.attackFactIndex??'')||!Number.isSafeInteger(Number(e.details.attackFactIndex))||
+      e.details.attempt!==String(nativeRoundAttempt(s,e.roundNumber,at))||!doHasProcessedEvent(r.processedEvents,prophecyOfferProof(e)))return false;
+    const declaration=historicalMoriartyNativeDeclaration(s,e.sourceCardId,e.playerId,e.abilityId,e.roundNumber,e.details.copyReceiptId,at);
+    if(!declaration||Number(e.details.attackFactIndex)<Number(declaration.details?.attackFactCount))return false;
+    if(e.roundNumber===s.round.roundNumber&&e.details.attempt===String(nativeRoundAttempt(s))&&
+      (!exactProphecyOfferFact(s,e)||!doHasProcessedEvent(r.processedEvents,e.triggerEventId)))return false;
   }
   const resolutions=doEventsOfType(r.events,'arjuna_prophecy_defeat').filter(e=>e.type==='arjuna_prophecy_defeat'&&e.details?.copyReceiptId!==undefined);
   const resolvedKeys=resolutions.map(prophecyResolutionProof),registeredResolutions=processedKeysWithPrefix(r.processedEvents,PEN_PROPHECY_PROOF);

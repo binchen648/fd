@@ -91,6 +91,16 @@ it.each(['arjuna','chloe','chloeClosed'] as const)('a genuinely amplified copied
      event:{...window.event,id:actualEarlierPlayId,playerId:actor,sourceCardId:oldAttack,
        playedCards:[{instanceId:oldAttack,controllerId:actor,cardType:'servant_skill',faceDown:false}]}};
    expect(validArjunaProphecyWindow(s,stale,false)).toBe(false);
+   // Even if the physical target has a later valid play fact, a different genuinely processed earlier event cannot borrow it.
+   const borrowed={...structuredClone(window),id:arjunaProphecyWindowId(pen,actualEarlierPlayId),
+     event:{...window.event,id:actualEarlierPlayId}};
+   expect(validArjunaProphecyWindow(s,borrowed,false)).toBe(false);
+   s.abilityRuntime!.responseWindows.push(borrowed);
+   try{expect(()=>restoreMatchSession(room.serializeSession(),auth)).toThrow();}finally{s.abilityRuntime!.responseWindows.pop();}
+   const offer=s.abilityRuntime!.events.find(e=>e.type==='moriarty_pen_prophecy_offered'&&e.triggerEventId===window.event.id)!;
+   expect(offer).toBeDefined();
+   const exactIndex=offer.details!.attackFactIndex;offer.details!.attackFactIndex='0';
+   try{expect(()=>restoreMatchSession(room.serializeSession(),auth)).toThrow();}finally{offer.details!.attackFactIndex=exactIndex;}
    room=restoreMatchSession(room.serializeSession(),auth);s=room.state;
    send('p1',{type:'resolve_response',windowId:window.id,cardInstanceId:pen,abilityId});
    expect(s.abilityRuntime!.effectDefeats?.find(f=>f.sourceCardId===pen)).toMatchObject({sourceDefinitionId:MORIARTY_S3,abilityId,targetPlayerIds:['p4']});

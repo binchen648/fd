@@ -1,4 +1,4 @@
-import { currentMoriartyNativeDeclaration,liveMoriartyNativeCopy,MORIARTY_S3 } from './moriarty-abilities';
+import { currentMoriartyProphecyOffer,currentMoriartyNativeDeclaration,liveMoriartyNativeCopy,MORIARTY_S3 } from './moriarty-abilities';
 import {isHistoricalServantSource} from './servant-source-provenance';
 import { isActiveCardSource } from '../core/card-source-state';
 import { doHasProcessedEvent } from '../do-incremental-capture';
@@ -306,22 +306,21 @@ export function validArjunaProphecyWindow(
     return false;
   }
   const src = state.cards.find(c => c.instanceId === choice.cardInstanceId);
-  if (!isArjunaProphecyArmed(state, choice.cardInstanceId, window.controllerId)&&
-      (requireLiveMatch||src?.definitionId!==ARJUNA_S2||!legacyArjunaProphecyMarker(state,choice.cardInstanceId,window.controllerId))) return false;
-  if (
-    !src ||
-    !hasCurrentArjunaSource(state, src, window.controllerId, ARJUNA_S2)&&
-    !liveMoriartyNativeCopy(state,src.instanceId,window.controllerId,ARJUNA_S2,ARJUNA_PROPHECY_ABILITY,suppressed)
-  ) {
-    return false;
-  }
-  const played = state.cards.find(c => c.instanceId === ev.sourceCardId);
-  if (!played) return false;
-  const playIndex=committedFaceUpAttackPlayIndex(state, played, ev.playerId);if(playIndex===undefined)return false;
+  if(!src)return false;
+  const played=state.cards.find(c=>c.instanceId===ev.sourceCardId);
+  if(!played)return false;
   if(src.definitionId===MORIARTY_S3){
+    const offer=currentMoriartyProphecyOffer(state,src.instanceId,window.controllerId,ev);
+    if(!offer)return false;
+    // An actual old unresolved window may be declined after its source closes.
+    // A restored history receipt never grants a new live activation.
+    if(!requireLiveMatch)return true;
     const copy=liveMoriartyNativeCopy(state,src.instanceId,window.controllerId,ARJUNA_S2,ARJUNA_PROPHECY_ABILITY,suppressed);
-    const declaration=copy&&currentMoriartyNativeDeclaration(state,src.instanceId,window.controllerId,ARJUNA_PROPHECY_ABILITY,copy.receiptId);
-    if(!declaration||playIndex<Number(declaration.details?.attackFactCount))return false;
+    if(!copy||offer.details!.copyReceiptId!==copy.receiptId||!isArjunaProphecyArmed(state,src.instanceId,window.controllerId))return false;
+  }else{
+    if(!hasCurrentArjunaSource(state,src,window.controllerId,ARJUNA_S2)||
+      !isArjunaProphecyArmed(state,src.instanceId,window.controllerId)&&(requireLiveMatch||!legacyArjunaProphecyMarker(state,src.instanceId,window.controllerId))||
+      committedFaceUpAttackPlayIndex(state,played,ev.playerId)===undefined)return false;
   }
   if (!doHasProcessedEvent(r.processedEvents, ev.id)) return false;
   const resolvedPower = printedPower
