@@ -196,3 +196,17 @@ it('rejects a genuine current occurrence with a mismatched round, attempt, or st
  expect(isCanonicalGenericPendingDecisionForRestore(room.state,d)).toBe(true);
  expect(choose(room,['basic.preparation']).ok).toBe(true);
 },20000);
+it('rejects downgrade of a real current occurrence to a legacy menu, including a same-label different physical card',()=>{
+ let {room,second}=setup(false);room=restoreMatchSession(room.serializeSession(),auth);
+ const r=room.state.abilityRuntime!,original=structuredClone(pending(room));
+ for(const replace of [false,true]){
+   const d=structuredClone(original);delete d.context.selections['gareth-wolf-draw-occurrence'];
+   if(replace)d.context.selections['gareth-wolf-card']=[second];
+   r.pendingDecision=d;
+   expect(isCanonicalGenericPendingDecisionForRestore(room.state,d)).toBe(false);
+   expect(()=>restoreMatchSession(room.serializeSession(),auth)).toThrow();
+   rejectAtomically(room,'p1',{type:'choose_target',decisionId:d.id,selectedIds:['face_up']});
+ }
+ r.pendingDecision=original;expect(isCanonicalGenericPendingDecisionForRestore(room.state,original)).toBe(true);
+ expect(choose(room,['face_up']).ok).toBe(true);expect(pending(room).target.id).toBe('effect-play-basic-conversion');
+},20000);
