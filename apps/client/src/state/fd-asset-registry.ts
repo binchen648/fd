@@ -243,6 +243,13 @@ export function resolveProjectedTokenImageUrl(tokenId: string): string | undefin
   return withBaseAssetUrl(projectedTokenArt[tokenId]!);
 }
 
+/** Only the explicitly registered full initial servant card, never a portrait or placeholder. */
+export function resolveServantOverviewImageUrl(servantId: string): string | undefined {
+  const key = `${servantId}.overview`;
+  const url = productionCardArt[key] ?? productionPortraits[key];
+  return url ? withBaseAssetUrl(url) : undefined;
+}
+
 export function resolveEntityImageUrl(kind: EntityKind, id: string): string {
   if (kind === 'servant' && productionPortraits[id]) return withBaseAssetUrl(productionPortraits[id]);
   const realAsset = fdRealAssetManifest.entities[id as keyof typeof fdRealAssetManifest.entities];

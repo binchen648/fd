@@ -13,7 +13,7 @@ import contentLibrary from '../../../../data/generated/fd-playtest-v1.content-li
 import type { MatchRoomProjection } from '@fd/rules/match-room';
 import { inspectableTemporaryAttack } from './temporary-attack-face';
 import { copiedSkillFace } from './copied-skill-face';
-import { resolvePrintedAttackFace, resolveCardImageUrl, resolveEntityImageUrl, withBaseAssetUrl, MOON_CELL_BACKGROUND_URL } from './fd-asset-registry';
+import { resolvePrintedAttackFace, resolveCardImageUrl, resolveEntityImageUrl, resolveServantOverviewImageUrl, withBaseAssetUrl, MOON_CELL_BACKGROUND_URL } from './fd-asset-registry';
 import type { ClientAvailableAction, InspectableCard, PlaytestClientFixture } from './playtest-fixture-loader';
 
 type PublishedCardFace = {
@@ -234,6 +234,26 @@ export function projectPrivateDeckBottomInspection(projection: Pick<MatchRoomPro
       card: inspectableFromProjection(card, viewer.playerId, hasMatchingCatalog, attackCatalog) });
   }
   return rows;
+}
+
+export const OWN_SERVANT_OVERVIEW_PREFIX = 'self-servant-overview:';
+
+/** A presentation-only view of the current owner's printed overview. No card instance is published. */
+export function projectOwnServantOverviewInspection(projection: Pick<MatchRoomProjection, 'viewer' | 'match' | 'seats'>): InspectableCard | undefined {
+  const { match, viewer } = projection;
+  const own = match?.ownServantOverview;
+  if (!match || !own || (viewer.role !== 'player' && viewer.role !== 'host') || !viewer.playerId || !viewer.clientId || own.playerId !== viewer.playerId) return;
+  const players = match.view.players.filter(player => player.id === viewer.playerId);
+  const seats = projection.seats.filter(seat => seat.playerId === viewer.playerId || seat.clientId === viewer.clientId);
+  const player = players[0];
+  if (players.length !== 1 || seats.length !== 1 || !player || seats[0]!.playerId !== viewer.playerId ||
+      seats[0]!.seat !== player.seat || seats[0]!.controller !== 'human' || seats[0]!.clientId !== viewer.clientId ||
+      player.servantDead || (player.servantPackage && player.servantPackage.id !== own.servantId)) return;
+  const imageUrl = resolveServantOverviewImageUrl(own.servantId);
+  if (!imageUrl || !own.name) return;
+  return { instanceId: `${OWN_SERVANT_OVERVIEW_PREFIX}${viewer.playerId}:${own.servantId}`,
+    definitionId: `${own.servantId}.overview`, name: own.name, cardType: '从者初始卡', cardRole: 'public_state',
+    ownerLabel: '我', visibility: '仅本人', rulesSummaryZh: '从者初始卡面，仅供检视印刷信息；不是可打出、发动或选择的技能牌。', imageUrl };
 }
 
 const BASIC_DECK_LABEL_ZH: Readonly<Record<string, string>> = {
