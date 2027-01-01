@@ -797,6 +797,9 @@ const PEN_NATIVE_CLAUSES: Readonly<Record<string,string>> = {
   'sc-arash-2.clairvoyance-power':'servant.arash.skill.sc-arash-2',
   'sc-arjuna-1.blessed-hero':'servant.arjuna.skill.sc-arjuna-1',
   'sc-arjuna-3.judgment':'servant.arjuna.skill.sc-arjuna-3',
+  'sc-chloe-1.ubw-exchange':'servant.chloe.skill.sc-chloe-1',
+  'sc-chloe-3.passive-play':'servant.chloe.skill.sc-chloe-3',
+  'sc-chloe-3.crane-wing':'servant.chloe.skill.sc-chloe-3',
 };
 const PEN_LIVE_RESIDUALS:Readonly<Record<string,string>>={
   'sc-emiya-1.ubw-residual':'servant.emiya.skill.sc-emiya-1',
