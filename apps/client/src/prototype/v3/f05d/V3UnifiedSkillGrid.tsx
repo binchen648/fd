@@ -122,6 +122,7 @@ interface OpenActionMenuAnchor {
  * + Unified Multi-Ability Anchored Action Menu (portal-rendered, live-revalidated).
  */
 export function V3UnifiedSkillGrid({
+  servantOverviewCard,
   servantCard,
   masterCard,
   servantName,
@@ -149,6 +150,8 @@ export function V3UnifiedSkillGrid({
 }: {
   interactionScope?: string;
   sionExperience?: ReadonlyMap<string, import('../../../state/sion-training-display').SionExperienceCue>;
+  /** Authenticated presentation-only initial card; excluded from all action/skill data. */
+  servantOverviewCard?: InspectableCard;
   servantCard?: InspectableCard;
   masterCard?: InspectableCard;
   servantName?: string;
@@ -177,6 +180,8 @@ export function V3UnifiedSkillGrid({
   tacticalActivationCardIds?: ReadonlySet<string>;
 }) {
   const [filter, setFilter] = useState<SkillFilterTab>('all');
+  const visibleOverview = !isSpectator && filter !== 'master' && servantOverviewCard?.imageUrl &&
+    !protectedFace(servantOverviewCard, isSpectator) ? servantOverviewCard : undefined;
   const [hoverPreview, setHoverPreview] = useState<HoverCardPreviewState | null>(null);
   const [openMenu, setOpenMenu] = useState<OpenActionMenuAnchor | null>(null);
   const { isMobileViewport, overlayRoot } = useMobileViewport();
@@ -189,6 +194,7 @@ export function V3UnifiedSkillGrid({
       onInspectCard(card);
     },
   });
+  useLayoutEffect(() => { skillLongPress.cancel(); }, [visibleOverview?.instanceId, filter, skillLongPress.cancel]);
   const hoverTimerRef = useRef<number | null>(null);
   const isHoverOpenRef = useRef(false);
   const masterButton = useRef<HTMLButtonElement>(null);
@@ -202,6 +208,11 @@ export function V3UnifiedSkillGrid({
   const latestRequest = useRef<typeof tacticFocus>(undefined);
   const fanHostRef = useRef<HTMLDivElement | null>(null);
   const fanScrollRef = useRef<HTMLDivElement | null>(null);
+  // When the reference becomes the first card after a tab/identity change,
+  // do not inherit the previous track's horizontal offset or scroll anchoring.
+  useLayoutEffect(() => {
+    if (visibleOverview && fanScrollRef.current) fanScrollRef.current.scrollLeft = 0;
+  }, [filter, visibleOverview?.instanceId]);
   const [fanWidth, setFanWidth] = useState<number>(480);
   const [compactViewport, setCompactViewport] = useState<boolean>(
     () => typeof window !== 'undefined' && window.innerWidth <= 1300,
@@ -487,8 +498,10 @@ export function V3UnifiedSkillGrid({
   const liveHoverPreview = hoverPreview && currentHoverEntry && protectedFace(currentHoverEntry.card, isSpectator) ? null
     : hoverPreview && (currentHoverEntry
     ? { ...hoverPreview, card: currentHoverEntry.card, meta: currentHoverEntry.meta }
-    : hoverPreview.roleTitle && (hoverPreview.card === resolvedServantRoleCard || hoverPreview.card === resolvedMasterRoleCard)
-      ? hoverPreview : null);
+    : hoverPreview.roleTitle && visibleOverview?.instanceId === hoverPreview.card.instanceId
+      ? { ...hoverPreview, card: visibleOverview }
+      : hoverPreview.roleTitle && (hoverPreview.card === resolvedServantRoleCard || hoverPreview.card === resolvedMasterRoleCard)
+        ? hoverPreview : null);
 
   const fanMetrics = isMobileViewport
     ? {
@@ -498,7 +511,7 @@ export function V3UnifiedSkillGrid({
         overlapPx: 0,
         isScrollDegraded: false,
       }
-    : computeSkillFanLayout(fanWidth, visibleEntries.length, compactViewport);
+    : computeSkillFanLayout(fanWidth, visibleEntries.length + Number(Boolean(visibleOverview)), compactViewport);
   const isOverlapping = fanMetrics.overlapPx > 0;
 
   const executeResolvedAction = (card: InspectableCard, resolved: F05DResolvedCardAction) => {
@@ -726,15 +739,42 @@ export function V3UnifiedSkillGrid({
           </button>
         )}
 
-        {visibleEntries.length === 0 ? (
+        {visibleEntries.length === 0 && !visibleOverview ? (
           <div className="v3-f05d-skills-empty">当前分类无可用技能</div>
         ) : (
           <div
             ref={fanScrollRef}
             className={`v3-f05d-skill-fan__track ${fanMetrics.isScrollDegraded ? 'is-scrollable' : ''}`}
+            data-f05d-overview-visible={visibleOverview ? 'true' : undefined}
             style={{ gap: `${fanMetrics.gapPx}px` }}
           >
-            {visibleEntries.map(({ card, group, meta, actionNotes }, index) => {
+            {visibleOverview && (
+              <button type="button"
+                key={visibleOverview.instanceId}
+                className="v3-f05d-skill-card is-vertical-card v3-f05d-servant-overview-card"
+                style={{ width: `${fanMetrics.cardWidth}px`, height: `${fanMetrics.cardHeight}px`, zIndex: 5 }}
+                data-f05d-servant-overview="true"
+                draggable={false}
+                aria-label={`检视从者初始卡 ${visibleOverview.name}`}
+                onMouseEnter={(e) => scheduleHoverOpen(e.currentTarget, visibleOverview, undefined, '从者初始卡')}
+                onFocus={(e) => scheduleHoverOpen(e.currentTarget, visibleOverview, undefined, '从者初始卡', true)}
+                onMouseLeave={clearHoverPreview}
+                onBlur={clearHoverPreview}
+                onPointerDown={(e) => skillLongPress.handlePointerDown(e, visibleOverview)}
+                onPointerMove={skillLongPress.handlePointerMove}
+                onPointerUp={skillLongPress.handlePointerUp}
+                onPointerCancel={skillLongPress.handlePointerCancel}
+                onClick={() => {
+                  if (skillLongPress.consumeSuppressedClick()) return;
+                  clearHoverPreview();
+                  setOpenMenu(null);
+                  onInspectCard(visibleOverview);
+                }}>
+                <FdImage src={visibleOverview.imageUrl} alt={visibleOverview.name} draggable={false} className="v3-f05d-vcard__art" />
+              </button>
+            )}
+            {visibleEntries.map(({ card, group, meta, actionNotes }, entryIndex) => {
+              const index = entryIndex + Number(Boolean(visibleOverview));
               const cid = card.instanceId;
               const cover = coverByOriginal.get(cid);
               const ownTraining = authorizedTrainingCover(card, isSpectator);
