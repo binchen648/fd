@@ -1,3 +1,4 @@
+import { createOpponentCloseToOnePersistenceSecret, createOpponentCloseToOnePersistenceScope } from '../../src/ability/opponent-close-to-one-authority';
 import { describe, expect, it } from 'vitest';
 import { createPostOpeningSession, referenceSevenMasters, humans } from '../acceptance/seven-roster-test-helpers';
 import { processAbilityEvent, initializeActionTurns, restoreMatchSession } from '../../src/index';
@@ -260,4 +261,73 @@ describe('Romulus production roster real shared consumer boundaries',()=>{
     missingCompletion.logs=missingCompletion.logs.filter(log=>!(log.type==='battle_result_event_dispatched'&&log.message===cursor.rootId));
     expect(()=>restoreMatchSession(missingCompletion,auth)).toThrow(/Invalid MatchSession (snapshot|state) container/);
   });
+});
+
+it.each([false,true])('keeps the native Romulus entry ledger consistent after real Astolfo close-to-one (closed=%s)',closed=>{
+  const auth={persistenceSecret:createOpponentCloseToOnePersistenceSecret(),persistenceScope:createOpponentCloseToOnePersistenceScope()};
+  let session=createPostOpeningSession({persistenceSecret:auth.persistenceSecret,persistenceScope:auth.persistenceScope,
+    seed:21,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
+    startingMasterIds:['master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.romulus','servant.astolfo','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe']});
+  const s=session.state;
+  Object.assign(s.round,{activePhase:'action',startingSeat:1,prioritySeat:1});
+  s.eventPlacements=[];s.currentSituationModifiers=[];
+  Object.assign(s.modeState!,{cardPlayForbids:[],closedLocations:[],currentSituationIsClimax:false,terrainAssignments:{shinto:['p1','p2']}});
+  for(const p of s.players){p.mana=20;p.vp=20;p.locationId=p.id==='p1'||p.id==='p2'?'shinto':p.id==='p7'?'recon':'magic_workshop';}
+  const send=(who:string,command:Parameters<typeof session.dispatchPlayerAction>[1])=>{
+    const result=session.dispatchPlayerAction(who,command);expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
+  };
+  function pair(actor:string,skill:string){
+    const basic=s.cards.find(c=>c.ownerPlayerId===actor&&c.definitionId==='card.cardb1'&&['hand','deck'].includes(c.zone))!;
+    expect(basic).toBeDefined();
+    if(basic.zone==='deck'){
+      const spare=s.cards.find(c=>c.ownerPlayerId===actor&&c.zone==='hand')!;
+      expect(spare).toBeDefined();spare.zone='deck';basic.zone='hand';
+      for(const c of [basic,spare])c.visibility={scope:'owner_only',ownerPlayerId:actor};
+    }
+    s.round.prioritySeat=s.players.find(p=>p.id===actor)!.seat;
+    send(actor,{type:'skip_normal_move'});
+    for(const cardInstanceId of [skill,basic.instanceId])send(actor,{type:'stage_attack_card',cardInstanceId,faceDown:false});
+    send(actor,{type:'confirm_staged_attack'});
+    expect(s.abilityRuntime!.attackPlayFacts).toEqual(expect.arrayContaining([skill,basic.instanceId].map(instanceId=>expect.objectContaining({instanceId,playerId:actor,faceDown:false}))));
+    return basic.instanceId;
+  }
+  initializeActionTurns(s);
+  const flute='p2-servant.astolfo.skill.sc-astolfo-1';
+  const keep=pair('p1',S1);
+  pair('p2',flute);
+  s.round.prioritySeat=s.players.find(p=>p.id==='p3')!.seat;
+  send('p3',{type:'normal_move',locationId:'shinto'});
+  expect(disarmedByRomulus(s,'p3')).toBe(true);
+  expect(disarmedByRomulus(s,'p2')).toBe(false);
+  expect(validRomulusLedger(s)).toBe(true);
+  const entry=s.abilityRuntime!.processedEvents.find(x=>x.startsWith('romulus:entry:'))!;
+  expect(entry).toBeDefined();
+  const release='romulus:release:'+entry;
+  advanceAbilityPhase(s,'battle',s.round.roundNumber);
+  if(closed){
+    s.round.prioritySeat=s.players.find(p=>p.id==='p2')!.seat;
+    send('p2',{type:'activate_ability',cardInstanceId:flute,abilityId:'panic-flute-close-to-one'});
+    const d=s.abilityRuntime!.pendingDecision!;
+    expect(d.controllerId).toBe('p1');expect(d.candidates).toContain(S1);expect(d.candidates).toContain(keep);
+    send('p1',{type:'choose_target',decisionId:d.id,selectedIds:[keep]});
+    expect(s.cards.find(c=>c.instanceId===S1)?.zone).toBe('skill');
+    expect(s.abilityRuntime!.cardState[S1]?.active).toBe(false);
+    expect(session.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:[keep]}).ok).toBe(false);
+    expect(s.abilityRuntime!.events.filter(e=>e.type==='opponent_card_closed_to_one'&&e.cardInstanceId===S1)).toHaveLength(1);
+  }
+  expect(disarmedByRomulus(s,'p3')).toBe(!closed);
+  expect(statusesOf(s).filter(x=>x.id==='romulus_disarmed'&&x.targetPlayerId==='p3')).toHaveLength(closed?0:1);
+  expect(s.abilityRuntime!.processedEvents.filter(x=>x===release)).toHaveLength(closed?1:0);
+  const cause='romulus:release-cause:'+JSON.stringify([entry,'source-exit']);
+  expect(s.abilityRuntime!.processedEvents.filter(x=>x===cause)).toHaveLength(closed?1:0);
+  expect(s.abilityRuntime!.events.filter(e=>e.type==='romulus_disarm_released'&&e.details?.receipt===release)).toHaveLength(closed?1:0);
+  expect(validRomulusLedger(s)).toBe(true);
+  session=restoreMatchSession(session.serializeSession(),auth);
+  expect(validRomulusLedger(session.state)).toBe(true);
+  expect(disarmedByRomulus(session.state,'p3')).toBe(!closed);
+  expect(session.state.abilityRuntime!.processedEvents.filter(x=>x===release)).toHaveLength(closed?1:0);
+  expect(session.state.abilityRuntime!.processedEvents.filter(x=>x===cause)).toHaveLength(closed?1:0);
+  session=restoreMatchSession(session.serializeSession(),auth);
+  expect(session.state.abilityRuntime!.events.filter(e=>e.type==='romulus_disarm_released'&&e.details?.receipt===release)).toHaveLength(closed?1:0);
 });

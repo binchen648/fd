@@ -4,7 +4,7 @@ import { brynMultiplier } from './brynhildr-bond';
 import { isEffectiveMoriartyPenCopy, moriartyAmplifyGrantedAttributes } from './moriarty-abilities';
 import { activeCardColorToken, mapReplaceableAttributes, sameColorTokenAttribute } from './color-token';
 import { matchesLuckName } from './andersen-story';
-import { cardTextSuppressionSource, retainedAttackAttributes, retainedSionTerritoryValues, lionKingHasActiveRoundTable } from './interpreter';
+import { cardTextSuppressionSource, retainedAttackAttributes, lionKingHasActiveRoundTable } from './interpreter';
 import { conditionalRevealedSourceAttributes } from './revealed-card-mechanics';
 import { isActiveCardSource } from '../core/card-source-state';
 import { effectiveCardDefinition } from './temporary-attacks';
@@ -99,7 +99,7 @@ export function getEffectiveCardAttributes(state: GameState, cardInstanceId: str
 
 /** Reverse/attribute transforms are physical-card state and expire whenever that card leaves board zones. */
 export function clearTransientCardTransformState(state: GameState, cardInstanceId: string): void {
-  clearTransientCardTransformStateCore(state, cardInstanceId, () => retainedSionTerritoryValues(state, cardInstanceId));
+  clearTransientCardTransformStateCore(state, cardInstanceId);
 }
 
 export { isStoredCardValueId } from './stored-card-value-id';
