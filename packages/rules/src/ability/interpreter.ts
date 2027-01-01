@@ -34677,17 +34677,16 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
     }
     for (const entry of sharedReceipts) runtime(s).events.push({type:'attack_mana_shared',playerId:entry.payerId,controllerId:playerId,
       sourceCardId:paymentSource.instanceId,abilityId:BITEN_MANA_SHARE,cardInstanceId:entry.cardId,delta:-entry.amount});
-  } else if (akihaShare.length) {
-    commitAkihaMana(s,playerId,akihaShare);
+  } else if (akihaShare.length || amakusaShare) {
+    // The per-card Akiha payment and the remaining batch Amakusa payment
+    // are independently selected, already reserved receipts. Commit both
+    // before notifying spend reactions; neither replaces the other.
+    if (akihaShare.length) commitAkihaMana(s,playerId,akihaShare);
     actualOwnBatchPayment=debitManaPayment(s,playerId,cost);
+    if (amakusaShare) commitAmakusaMana(s,amakusaShare);
     notifyManaSpent(s,playerId,actualOwnBatchPayment);
     for (const id of akihaShare) notifyManaSpent(s,id,1);
-  } else if(amakusaShare) {
-    const actualOwn=debitManaPayment(s,playerId,cost);
-    actualOwnBatchPayment=actualOwn;
-    commitAmakusaMana(s,amakusaShare);
-    notifyManaSpent(s,playerId,actualOwn);
-    notifyManaSpent(s,amakusaShare.leaderId,1);
+    if (amakusaShare) notifyManaSpent(s,amakusaShare.leaderId,1);
   } else {
     actualOwnBatchPayment=debitManaPayment(s,playerId,cost);
     notifyManaSpent(s,playerId,actualOwnBatchPayment);
