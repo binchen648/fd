@@ -2,8 +2,8 @@
   "schemaVersion": "fd-playtest-evidence-report-v1",
   "packId": "fd-playtest-v1",
   "summary": {
-    "masters": 54,
-    "servants": 121,
+    "masters": 55,
+    "servants": 123,
     "events": 80,
     "blockingIssues": 0
   },
@@ -5037,6 +5037,94 @@
       "htmPath": "chm-extract/两仪式.htm",
       "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-ryougi/04.png",
       "imageIndex": 5,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-tohno",
+      "displayName": "远野四季",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远野四季.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-tohno/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-tohno.command-spell",
+      "displayName": "令咒",
+      "entityKind": "command_spell",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远野四季.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-tohno/05.png",
+      "imageIndex": 5,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-tohno.overview",
+      "displayName": "远野四季",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/远野四季.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-tohno/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-tohno.skill.ascension",
+      "displayName": "幡然悔悟",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远野四季.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-tohno/05.png",
+      "imageIndex": 6,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-tohno.skill.demon",
+      "displayName": "魔",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远野四季.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-tohno/03.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-tohno.skill.invasion",
+      "displayName": "侵蚀",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远野四季.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-tohno/02.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-tohno.skill.s1",
+      "displayName": "血之艺术／升格／吞噬",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远野四季.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-tohno/01.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-tohno.skill.serpent",
+      "displayName": "蛇",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远野四季.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-tohno/04.png",
+      "imageIndex": 4,
       "reviewedAgainstImage": true,
       "issueCodes": []
     },
@@ -10093,6 +10181,61 @@
       "issueCodes": []
     },
     {
+      "entityId": "servant.ivan",
+      "displayName": "伊凡雷帝",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "伊凡雷帝.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.ivan.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.ivan.overview",
+      "displayName": "伊凡雷帝",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "伊凡雷帝.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.ivan.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.ivan.skill.sc-ivan-1",
+      "displayName": "于吾梦路 潜行而出之黑犬",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "伊凡雷帝.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.ivan.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.ivan.skill.sc-ivan-2",
+      "displayName": "魔兽外形",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "伊凡雷帝.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.ivan.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.ivan.skill.sc-ivan-3",
+      "displayName": "骑乘（Rider Class）",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "伊凡雷帝.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.ivan.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
       "entityId": "servant.izou",
       "displayName": "冈田以藏",
       "entityKind": "servant",
@@ -10844,6 +10987,61 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "servant.mandricardo",
+      "displayName": "曼迪卡尔多",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "曼迪卡尔多.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.mandricardo.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.mandricardo.overview",
+      "displayName": "曼迪卡尔多",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "曼迪卡尔多.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.mandricardo.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.mandricardo.skill.sc-mandricardo-1",
+      "displayName": "绝世的幻剑",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "曼迪卡尔多.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.mandricardo.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.mandricardo.skill.sc-mandricardo-2",
+      "displayName": "木剑",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "曼迪卡尔多.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.mandricardo.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.mandricardo.skill.sc-mandricardo-3",
+      "displayName": "骑乘",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "曼迪卡尔多.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.mandricardo.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "servant.mechaeli",

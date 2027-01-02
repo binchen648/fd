@@ -9,6 +9,30 @@ import { createSeededGameState } from '../../src/tools/seeded-state';
 import { dispatchAbilityCommand, initializeAbilityRuntime, loadAuthoringJson, processAbilityEvent } from '../../src/index';
 import { stepGameLoop } from '../../src/core/game-loop';
 const incoming = ['servant.astolfo', 'servant.barghest', 'servant.billy', 'servant.hassan', 'servant.hokusai', 'servant.ibaraki', 'servant.muramasa', 'servant.oberon', 'servant.ozymandias', 'servant.siegfried', 'servant.sigurd', 'servant.stheno', 'servant.suzuka', 'servant.tesla', 'servant.xiangyu'] as const;
+// Exact observed pre-Tohno seats. Each approved printed-deck scenario names all seven servants
+// explicitly (no invocation can derive a roster from the growing production catalog).
+const printedDeckMasters = ['master.sieg','master.rin','master.ryuunosuke','master.kayneth','master.rani','master.iliya','master.caren'] as const;
+const printedDeckOtherServants = ['servant.kintoki','servant.tomoe','servant.achilles','servant.drake','servant.ereshkigal','servant.artoriac'] as const;
+function createPrintedDeckSession(id: typeof incoming[number]) {
+  switch (id) {
+    case 'servant.astolfo': return createMatchSession({seed:20261129,preserveRosterOrder:true,startingMasterIds:printedDeckMasters,startingServantIds:[...printedDeckOtherServants,'servant.astolfo']});
+    case 'servant.barghest': return createMatchSession({seed:20261129,preserveRosterOrder:true,startingMasterIds:printedDeckMasters,startingServantIds:[...printedDeckOtherServants,'servant.barghest']});
+    case 'servant.billy': return createMatchSession({seed:20261129,preserveRosterOrder:true,startingMasterIds:printedDeckMasters,startingServantIds:[...printedDeckOtherServants,'servant.billy']});
+    case 'servant.hassan': return createMatchSession({seed:20261129,preserveRosterOrder:true,startingMasterIds:printedDeckMasters,startingServantIds:[...printedDeckOtherServants,'servant.hassan']});
+    case 'servant.hokusai': return createMatchSession({seed:20261129,preserveRosterOrder:true,startingMasterIds:printedDeckMasters,startingServantIds:[...printedDeckOtherServants,'servant.hokusai']});
+    case 'servant.ibaraki': return createMatchSession({seed:20261129,preserveRosterOrder:true,startingMasterIds:printedDeckMasters,startingServantIds:[...printedDeckOtherServants,'servant.ibaraki']});
+    case 'servant.muramasa': return createMatchSession({seed:20261129,preserveRosterOrder:true,startingMasterIds:printedDeckMasters,startingServantIds:[...printedDeckOtherServants,'servant.muramasa']});
+    case 'servant.oberon': return createMatchSession({seed:20261129,preserveRosterOrder:true,startingMasterIds:printedDeckMasters,startingServantIds:[...printedDeckOtherServants,'servant.oberon']});
+    case 'servant.ozymandias': return createMatchSession({seed:20261129,preserveRosterOrder:true,startingMasterIds:printedDeckMasters,startingServantIds:[...printedDeckOtherServants,'servant.ozymandias']});
+    case 'servant.siegfried': return createMatchSession({seed:20261129,preserveRosterOrder:true,startingMasterIds:printedDeckMasters,startingServantIds:[...printedDeckOtherServants,'servant.siegfried']});
+    case 'servant.sigurd': return createMatchSession({seed:20261129,preserveRosterOrder:true,startingMasterIds:printedDeckMasters,startingServantIds:[...printedDeckOtherServants,'servant.sigurd']});
+    case 'servant.stheno': return createMatchSession({seed:20261129,preserveRosterOrder:true,startingMasterIds:printedDeckMasters,startingServantIds:[...printedDeckOtherServants,'servant.stheno']});
+    case 'servant.suzuka': return createMatchSession({seed:20261129,preserveRosterOrder:true,startingMasterIds:printedDeckMasters,startingServantIds:[...printedDeckOtherServants,'servant.suzuka']});
+    case 'servant.tesla': return createMatchSession({seed:20261129,preserveRosterOrder:true,startingMasterIds:printedDeckMasters,startingServantIds:[...printedDeckOtherServants,'servant.tesla']});
+    case 'servant.xiangyu': return createMatchSession({seed:20261129,preserveRosterOrder:true,startingMasterIds:printedDeckMasters,startingServantIds:[...printedDeckOtherServants,'servant.xiangyu']});
+    default: throw new Error('Unknown printed deck scenario: '+id);
+  }
+}
 describe('Selective servant production intake on the real seven-seat roster', () => {
   it.each([false, true])('Hokusai production deck life grants power once per recipient and returns to its servant (self=%s)', (self) => {
     const session = createMatchSession({ seed: 20261129, startingServantIds: [...referenceSevenServants] });
@@ -96,7 +120,9 @@ describe('Selective servant production intake on the real seven-seat roster', ()
     expect(archive.openQuestions ?? []).toEqual([]);
     const expectedSkills=archive.cards.filter((card:any)=>card.cardType==='servant_skill').map((card:any)=>card.id).sort();
     expect(expectedSkills).toHaveLength(3);
-    const session=createMatchSession({seed:20261129,startingServantIds:referenceSevenServants.map(value=>value==='servant.artoria-alt'?id:value)});
+    // Preserve the observed successful pre-Tohno seven-seat pairing: this oracle checks the printed deck,
+    // not a different master's native opening replacements.
+    const session=createPrintedDeckSession(id);
     expect(session.state.players).toHaveLength(7);
     expect(new Set(session.state.players.map(player=>player.servantCardId)).size).toBe(7);
     const owner=session.state.players.find(player=>player.servantCardId===id)!;

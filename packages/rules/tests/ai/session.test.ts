@@ -5,7 +5,10 @@ import { createAiPublicMemory, HeuristicPolicy } from '../../src/ai';
 it('dispatches deterministic decisions through the real seven-seat projection, deployment and attack paths', () => {
   const seed = 20260904;
   const humanPlayerIds = Array.from({length:7}, (_, index) => 'p' + (index + 1));
-  const session = createMatchSession({ seed, humanPlayerIds });
+  // Preserve the observed successful seven-seat path from PR #1094, including Julius's real deferred deployment.
+  const session = createMatchSession({ seed, humanPlayerIds, preserveRosterOrder:true,
+    startingMasterIds:['master.akasha','master.rin','master.arcueid','master.julius','master.taiga','master.araya','master.jinako'],
+    startingServantIds:['servant.carmilla','servant.meltryllis','servant.gawain','servant.hijikata','servant.donquixote','servant.passionlip','servant.romulus'] });
   const policy = new HeuristicPolicy();
   const kinds: string[] = [];
   const deploymentPhases = new Map<string, string>();
@@ -46,7 +49,9 @@ it('dispatches deterministic decisions through the real seven-seat projection, d
   expect(kinds.filter(k => k === 'deploy_player')).toHaveLength(7);
   expect([...deploymentPhases.keys()].sort()).toEqual(humanPlayerIds);
   const events = session.state.abilityRuntime!.events;
-  for (const deferred of events.filter(e => e.type === 'julius_advance_deferred' && e.roundNumber === 1)) {
+  const deferredDeployments = events.filter(e => e.type === 'julius_advance_deferred' && e.roundNumber === 1);
+  expect(deferredDeployments.map(e => e.playerId)).toEqual(['p4']);
+  for (const deferred of deferredDeployments) {
     expect(deploymentPhases.get(deferred.playerId!)).toBe('action');
     const completed = events.filter(e => e.type === 'julius_deferred_deployed' && e.roundNumber === 1 && e.playerId === deferred.playerId);
     expect(completed).toHaveLength(1);

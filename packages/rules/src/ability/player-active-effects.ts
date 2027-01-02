@@ -8,6 +8,10 @@ import {
   rulerSealMovementLocked,
   timedResourceSuppressed,
 } from '../core/rule-overrides';
+import {
+  ivanBeastFormMovementLocked,
+  ivanBeastFormMovementLockedPublicly,
+} from './ivan-mandricardo';
 import type { GameState } from '../schema/game';
 type LocationId = Parameters<typeof getLocationById>[2];
 import { alicePhantom, presentInExactField } from './alice-play-and-loss';
@@ -1115,13 +1119,19 @@ export function projectPlayerActiveEffects(
   // 4. C-Class: Cross-Phase Protections, Immunities & Warnings (P0)
   // ---------------------------------------------------------------------------
   // Movement lock (Ruler Seal / persistent rule)
-  if (rulerSealMovementLocked(s, playerId) || movementLockedByPersistentRule(s, playerId)) {
+  // Do not leak Ivan's unrevealed《魔兽外形》to opponents/spectators before it is publicly shown.
+  const hasPublicMovementLock =
+    rulerSealMovementLocked(s, playerId) ||
+    ivanBeastFormMovementLockedPublicly(s, playerId) ||
+    (movementLockedByPersistentRule(s, playerId) && !ivanBeastFormMovementLocked(s, playerId));
+  const hasPrivateIvanMovementLock = !hasPublicMovementLock && ivanBeastFormMovementLocked(s, playerId);
+  if (hasPublicMovementLock || hasPrivateIvanMovementLock) {
     push({
       id: 'guard.movement_locked',
       labelZh: '无法移动',
       stacks: 1,
       tone: 'debuff',
-      visibility: 'public',
+      visibility: hasPublicMovementLock ? 'public' : 'owner_only',
       cleanup: 'expire_at_round_end',
       expiresAtRound: currentRound,
       summaryZh: '本回合无法移动',

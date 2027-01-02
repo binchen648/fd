@@ -1,3 +1,4 @@
+import {TOHNO_EFFECT,isTohnoCandidate,isTohnoAbility} from './shiki-tohno-contract';
 import {KADOC_EFFECT,isKadocCandidate,isKadocAbility} from './kadoc-contract';
 import {RANI_MARKER,isRaniNativeMarker} from './rani-contract';
 import { BABYLON_PAYMENT } from './pre-stage-payment-contract';
@@ -1105,6 +1106,8 @@ OPPONENT_CARD_ZONE_PROTECTION,
   'controller_vp_at_least', 'karna_spend_vp_for_mana_and_power', 'karna_zero_opponent_basic_attacks', 'karna_arm_losers_next_round_defeat',
   'elizabeth_has_volume', 'elizabeth_in_contested_battle', 'elizabeth_adjust_volume', 'elizabeth_stage_total_power', 'elizabeth_heavenly_voice', 'elizabeth_iron_maiden_settle',
   'caenis_is_female_form', 'caenis_is_male_form', 'caenis_wings_unused_this_round', 'caenis_advance_close_for_mana', 'caenis_boost_maelstrom', 'caenis_male_wings_surge', 'caenis_swap_with_recon', 'caenis_maelstrom_debuff',
+  'ivan_steal_mana_eligible', 'ivan_steal_mana', 'ivan_tsar_wrath', 'ivan_banish_target_movable', 'ivan_beast_banish_and_surge',
+  'mandricardo_durandal_double_and_remove',
   'controller_true_name_hidden', 'gareth_wolf_has_draws', 'gareth_crown_of_glory', 'gareth_wolf_sleepless', 'gareth_discard_magic_basic_play_cost', 'gareth_mana_overload',
   'parvati_at_elimination_risk', 'parvati_ashes_of_kama_boost', 'parvati_imaginary_draw_optional_discard', 'parvati_imaginary_around', 'parvati_trishula_play', 'parvati_trishula_armed',
   'lionking_blessing_of_world_end', 'lionking_remove_battlefield_events',
@@ -1129,7 +1132,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   'choice',
   'create_status', 'has_player_status', 'apply_player_status', 'controller_won_terminal_battle', 'terrain_multiplier', 'controller_seat_in_first_half', EMIYA_UBW_BUILD_EFFECT,
   ARJUNA_BLESSED_HERO_EFFECT, ARJUNA_PROPHECY_EFFECT, ARJUNA_JUDGMENT_EFFECT,
-  ...MEAL_EFFECTS,...REINES_EFFECTS,...KARIYA_EFFECTS,KADOC_EFFECT,ARCUEID_EFFECT,ARCUEID_REQUIREMENT,...Object.values(SHIKI_CONTRACTS).map(c=>c.effect),
+  ...MEAL_EFFECTS,...REINES_EFFECTS,...KARIYA_EFFECTS,KADOC_EFFECT,ARCUEID_EFFECT,ARCUEID_REQUIREMENT,TOHNO_EFFECT,...Object.values(SHIKI_CONTRACTS).map(c=>c.effect),
   ASHWATTHAMA_CURSE_EFFECT, ASHWATTHAMA_ANGER_EFFECT, ASHWATTHAMA_TIME_EFFECT, ASHWATTHAMA_DUST_EFFECT,
   'controller_at_battlefield', 'controller_engaged_in_battle', 'engaged_opponent_has_higher_victory_points', ARM_BATTLE_CO_VICTORY, EVENT_CHALLENGE, CONTROLLER_CHALLENGED_EVENT_HERE, CAPTURE_NEXT_ACTION_SKILL, 'increase_this_card_mana_cost', SABER_ARM_WIN, SABER_DECLARE_WIN, ROBIN_BOW_EFFECT, ARTHUR_GROWTH, NERO_ORDER, ENKIDU_CHAINS_EFFECT, BOUDICA_OATH_ARM,  MORDRED_HELM_EFFECT, MORDRED_REFUND_EFFECT, SHUTEN_DECK_EFFECT, SHUTEN_DELIRIUM, SHUTEN_PLACE, SHUTEN_RETURN, SHUTEN_PAYOUT, 'settle_cu_participant_vp', 'schedule_deployment_on_battle_win', 'replace_location_event_from_deck',
   KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_BASIC_MARKER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, COLD_EFFECT, COLD_REVEAL_EFFECT, ASC_MARKER_EFFECT, 'shishigou_spell_reference',
@@ -3952,6 +3955,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         issue('effects','Unsupported exact Crown battle contract',id);
       if(isKadocCandidate(candidateAbility)&&(str(root.id)!=='master.kadoc'||!isKadocAbility(candidateAbility,cardId)))issue('effects','Invalid exact Kadoc ability contract',id);
       if (isArcueidCandidate(candidateAbility)&&!isArcueidAbility(candidateAbility,cardId))issue('effects','Invalid exact Arcueid ability contract',id);
+      if(isTohnoCandidate(candidateAbility)&&(str(root.id)!=='master.shiki-tohno'||!isTohnoAbility(candidateAbility,cardId)))issue('effects','Invalid exact Tohno ability contract',id);
       if (isKariyaCandidate(candidateAbility)&&!isKariyaAbility(candidateAbility,cardId))issue('effects','Invalid exact Kariya ability contract',id);
       if (isReinesCandidate(candidateAbility)&&!isReinesAbility(candidateAbility,cardId))issue('effects','Invalid exact Reines ability contract',id);
       if((isShikiAbilityId(id)||candidateAbility.effects.some(e=>isShikiEffectType(str(e.type))))&&

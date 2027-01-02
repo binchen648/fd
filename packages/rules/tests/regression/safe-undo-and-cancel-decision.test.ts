@@ -5,6 +5,25 @@ import { MatchSession } from '../../src/match-session';
 function createActionPhaseSession(seed = 20261225): { session: MatchSession; activePlayerId: string; otherPlayerId: string } {
   const session = new MatchSession({
     seed,
+    preserveRosterOrder: true,
+    startingMasterIds: [
+      'master.kayneth',
+      'master.shinji',
+      'master.kiritsugu',
+      'master.maiya',
+      'master.gatou',
+      'master.irisviel',
+      'master.olga-marie',
+    ],
+    startingServantIds: [
+      'servant.artoriac',
+      'servant.drake',
+      'servant.achilles',
+      'servant.artoria-alt',
+      'servant.ereshkigal',
+      'servant.tomoe',
+      'servant.kintoki',
+    ],
     humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'],
     manualAiSteps: true,
   });

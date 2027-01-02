@@ -48,6 +48,8 @@ import {KADOC_OPEN} from './ability/kadoc-contract';
 import { borrowedInTransit, isBorrowedEvent, setBorrowedInTransit, splicePhysicalEventDeck, writePhysicalEventDeck, type PhysicalDeckEvent } from './ability/borrowed-event-identity';
 import { applyShinjiGrailVpGain } from './ability/shinji-grail-core';
 import { publicEventSource } from './projection/public-event-source';
+import {projectTohnoPublicEvent} from './ability/shiki-tohno-native';
+import {TOHNO_COMMUNION} from './ability/shiki-tohno-contract';
 import { FAIRY_ROUND_TABLE, fairyRoundTableBattleRecipients } from './ability/event-fairy-round-table';
 import { PERMAFROST_EMPIRE, permafrostTargets } from './ability/event-permafrost-empire';
 import { CREATION_DESTRUCTION, settleCreationDestructionActionEnd } from './ability/event-creation-destruction';
@@ -252,6 +254,12 @@ import { commitFouRescueChoice, fouRescuedPlayerId, fouSharedWinners, isFouRescu
 import { settleShirouAvalon } from './ability/shirou-elimination-rescue';
 import type { CompiledPlaytestContentLibrary } from '@fd/content';
 import { deriveBattleParticipantsFromState, resolveBattlefield, projectCurrentPlayerPowerBreakdowns } from './core/combat-resolver';
+import {
+  MANDRICARDO_DURANDAL_ROUND_FLAG,
+  MANDRICARDO_REMOVED_POWER_FLAG,
+  MANDRICARDO_SETTLED_LOG_TYPE,
+  MANDRICARDO_WOOD_SWORD_CARD,
+} from './ability/ivan-mandricardo';
 import { applyBattleScoring, settleReconRewardsAtPowerSettlement } from './core/scoring-resolver';
 import { commitVictoryPoints, HASSAN_ROUND_VP } from './core/victory-point-transaction';
 import { commitObservedAbilityVictoryPoints, settleDefinitionResourceAuditEvents } from './ability/definition-resource-binding-capability';
@@ -2823,6 +2831,23 @@ function isRestoreDeferredBattleProvenance(
     if (!logs.some(log => log.type === 'battle_result_event_dispatched' && log.round === victory.round &&
         log.message === victory.resultId && log.payload?.resultId === victory.resultId)) return false;
   }
+  if (runtime.structuredPlayerFlagsByPlayer) {
+    for (const [playerId, bag] of Object.entries(runtime.structuredPlayerFlagsByPlayer)) {
+      const recordedPower = bag?.[MANDRICARDO_REMOVED_POWER_FLAG];
+      if (recordedPower === undefined) continue;
+      if (!Number.isSafeInteger(recordedPower) || recordedPower < 0) return false;
+      const ownsWoodSword = state.cards.some(c =>
+        c.ownerPlayerId === playerId && c.definitionId === MANDRICARDO_WOOD_SWORD_CARD,
+      );
+      if (!ownsWoodSword) return false;
+      const hasMatchingReceipt = logs.some(log =>
+        log.type === MANDRICARDO_SETTLED_LOG_TYPE &&
+        log.payload?.playerId === playerId &&
+        log.payload?.settledPower === recordedPower,
+      );
+      if (!hasMatchingReceipt) return false;
+    }
+  }
   if (runtime.battleTerminalRefundEventId !== undefined) {
     const terminalId = `battle-phase:${state.round.roundNumber}:after_battle_ended`;
     if (runtime.battleTerminalRefundEventId !== terminalId || !runtime.processedEvents.includes(terminalId) ||
@@ -4727,6 +4752,7 @@ export class MatchSession {
     const privateFieldSelection = command.type === 'choose_target' && (primaryAliceChoice || isPrivateTableFieldChoice(owningDecision)||isDisputePrivateChoice(this.state,owningDecision));
     const privateInteractionMutation = privateFieldSelection || command.type === 'choose_target' &&
       (openingDeckReplacement !== undefined || [RANI_SITUATION_TARGET,RANI_PREDICTION_TARGET,RANI_EVENT_TARGET,KADOC_EXPAND_TARGET,KADOC_QUICK_TARGET].includes(String(owningDecision?.target.id??'')) || owningDecision?.interaction?.visibility === 'owner_only' || owningDecision?.target.id === NITO_RESTORE_TARGET || owningDecision?.target.id === 'sakura-corrosion-inherit' ||
+       owningDecision?.target.id === 'tohno_exchange' && owningDecision.context.abilityId===TOHNO_COMMUNION ||
        (owningDecision?.target.visibility === 'private_to_controller' &&
          owningDecision.remainingEffects.some(effect => effect.type === 'bind_private_round_player')) ||
        owningDecision?.sharedAttackPayment !== undefined || owningDecision?.target.id === BABYLON_PAYMENT.id && owningDecision.context.abilityId === BABYLON_PAYMENT.id ||
@@ -6620,7 +6646,7 @@ export class MatchSession {
       e.type !== 'visual_card_transition_committed' && e.type !== 'master_ascension_used' &&
       e.type !== 'opponent_skill_turned_face_down' && e.type !== 'opponent_category_banned' &&
       e.type !== 'whiteout_event_offered' && e.type !== 'carmilla_torture_combat_blocked' &&
-      !(e.type === 'victory_points_committed' && e.visibility !== undefined && e.visibility !== 'public')).flatMap(e=>{const safe=publicKadocReceipt(e);return safe?[safe]:[];});
+      !(e.type === 'victory_points_committed' && e.visibility !== undefined && e.visibility !== 'public')).flatMap(e=>{const safe=publicKadocReceipt(e);return safe?[safe]:[];}).map(projectTohnoPublicEvent);
   }
 
   /** Publish only committed private receipts; never infer from view changes. */
@@ -7160,7 +7186,8 @@ export class MatchSession {
       } else {
         payload.events = payload.events.filter((event: Record<string, unknown>) =>
           event.type!==KIREI_INTEL_RECEIPT && event.type!==COLD_RECEIPT && event.type!==ASC_FINISH && event.type!=='ruler_seal_transferred' && event.type!=='bound_opponent_round_rule_applied' &&
-          (typeof event.visibility !== 'string' || event.visibility === viewerId));
+          (typeof event.visibility !== 'string' || event.visibility === viewerId ||
+            event.visibility==='public'&&(event.type==='tohno_communion_sample'||event.type==='tohno_communion_finished')));
       }
     }
     if (entry.type === 'ai_decision' && payload.type === 'choose_target') {
@@ -7428,7 +7455,8 @@ export class MatchSession {
           }
           const kariyaStock = character===pairing.master && pairing.master.id==='master.kariya' && ['master.kariya.skill.s3','master.kariya.skill.s4'].includes(card.id);
           const arcueidStock = character===pairing.master && pairing.master.id==='master.arcueid' && ['master.arcueid.skill.s2','master.arcueid.skill.s3'].includes(card.id);
-          const zoneName = openingApostle ? 'skill' : reinesStock||kariyaStock||arcueidStock ? 'outside_game' : card.initialZone;
+          const tohnoStock = character===pairing.master && pairing.master.id==='master.shiki-tohno' && ['master.shiki-tohno.skill.demon','master.shiki-tohno.skill.serpent'].includes(card.id);
+          const zoneName = openingApostle ? 'skill' : reinesStock||kariyaStock||arcueidStock||tohnoStock ? 'outside_game' : card.initialZone;
           if (!zoneName) continue;
           const instanceId = `${pairing.playerId}-${card.id}`;
           const replacementId=sionMashStartingReplacement(pack,pairing.master.id,pairing.servant.id,card.id);
@@ -9142,6 +9170,14 @@ export class MatchSession {
             if (nativeRestart) tezcatS2PutMode(this.state, undefined); // No cards joined or VP paid for this battlefield.
             else tezcatS2PutMode(this.state, {...mode, blocker:'unverified_round_restart'});
           }
+          if (this.state.abilityRuntime?.structuredPlayerFlagsByPlayer) {
+            for (const p of this.state.players) {
+              const flags = this.state.abilityRuntime.structuredPlayerFlagsByPlayer[p.id];
+              if (flags?.[MANDRICARDO_DURANDAL_ROUND_FLAG] === this.state.round.roundNumber) {
+                delete flags[MANDRICARDO_DURANDAL_ROUND_FLAG];
+              }
+            }
+          }
           this.record('round_restarted', `round ${this.state.round.roundNumber} restarted from preparation`);
           return;
         }
@@ -9188,6 +9224,28 @@ export class MatchSession {
         return;
       }
       const scoringLogStart = this.state.log.length;
+      // Record Mandricardo Wood Sword power at battle power settlement when Durandal removes it this round.
+      if (this.state.abilityRuntime?.structuredPlayerFlagsByPlayer) {
+        for (const p of this.state.players) {
+          const flags = this.state.abilityRuntime.structuredPlayerFlagsByPlayer[p.id];
+          if (flags?.[MANDRICARDO_DURANDAL_ROUND_FLAG] === this.state.round.roundNumber) {
+            const ws = this.state.cards.find(c =>
+              c.controllerPlayerId === p.id &&
+              c.definitionId === MANDRICARDO_WOOD_SWORD_CARD &&
+              c.zone === 'attack_area' &&
+              this.state.abilityRuntime?.cardState[c.instanceId]?.active === true,
+            );
+            const settledPower = ws ? Math.max(0, calculateCardPower(this.state, ws.instanceId).value) : 0;
+            flags[MANDRICARDO_REMOVED_POWER_FLAG] = settledPower;
+            this.record(MANDRICARDO_SETTLED_LOG_TYPE, `${p.id}:${settledPower}`, {
+              playerId: p.id,
+              cardInstanceId: ws?.instanceId ?? null,
+              settledPower,
+              round: this.state.round.roundNumber,
+            });
+          }
+        }
+      }
       const akihaRemainders = new Map<number, Map<string, 0 | 1>>();
       const specialByField = new Map<string,Map<string,ScoringReasonBreakdown[]>>();
       const committedByField=new Map<string,AutomaticReceipt[]>();

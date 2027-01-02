@@ -1,3 +1,5 @@
+import {TOHNO_MASTER,TOHNO_DEMON,TOHNO_SURGE,TOHNO_COMMUNION,TOHNO_REGRET,TOHNO_EFFECT,isTohnoCandidate,isTohnoAbility} from './shiki-tohno-contract';
+import {tohnoSource,tohnoForm,tohnoRights,tohnoInvasion,tohnoBloodCost,tohnoSerpent,historicalTohnoAscension,tohnoRegretMarker,tohnoRegretEffective,validTohnoHistory,projectTohnoPublicEvent} from './shiki-tohno-native';
 import {KADOC,KADOC_SOURCE,KADOC_ASCENSION,KADOC_EFFECT,KADOC_OPEN,KADOC_WIN,KADOC_QUICK,KADOC_FROZEN,isKadocCandidate,isKadocAbility,isKadocRussia} from './kadoc-contract';
 import {kadocSource,kadocQuickSource,KADOC_EXPAND_TARGET,beginKadocExpansion,chooseKadocExpansion,validKadocExpansionDecision,validKadocHistory,KADOC_QUICK_TARGET,kadocQuickDecision,validKadocQuickDecision,chooseKadocQuick,settleKadocFrozenMana,beginKadocQuickDecision,publicKadocReceipt,lastKadocExpansion,kadocRussiaExitLocked} from './kadoc-native';
 import { RANI_SITUATION_TARGET, validRaniSituationDecision, chooseRaniSituation, RANI_PREDICTION_TARGET, validRaniPredictionDecision, chooseRaniPrediction, beginRaniPredictions, RANI_MARKER, RANI_RESEARCH, isRaniNativeMarker, RANI_EVENT_TARGET, validRaniEventDecision, chooseRaniEvent } from './rani-native';
@@ -165,6 +167,17 @@ export { initializeActionTurns, actionTurnProgress } from './round-ledgers';
 import { namedServantForMeltCopy, canMakeMeltInfectionCopy } from './meltryllis-copy-origin';
 import { ALTERA, ALTERA_SWORD, ALTERA_PROTECTION, ALTERA_TEAR, ALTERA_ORBITAL, civilizationRuin, hasCivilizationRuin, isAlteraTearCard, isAlteraPlacement, ALTERA_SKILL_IDS, isAlteraDiscountAbility, isAlteraDiscountModifier, alteraProtectsAttack, markCivilizationRuinBattlefield, drawCivilizationRuinCard } from './altera-tear';
 import { AKIHA_BATTLE_VP_REMAINDER_PREFIX, AKIHA_TRANSFORMED_ROUND, akihaVictoryPointGain, isAkihaRedVermilion, settleAkihaBattleVpReward } from './akiha-red-vermilion';
+import {
+  isMandricardoWoodSwordPlayableAsHand,
+  ivanBeastFormMovementLocked,
+  ivanBeastFormVictoryPointGain,
+  MANDRICARDO_DURANDAL_ROUND_FLAG,
+  MANDRICARDO_PHANTOM_SWORD_CARD,
+  MANDRICARDO_WOOD_SWORD_CARD,
+  readMandricardoRemovedWoodSwordPower,
+  registerIvanMandricardoRuntimeHooks,
+  revealIvanBeastFormCard,
+} from './ivan-mandricardo';
 import { AKIHA_ASCENSION, AKIHA_ASCENSION_CARD, AKIHA_BLOODLUST_ACTION, AKIHA_BLOODLUST_DECAY, AKIHA_BLOODLUST_MANA, AKIHA_BLOODLUST_TOKEN, AKIHA_BLOODLUST_THRESHOLDS, AKIHA_BLOODLUST_TRANSFORM, AKIHA_MANA_PAYMENT, isAkihaAscensionAttackCard, isAkihaBloodlustAbility } from './loader';
 import { amakusaLinkedCandidates, amakusaOriginalLocked, canRunAmakusaLinked, commitAmakusaCopyUse, currentAmakusaCopies, isAmakusaLinkedAbility, isAmakusaLinkedEffect, runAmakusaLinked, settleAmakusaReward, validAmakusaCopyProvenance } from './amakusa-linked-copy';
 import { AMAKUSA_BORROW_ABILITY, AMAKUSA_BORROW_EFFECT, isAmakusaBorrowAbility } from './amakusa-borrow';
@@ -1088,6 +1101,10 @@ function phaseAbilityUseKey(s: GameState, sourceId: string, abilityId: string): 
   // B.B.《权限访问》两个分支属于同一条被动/行动阶段能力，每回合共享 1 次发动上限。
   if ((abilityId === 'sc-bb-1.move-to-moon' || abilityId === 'sc-bb-1.move-from-moon') && card(s, sourceId).definitionId === 'servant.bb.skill.sc-bb-1') {
     return sourceId + ':sc-bb-1.moon-access';
+  }
+  // 伊凡雷帝《于吾梦路 潜行而出之黑犬》三项行动阶段选项共享每回合 1 次发动上限。
+  if ((abilityId === 'sc-ivan-1.tsar-eye' || abilityId === 'sc-ivan-1.tsar-law' || abilityId === 'sc-ivan-1.tsar-wrath') && card(s, sourceId).definitionId === 'servant.ivan.skill.sc-ivan-1') {
+    return sourceId + ':sc-ivan-1.tsar-choice';
   }
   // A stolen attack has a fresh use for its new controller (§11.8).
   return abilityId === SASAKI_SILENCE_ABILITY || abilityId===RYOUGI_GRANTED_DISCARD ? sourceId + ':' + abilityId + ':' + card(s, sourceId).controllerPlayerId : sourceId + ':' + abilityId;
@@ -4169,6 +4186,7 @@ function orderedCardPowerModifiers(s: GameState, source: CardInstance, battleMod
 export function unmodifiedPrintedAttackRank(s:GameState,source:CardInstance):number|undefined {
   const r=s.abilityRuntime;
   if(!r||r.cardState[source.instanceId]?.temporaryAttack)return undefined;
+  if(source.definitionId===MANDRICARDO_WOOD_SWORD_CARD&&!cardTextSuppressionSource(s,source.instanceId)&&!r.preventEffects)return 3;
   return evaluateOriginalPrintedRank(s,source,r.pack.cards[source.definitionId]?.cardFace.basePower);
 }
 function evaluateOriginalPrintedRank(s:GameState,source:CardInstance,print:unknown):number|undefined {
@@ -4286,6 +4304,15 @@ function printedCardPower(s: GameState, instanceId: string, useEventBase=false, 
   if (brynMultiplier(s, source) === 2) {
     result.value *= 2;
     result.lines.push({label: 'brynhildr_bond_base_power_multiplier', value: result.value});
+  }
+  if (def?.id === MANDRICARDO_WOOD_SWORD_CARD && !cardTextSuppressionSource(s, instanceId, battleLocation) && !runtime(s).preventEffects) {
+    result.value = 3;
+    result.lines.push({ label: 'mandricardo_wood_sword_base_power_3', value: 3 });
+  }
+  if (def?.id === MANDRICARDO_PHANTOM_SWORD_CARD) {
+    const xVal = readMandricardoRemovedWoodSwordPower(s, source.controllerPlayerId);
+    result.value = xVal;
+    result.lines.push({ label: 'mandricardo_phantom_sword_removed_wood_power', value: xVal });
   }
   return result;
 }
@@ -5728,6 +5755,12 @@ function resolveReinesEffect(s:GameState,ctx:EffectContext,effect:RuleNode):void
 function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[] {
   if(ctx.abilityId===ARCUEID_RESPONSE&&target.id===ARCUEID_CLOSE_TARGET)return arcueidFantasyTargets(s,ctx);
   if(ctx.abilityId==='arcueid.blood-win'&&target.id===ARCUEID_STEAL_TARGET)return arcueidWinTargets(s,ctx);
+  if(ctx.abilityId===TOHNO_COMMUNION){
+    if(target.id==='tohno_opponent')return tohnoOpponents(s,ctx);
+    if(target.id==='tohno_discard')return tohnoShownExchange(s,ctx);
+    if(target.id==='tohno_exchange')return tohnoOwnExchange(s,ctx);
+  }
+
   if(ctx.abilityId.startsWith('reines.'))return reinesTargets(s,ctx,target);
   if(ctx.abilityId===MEAL_MENU&&target.id==='food_selection')return mealSource(s,ctx.controllerId,MEAL_MENU)?.instanceId===ctx.sourceCardId?mealMenuChoices(s,ctx.controllerId):[];
   if(ctx.abilityId===RYOUGI_GRANTED_DISCARD&&target.id===RYOUGI_DISCARD_PLAYER)return ryougiBottomDiscardCandidates(s,ctx);
@@ -5980,6 +6013,19 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
       (!encounterMove || canMoveEncounteredOpponent(s, ctx.controllerId, candidate)) &&
       nodes(target.constraints).every(c => {
         if (c.type === 'not_controller') return candidate.id !== ctx.controllerId;
+        if (c.type === 'ivan_steal_mana_eligible') {
+          return candidate.id !== ctx.controllerId && candidate.status === 'active' &&
+            candidate.mana >= 1 && !isProtectedFromOpponentEffects(s, candidate.id, ctx.controllerId);
+        }
+        if (c.type === 'ivan_banish_target_movable') {
+          return candidate.id !== ctx.controllerId && candidate.status === 'active' &&
+            !!candidate.locationId && candidate.locationId !== 'recon' &&
+            !isProtectedFromOpponentEffects(s, candidate.id, ctx.controllerId) &&
+            !movementLockedByPersistentRule(s, candidate.id) &&
+            !rulerSealMovementLocked(s, candidate.id) &&
+            !movementLockAt(s, candidate.locationId, candidate.id).blocksExit &&
+            !isMovementEdgeForbidden(s, candidate.id, candidate.locationId, 'recon');
+        }
         if (c.type === 'is_private_round_player') {
           return phase(s) === 'combat' && !isClosedBattlefield(s, player(s,ctx.controllerId).locationId) &&
             candidate.id === privateRoundPlayer(s, ctx, c.key);
@@ -6165,7 +6211,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
         ? isFaceUpOpponentSkillAtControllerLocation(s, ctx.controllerId, c) && !isProtectedFromOpponentEffects(s, c.controllerPlayerId, ctx.controllerId)
         : (scope.controller === 'any' || c.controllerPlayerId === ctx.controllerId)) &&
     (scope.owner === 'any' || c.ownerPlayerId === ctx.controllerId || !scope.owner) &&
-    zones.includes(c.zone) &&
+    (zones.includes(c.zone) || (!!playSelectedEffect && zones.includes('hand') && isMandricardoWoodSwordPlayableAsHand(s, c))) &&
     ((ctx.abilityId===DANZOU_OVERCLOCK && target.id==='danzou-skills' && !!playSelectedEffect &&
       player(s,ctx.controllerId).servantCardId==='servant.meltryllis') ||
       targetConstraints.every(x => constraint(s, ctx, c, x))) &&
@@ -6986,7 +7032,7 @@ function satisfiesSkillZoneManaGate(
   if (c.zone !== 'skill' || holdsAtLeastMana(s, playerId, threshold)) return true;
   const cardDef = definition(s, sourceId);
   if (threshold === 8 && req.negated !== true) {
-    if (waiveEightManaGate || akashaLowManaSource(s, c) || bazettSwordPrivileges(s, sourceId).dayTwo) return true;
+    if (waiveEightManaGate || tohnoInvasion(s,playerId,c)&&tohnoSerpent(s,playerId) || akashaLowManaSource(s, c) || bazettSwordPrivileges(s, sourceId).dayTwo) return true;
     if (cardDef && ['master_skill', 'servant_skill'].includes(cardDef.cardType) && akihaThresholdApplies(s, playerId, 10)) return true;
     if (Object.keys(req).every(k => k === 'type' || k === 'value' || k === 'source' || (k === 'negated' && req.negated === undefined)) &&
         hasActivatedOrtlindeMana(s, c)) return true;
@@ -7281,6 +7327,18 @@ function karnaOtherNoblePhantasmForbidden(s: GameState, playerId: string, cardId
     c.zone !== 'removed_from_game' &&
     !cardTextSuppressionSource(s, c.instanceId));
 }
+function mandricardoOtherNoblePhantasmForbidden(s: GameState, playerId: string, cardId: string): boolean {
+  const d = definition(s, cardId);
+  if (!d || d.id === MANDRICARDO_WOOD_SWORD_CARD) return false;
+  const ownerId = 'ownerId' in d ? (d as { ownerId?: string }).ownerId : undefined;
+  if (ownerId !== 'servant.mandricardo' || !getEffectiveCardAttributes(s, cardId).some(attr => sameColorTokenAttribute(attr, '\u5b9d\u5177'))) return false;
+  if (runtime(s).preventEffects) return false;
+  return s.cards.some(c =>
+    c.controllerPlayerId === playerId &&
+    c.definitionId === MANDRICARDO_WOOD_SWORD_CARD &&
+    c.zone !== 'removed_from_game' &&
+    !cardTextSuppressionSource(s, c.instanceId));
+}
 function situationNoblePlayForbidden(s: GameState, playerId: string, cardId: string): boolean {
   const d = definition(s, cardId);
   return !!d && matchCardPlayForbidRules(s, playerId, d, '\u5b9d\u5177', cardId).some(rule => !hasPlayRuleException(d, rule));
@@ -7309,6 +7367,7 @@ export function faceDownAttackActivationForbidden(s: GameState, playerId: string
       classifyCardPlay(d).playKind !== 'attack') return false;
   return situationNoblePlayForbidden(s, playerId, cardId) ||
     karnaOtherNoblePhantasmForbidden(s, playerId, cardId) ||
+    mandricardoOtherNoblePhantasmForbidden(s, playerId, cardId) ||
     eventAttackAttributeUseForbidRules(s, playerId, cardId).some(rule => !hasPlayRuleException(d, rule));
 }
 
@@ -8831,6 +8890,59 @@ function shikiDrawPlayCandidate(s:GameState,ctx:EffectContext):string|undefined{
   const start=shikiDrawStart(s,ctx),draw=start&&shikiActualBaseDraw(s,start),physical=draw&&s.cards.find(c=>c.instanceId===draw.cardInstanceId);
   return physical?.zone==='hand'&&physical.ownerPlayerId===ctx.controllerId&&physical.controllerPlayerId===ctx.controllerId&&canPlayEffectCardCandidate(s,ctx.controllerId,physical.instanceId,['hand'])?physical.instanceId:undefined;
 }
+function tohnoCommunionSource(s:GameState,ctx:EffectContext):boolean {
+  const c=s.cards.find(c=>c.instanceId===ctx.sourceCardId),p=player(s,ctx.controllerId);
+  return !!c&&tohnoInvasion(s,p.id,c)&&c.zone==='attack_area'&&isActiveCardSource(s,c.instanceId)&&physicalCardFaceStateMatches(s,c.instanceId,false)&&
+    phase(s)==='combat'&&p.status==='active'&&p.seat===s.round.prioritySeat&&!runtime(s).preventEffects&&!tohnoSerpent(s,p.id)&&!cardTextSuppressionSource(s,c.instanceId);
+}
+function tohnoOpponents(s:GameState,ctx:EffectContext):string[]{
+ return tohnoCommunionSource(s,ctx)?battleCloseDrawPlayOpponentIds(s,ctx.controllerId).filter(id=>!isProtectedFromEffectContext(s,ctx,id)&&
+  !protectedOpponentCardZone(s,id,ctx.controllerId,'discard')&&s.cards.some(c=>c.ownerPlayerId===id&&c.zone==='discard'&&!protectedOpponentCard(s,c,ctx.controllerId))):[];
+}
+function tohnoSample(s:GameState,ctx:EffectContext):SafeEvent|undefined{
+ const r=runtime(s);
+ for(let i=r.events.length-1;i>=0;i--){const e=r.events[i]!;
+   if(e.sourceCardId===ctx.sourceCardId&&e.playerId===ctx.controllerId&&e.roundNumber===s.round.roundNumber&&e.details?.attempt===String(nativeRoundAttempt(s))){
+     if(e.type==='tohno_communion_finished')return;
+     if(e.type==='tohno_communion_sample'&&e.details?.opponent===ctx.selections.tohno_opponent?.[0])return e;
+   }
+ }
+ return;
+}
+function tohnoOwnExchange(s:GameState,ctx:EffectContext):string[]{
+  if(!tohnoCommunionSource(s,ctx))return [];
+  return s.cards.filter(c=>c.controllerPlayerId===ctx.controllerId&&
+    ((c.zone==='hand'&&c.ownerPlayerId===ctx.controllerId)||c.zone==='attack_area')&&
+    definition(s,c.instanceId)?.cardType==='basic_attack').map(c=>c.instanceId);
+}
+function tohnoShownExchange(s:GameState,ctx:EffectContext):string[]{
+  const sample=tohnoSample(s,ctx);
+  if(!sample||!tohnoOwnExchange(s,ctx).length)return [];
+  return (sample.revealedCards??[]).filter(shown=>s.cards.some(c=>c.instanceId===shown.instanceId&&
+    c.definitionId===shown.definitionId&&c.ownerPlayerId===sample.details?.opponent&&c.zone==='discard'&&
+    definition(s,c.instanceId)?.cardType==='basic_attack'&&!protectedOpponentCard(s,c,ctx.controllerId))).map(c=>c.instanceId);
+}
+function beginTohnoCommunion(s:GameState,ctx:EffectContext):SafeEvent{
+ const actor=ctx.controllerId,op=ctx.selections.tohno_opponent?.[0];
+ if(!op||ctx.selections.tohno_opponent?.length!==1||!tohnoOpponents(s,ctx).includes(op))reject('illegal_target','Invalid Communion opponent');
+ const prior=tohnoSample(s,ctx);if(prior)return prior;
+ const pool=s.cards.filter(c=>c.ownerPlayerId===op&&c.zone==='discard'&&!protectedOpponentCard(s,c,actor));
+ const shown=pickRandom(s,pool,Math.min(3,pool.length));if(!shown.length)reject('illegal_target','No physical discard to reveal');
+ const r=runtime(s),id=nextId(s,'tohno-communion'),p=player(s,actor),q=player(s,op);
+ for(const c of shown)recordCardExposure(s,c.instanceId,'public',[],true);
+ const sample:SafeEvent={type:'tohno_communion_sample',sourceCardId:ctx.sourceCardId,abilityId:TOHNO_COMMUNION,playerId:actor,roundNumber:s.round.roundNumber,resultId:id,
+   revealedCards:shown.map(c=>({instanceId:c.instanceId,definitionId:c.definitionId})),details:{opponent:op,attempt:String(nativeRoundAttempt(s)),pool:JSON.stringify(pool.map(c=>c.instanceId)),ownVp:String(p.vp),opVp:String(q.vp)}};
+ r.events.push(sample);
+ appendProcessedKey(r.processedEvents,'tohno-communion:'+JSON.stringify(sample));
+ // Demon steals on the actual reveal, before and independently of an optional exchange.
+ const demon=tohnoSource(s,actor,TOHNO_DEMON,'shiki-tohno.spirit-of-vengeance');
+ if(demon&&tohnoForm(s,actor)==='demon'&&!cardTextSuppressionSource(s,demon.instanceId)&&q.vp>p.vp){
+   const origin={sourceCardId:demon.instanceId,controllerId:actor,abilityId:'shiki-tohno.spirit-of-vengeance',resultId:id,roundNumber:s.round.roundNumber};
+   const loss=commitVictoryPoints(s,{...origin,playerId:op,after:q.vp-2,semantic:'transfer'},r.events);
+   if(loss.delta<0)commitVictoryPoints(s,{...origin,playerId:actor,after:p.vp-loss.delta,semantic:'transfer'},r.events);
+ }
+ return sample;
+}
 function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
   if(isKadocCandidate(a)){
     const src=s.cards.find(c=>c.instanceId===sourceId),actor=src?.controllerPlayerId;
@@ -8850,6 +8962,11 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
     if(a.id==='arcueid.blood-loss'&&!arcueidBloodPower(s,actor))return false;
     if(a.id==='arcueid.ancestor'&&event?.id!=='match-session-game-start')return false;
   }
+  if(isTohnoCandidate(a)){
+    const c=s.cards.find(c=>c.instanceId===sourceId);if(!c||!isTohnoAbility(a,c.definitionId))return false;
+    if(a.id===TOHNO_COMMUNION&&!tohnoOpponents(s,context(s,sourceId,a.id,event)).length)return false;
+  }
+
   if(isKariyaCandidate(a)){
     const source=s.cards.find(c=>c.instanceId===sourceId);if(!source||!isKariyaAbility(a,source.definitionId)||kariyaSource(s,source.controllerPlayerId,source.definitionId,a.id)?.instanceId!==sourceId||cardTextSuppressionSource(s,sourceId))return false;
     if(a.id==='kariya.assign'&&(!event||event.type!=='game_start'||event.id!=='match-session-game-start'||kariyaNemesis(s,source.controllerPlayerId)))return false;
@@ -9106,7 +9223,8 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
   if ((a.kind==='phase_action' || (a.kind==='passive' && a.activation.phase) || isVoluntaryAbilityUse(a)) &&
       (noblePhantasmBound(s,card(s,sourceId).controllerPlayerId,sourceId) ||
        situationNobleAbilityForbidden(s, card(s, sourceId).controllerPlayerId, sourceId) ||
-       karnaOtherNoblePhantasmForbidden(s, card(s, sourceId).controllerPlayerId, sourceId))) return false;
+       karnaOtherNoblePhantasmForbidden(s, card(s, sourceId).controllerPlayerId, sourceId) ||
+      mandricardoOtherNoblePhantasmForbidden(s, card(s, sourceId).controllerPlayerId, sourceId))) return false;
   if (a.id === 'sc-karna-2.kavacha-kundala') {
     const opponents = selectorPlayerIds(s, context(s, sourceId, a.id), 'engaged_opponents_same_battlefield') ?? [];
     if (opponents.length < 1) return false;
@@ -9491,7 +9609,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
   if ((isPlayActionRouteCandidate(a) || isAddToAttackRouteCandidate(a) || isAnyLocationExceptWorkshopMovementSemantic(a) ||
     isRulerSealBindingSemantic(a) || isRulerSealUseSemantic(a) ||
     isBishamontenSealGrant(card(s, sourceId).definitionId, a) ||
-    ['sc-caenis-2.golden-wings-action', 'sc-caenis-2.golden-wings-combat', 'sc-caenis-3.swap-recon', 'sc-gareth-1.nameless-knight', 'sc-gareth-3.mana-overload'].includes(a.id)) &&
+    ['sc-caenis-2.golden-wings-action', 'sc-caenis-2.golden-wings-combat', 'sc-caenis-3.swap-recon', 'sc-gareth-1.nameless-knight', 'sc-gareth-3.mana-overload', 'sc-ivan-1.tsar-law'].includes(a.id)) &&
     !hasMandatoryTargetAvailability(s, context(s, sourceId, a.id, event), a)) return false;
   if (a.effects.some(e => e.type === 'caenis_advance_close_for_mana') &&
     isCardCloseForbidden(s, sourceId, card(s, sourceId).controllerPlayerId)) return false;
@@ -9721,6 +9839,10 @@ function hasAddedCombatPlayPhase(s: GameState, playerId: string, cardInstanceId:
     }));
 }
 function allowsFaceDownSkillPlay(s: GameState, controllerId: string, definitionId: string): boolean {
+  if (definitionId === MANDRICARDO_WOOD_SWORD_CARD && !runtime(s).preventEffects) {
+    const wood = s.cards.find(c => c.controllerPlayerId === controllerId && c.definitionId === MANDRICARDO_WOOD_SWORD_CARD && c.zone !== 'removed_from_game' && !cardTextSuppressionSource(s, c.instanceId));
+    if (wood) return true;
+  }
   for (const c of s.cards) {
     if (c.controllerPlayerId !== controllerId) continue;
     if (c.zone === 'skill') {
@@ -10772,6 +10894,7 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   const restricted = !ignoreRestrictedDrawLock ? runtime(s).restrictedActionTurnPlayByPlayer?.[p] : undefined;
   if (restricted && restricted.round === s.round.roundNumber && !restricted.allowedCardIds.includes(sourceId)) return 'restricted_to_drawn_cards';
   const c = card(s, sourceId); const d = definition(s, sourceId); if (!d) return 'unsupported';
+  if(tohnoInvasion(s,p,c)&&player(s,p).vp<tohnoBloodCost(s,p,c))return 'play_requirement';
   // Training covers stay in the skill area; this also governs matches restored with older packs.
   if (SION_TRAINING_CARDS.includes(c.definitionId)) return 'activation_only';
   if (isNurseryGriefSource(s, sourceId) && (faceDown || phase(s) !== 'action' ||
@@ -10792,7 +10915,7 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   if (d.playTiming.mode === 'ability_only' && !amplifiedByMoriarty) return 'activation_only';
   if (logicalDayStageCardPlayForbidden(s, p, sourceId)) return 'play_requirement';
   if (d.mode !== 'automatic') return d.mode;
-  if (c.controllerPlayerId !== p || !sourceZones.includes(c.zone) || player(s, p).status !== 'active') return 'illegal_action';
+  if (c.controllerPlayerId !== p || (!sourceZones.includes(c.zone) && !(sourceZones.includes('hand') && isMandricardoWoodSwordPlayableAsHand(s, c))) || player(s, p).status !== 'active') return 'illegal_action';
   if (!amplifiedByMoriarty && d.abilities.some(isAcceptedDefinitionSetRelocationAbility)) return 'activation_only';
   if (!amplifiedByMoriarty && (isPassiveRecycleSource(d) || d.abilities.some(isRulerSealUseSemantic) || (c.zone === 'skill' && !isSkillCopyId(sourceId) && isActivationOnlyDefinition(s, c.definitionId)))) return 'activation_only';
   const hasLegacyAppendOnlyMarker = d.abilities.some(a => a.effects.some(effect => effect.type === 'append_only_rule' && effect.rule !== 'ignore_battle_loss_effects'));
@@ -10804,7 +10927,7 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   const expectedPlayPhase = amplifiedByMoriarty && !d.playTiming.phase ? 'action' : d.playTiming.phase;
   if (!ignoreTiming && ((phase(s) !== expectedPlayPhase && !grantedCombatPlay) || s.round.prioritySeat !== player(s, p).seat)) return 'illegal_timing';
   if (faceDown && ((!isAttack(d) && !amplifiedByMoriarty) || (isRedSkillCard(d) && !allowsFaceDownSkillPlay(s, p, c.definitionId)))) return 'illegal_face_down';
-  if (infectedSkillUseForbidden(s, p, sourceId) || noblePhantasmBound(s,p,sourceId) || karnaOtherNoblePhantasmForbidden(s,p,sourceId) || useCategoryForbidden(s,p,sourceId)) return 'play_forbidden';
+  if (infectedSkillUseForbidden(s, p, sourceId) || noblePhantasmBound(s,p,sourceId) || karnaOtherNoblePhantasmForbidden(s,p,sourceId) || mandricardoOtherNoblePhantasmForbidden(s,p,sourceId) || useCategoryForbidden(s,p,sourceId)) return 'play_forbidden';
   if (isSkillCopyId(sourceId) && (faceDown || runtime(s).abilityUsage[copyPlayKey(sourceId)] ||
       runtime(s).abilityUsage[copyUsageKey(sourceId)] ||
       (copyPhysicalUseRound(s,sourceId)!>=1&&copyPhysicalUseRound(s,sourceId)!<s.round.roundNumber))) return 'card_limit_reached';
@@ -14813,7 +14936,7 @@ function settleControllerDefeatedVpReward(s: GameState, ctx: EffectContext, a: A
   const controller = player(s, ctx.controllerId);
   if (!Number.isSafeInteger(controller.vp) || controller.vp < 0) reject('invalid_state', 'Controller VP must be a nonnegative safe integer');
   const before = controller.vp;
-  const after = before + settleAkihaBattleVpReward(s, controller.id, amount, facts.resultId);
+  const after = before + ivanBeastFormVictoryPointGain(s, controller.id, settleAkihaBattleVpReward(s, controller.id, amount, facts.resultId), { battlefieldId: facts.battlefieldId, autoRevealOnBattleWin: false });
   if (!Number.isSafeInteger(after)) reject('invalid_state', 'Controller VP reward would exceed safe integer range');
 
   commitObservedAbilityVictoryPoints(s,{playerId:controller.id,after,gainPolicy:'battle_adjusted',sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,
@@ -15066,6 +15189,55 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const p=player(s,actor);
       if(ctx.event?.type==='round_end'&&p.locationId==='magic_workshop'&&kadocSource(s,actor)?.instanceId===src.instanceId)
         commitVictoryPoints(s,{playerId:p.id,after:p.vp-1,semantic:'ability',sourceCardId:src.instanceId,abilityId:a.id,controllerId:p.id,triggerEventId:ctx.event.id});
+    }
+    return;
+  }
+
+  if(effect.type===TOHNO_EFFECT){
+    const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId),src=card(s,ctx.sourceCardId),r=runtime(s),actor=ctx.controllerId;
+    if(!isTohnoAbility(a,src.definitionId)||!exactRestoreValue(effect,a.effects[0]))reject('invalid_source','Invalid native Tohno effect');
+    if(a.id===TOHNO_REGRET){
+      const e=ctx.event;
+      if(e?.type!=='after_master_ascension_unlocked'||e.playerId!==actor||e.sourceCardId!==src.instanceId||
+        !doHasProcessedEvent(r.processedEvents,e.id)||!historicalTohnoAscension(s,actor,src.instanceId)||
+        !isActiveAbilitySource(s,src.instanceId)||src.controllerPlayerId!==actor||r.preventEffects||
+        r.events.some(row=>row.type==='tohno_regret_scheduled'&&row.playerId===actor))return;
+      const scheduled:SafeEvent={type:'tohno_regret_scheduled',playerId:actor,sourceCardId:src.instanceId,abilityId:a.id,
+        roundNumber:s.round.roundNumber,triggerEventId:e.id,details:{dueRound:String(s.round.roundNumber+1)}};
+      r.events.push(scheduled);appendProcessedKey(r.processedEvents,tohnoRegretMarker(scheduled));
+    }
+    if(a.id===TOHNO_COMMUNION){
+      const sample=tohnoSample(s,ctx),op=sample?.details?.opponent;
+      if(!sample||!op||!tohnoCommunionSource(s,ctx))reject('invalid_source','Missing real Communion sample');
+      const incomingIds=ctx.selections.tohno_discard??[],ownIds=ctx.selections.tohno_exchange??[];
+      if(incomingIds.length>1||ownIds.length!==incomingIds.length||
+        (incomingIds.length===1&&(!tohnoShownExchange(s,ctx).includes(incomingIds[0]!)||!tohnoOwnExchange(s,ctx).includes(ownIds[0]!))))reject('illegal_target','Invalid Communion exchange');
+      let exchangeDetails:Record<string,string>={};
+      if(incomingIds.length){
+        const incoming=card(s,incomingIds[0]!),outgoing=card(s,ownIds[0]!),zone=outgoing.zone;
+        const originalOwner=outgoing.ownerPlayerId,active=isActiveCardSource(s,outgoing.instanceId),
+          down=zone==='attack_area'&&physicalCardFaceStateMatches(s,outgoing.instanceId,true);
+        const i=s.cards.indexOf(incoming),j=s.cards.indexOf(outgoing);
+        if(moveCard(s,outgoing.instanceId,'discard',ctx)!==1)reject('resolution_failed','Communion departure failed');
+        outgoing.ownerPlayerId=op;outgoing.controllerPlayerId=op;outgoing.visibility={scope:'owner_only',ownerPlayerId:op};
+        incoming.ownerPlayerId=actor;incoming.controllerPlayerId=actor;
+        if(zone==='hand'){
+          if(moveCard(s,incoming.instanceId,'hand',ctx)!==1)reject('resolution_failed','Communion hand return failed');
+        }else{
+          const ownState=r.cardState[incoming.instanceId]??{active:false,faceDown:false,playedRound:s.round.roundNumber};
+          ownState.active=active;ownState.faceDown=down;ownState.playedRound=s.round.roundNumber;
+          r.cardState[incoming.instanceId]=ownState;
+          if(joinAttackArea(s,incoming,{move:moveCard,controllerId:actor,origin:ctx})!==1)reject('resolution_failed','Communion attack replacement failed');
+          if(down)incoming.visibility={scope:'owner_only',ownerPlayerId:actor};
+          else if(active)recordFirstActivationRound(s,incoming.instanceId);
+          // The incoming physical entity takes the outgoing attack's exact table order.
+          s.cards[i]=outgoing;s.cards[j]=incoming;
+        }
+        exchangeDetails={incoming:incoming.instanceId,outgoing:outgoing.instanceId,originalOwner,zone,active:String(active),priorOrientation:down?'dark':'face_up'};
+      }
+      const done:SafeEvent={type:'tohno_communion_finished',playerId:actor,sourceCardId:src.instanceId,abilityId:a.id,resultId:sample.resultId!,roundNumber:s.round.roundNumber,
+        details:{attempt:String(nativeRoundAttempt(s)),opponent:op,exchanged:String(incomingIds.length===1),...exchangeDetails}};
+      r.events.push(done);appendProcessedKey(r.processedEvents,'tohno-communion:'+JSON.stringify(done));
     }
     return;
   }
@@ -15961,6 +16133,127 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (card(s, ctx.sourceCardId).zone !== 'skill') break;
       setStructuredCounter(s, p.id, 'caenis_favor_forbid_round', s.round.roundNumber);
       resolveEffect(s, ctx, { type: 'adjust_mana', amount: 3 });
+      break;
+    }
+    case 'ivan_steal_mana': {
+      const targetId = (ctx.selections[str(effect.target)] ?? [])[0];
+      const victim = s.players.find(pl => pl.id === targetId && pl.status === 'active' && pl.id !== p.id);
+      if (!victim || victim.mana < 1 || isProtectedFromOpponentEffects(s, victim.id, p.id)) {
+        reject('illegal_target', 'Steal mana target unavailable');
+      }
+      const loss = loseMana(s, victim.id, 1);
+      if (loss.actualAmount > 0) {
+        notifyManaAdjusted(s, victim.id, loss.before, loss.after, {
+          controllerId: p.id, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, requestedDelta: -loss.actualAmount,
+        });
+        const gain = grantMana(s, p.id, loss.actualAmount, { source: 'generic' });
+        if (gain.actualAmount > 0) {
+          notifyManaAdjusted(s, p.id, gain.before, gain.after, {
+            controllerId: p.id, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, requestedDelta: gain.actualAmount,
+          });
+        }
+      }
+      break;
+    }
+    case 'ivan_tsar_wrath': {
+      r.ongoingEffects.push({
+        id: nextId(s, 'ivan-tsar-wrath'),
+        sourceCardId: ctx.sourceCardId,
+        abilityId: ctx.abilityId,
+        controllerId: p.id,
+        starts: 'immediate',
+        startRound: s.round.roundNumber,
+        duration: 'this_round',
+        expiresAtRound: s.round.roundNumber + 1,
+        cleanup: 'expire_after_duration',
+        publicZones: ['attack_area'],
+        sourceMustRemainActive: false,
+        ruleModifiers: [{
+          sourceCardId: ctx.sourceCardId,
+          controllerId: p.id,
+          definition: {
+            id: 'ivan_tsar_wrath_attack_bonus',
+            printedClause: '沙皇之怒-你的攻击获得+1威力。',
+            type: 'combat_power_modifier',
+            rule: 'attack.currentPower',
+            operation: 'add',
+            value: 1,
+            scope: { object: 'attack_card', controller: 'controller' },
+          },
+        }],
+      });
+      break;
+    }
+    case 'ivan_beast_banish_and_surge': {
+      const targetId = (ctx.selections[str(effect.target)] ?? [])[0];
+      if (!targetId) {
+        const banishTarget = a.targets.find(t => t.id === str(effect.target));
+        if (banishTarget && candidates(s, ctx, banishTarget).length > 0) {
+          reject('illegal_target', 'Must select a movable opponent at the same battlefield when available');
+        }
+      } else {
+        const victim = s.players.find(pl => pl.id === targetId && pl.status === 'active' && pl.id !== p.id);
+        if (victim && ivanBeastFormMovementLocked(s, victim.id)) {
+          revealIvanBeastFormCard(s, victim.id);
+        }
+        if (victim && victim.locationId && victim.locationId !== 'recon' &&
+            !isProtectedFromOpponentEffects(s, victim.id, p.id) &&
+            !movementLockedByPersistentRule(s, victim.id) &&
+            !rulerSealMovementLocked(s, victim.id) &&
+            !movementLockAt(s, victim.locationId, victim.id).blocksExit &&
+            !isMovementEdgeForbidden(s, victim.id, victim.locationId, 'recon')) {
+          const from = victim.locationId;
+          const preEntry = preEntryEngagedPlayerIds(s, from, 'recon');
+          const moved = movePlayer(s, { playerId: victim.id, to: 'recon', movementKind: 'effect' });
+          if (moved.moved) {
+            Object.assign(s, moved.nextState);
+            recordMovementForAbilityRuntime(s, victim.id, from, 'recon', true);
+            processEvent(s, {
+              id: nextId(s, 'ivan-beast-banish-move'),
+              type: 'after_controller_enters_location',
+              playerId: victim.id,
+              locationId: 'recon',
+              locationChanged: true,
+              preEntryEngagedPlayerIds: preEntry,
+            });
+          }
+        }
+      }
+      installTargetedTotalPower(s, ctx, [p.id], s.round.roundNumber, 'ivan_beast_round_total_power');
+      break;
+    }
+    case 'mandricardo_durandal_double_and_remove': {
+      const src = card(s, ctx.sourceCardId);
+      if (src.definitionId !== MANDRICARDO_WOOD_SWORD_CARD || src.zone !== 'attack_area' || !active(s, src.instanceId)) {
+        reject('invalid_state', 'Wood Sword must be active in attack area');
+      }
+      r.ongoingEffects.push({
+        id: nextId(s, 'mandricardo-durandal-double'),
+        sourceCardId: ctx.sourceCardId,
+        abilityId: ctx.abilityId,
+        controllerId: p.id,
+        starts: 'immediate',
+        startRound: s.round.roundNumber,
+        duration: 'this_round',
+        expiresAtRound: s.round.roundNumber + 1,
+        cleanup: 'expire_after_duration',
+        publicZones: ['attack_area'],
+        sourceMustRemainActive: false,
+        ruleModifiers: [{
+          sourceCardId: ctx.sourceCardId,
+          controllerId: p.id,
+          definition: {
+            id: 'mandricardo_durandal_double_power',
+            printedClause: '迪朗达尔-战斗阶段：此牌的威力翻倍，回合结束时移除此牌。',
+            type: 'combat_power_modifier',
+            rule: 'attack.currentPower',
+            operation: 'multiply',
+            value: 2,
+            scope: { object: 'source_card' },
+          },
+        }],
+      });
+      setStructuredCounter(s, p.id, MANDRICARDO_DURANDAL_ROUND_FLAG, s.round.roundNumber);
       break;
     }
     case 'caenis_boost_maelstrom': {
@@ -17064,7 +17357,15 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         (leg.playerId===p.id?position.targetSlots:position.actorSlots).every(index=>
           deploymentSlots(s,leg.playerId,leg.to,s.map.locations.find(l=>l.id===leg.to)?.terrainBonuses?.length??0).usableSlotIndexes.includes(index)),
         position.sameLocationDistinctPosition);
-      if(plan.kind!=='exchange')return;
+      if(plan.kind!=='exchange') {
+        const actorPower = powers[p.id];
+        const targetPower = powers[id];
+        if (typeof actorPower === 'number' && typeof targetPower === 'number' && actorPower > targetPower &&
+            ivanBeastFormMovementLocked(s, id)) {
+          revealIvanBeastFormCard(s, id);
+        }
+        return;
+      }
       if(position.from===position.to){
         if(!commitDeploymentPositionExchange(s,position))reject('illegal_movement','The exchanged terrain positions changed');
         return;
@@ -18368,6 +18669,13 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         delete cs.facedownActivatedInCombatRound;
         delete cs.facedownActionUsesInCombat;
       }
+      if (r.structuredPlayerFlagsByPlayer) {
+        for (const bag of Object.values(r.structuredPlayerFlagsByPlayer)) {
+          if (bag?.[MANDRICARDO_DURANDAL_ROUND_FLAG] === curRound) {
+            delete bag[MANDRICARDO_DURANDAL_ROUND_FLAG];
+          }
+        }
+      }
       const ms = modeState(s);
       // The declared Vlad condition refers to the battle that was just
       // canceled, not to a later battle played under the same round number.
@@ -18976,6 +19284,11 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           s.locationConfig.enabledLocationIds = [...new Set([...getEnabledLocations(s.map, s.locationConfig).map(l => l.id), SION_MOON_LOCATION as LocationId])];
         }
         const from = mover.locationId;
+        if (ivanBeastFormMovementLocked(s, mover.id)) {
+          revealIvanBeastFormCard(s, mover.id);
+          if (mover.id !== ctx.controllerId) continue;
+          reject('movement_locked', 'Ivan Beast Form forbids moving');
+        }
         // D5 · movement_lock：进入被锁地点或从被锁地点离开，都不是合法移动。
         if (movementLockAt(s, destination, mover.id).blocksEntry || movementLockAt(s, from, mover.id).blocksExit ||
             isMovementEdgeForbidden(s, mover.id, from, destination)) {
@@ -20310,6 +20623,16 @@ function findPendingTargetRestoreSpec(
     if(move)return findPendingTargetRestoreSpec(s,ctx,move,effects);
     return undefined;
   }
+  if(a.id===TOHNO_COMMUNION&&effects[0]?.type===TOHNO_EFFECT){
+    if(!tohnoCommunionSource(s,ctx)||!isTohnoAbility(a,card(s,ctx.sourceCardId).definitionId))return;
+    if(ctx.selections.tohno_opponent===undefined){const ids=tohnoOpponents(s,ctx);return ids.length?{target:a.targets[0]!,candidates:ids,min:1,max:1,remainingEffects:effects}:undefined;}
+    const ids=tohnoShownExchange(s,ctx);
+    if(ctx.selections.tohno_discard===undefined&&ids.length)return {target:a.targets[1]!,candidates:ids,min:0,max:1,remainingEffects:effects};
+    if(ctx.selections.tohno_discard?.length===1&&ctx.selections.tohno_exchange===undefined){
+      const own=tohnoOwnExchange(s,ctx);if(own.length)return {target:a.targets[2]!,candidates:own,min:1,max:1,remainingEffects:effects};
+    }
+    return;
+  }
   if(a.id===SHIKI_OPENING&&effects[0]?.type==='shiki_opening'){
     if(!isShikiAbility(a,card(s,ctx.sourceCardId).definitionId))return;
     const plan=shikiOpeningPlan(s,ctx);if(!plan)return;
@@ -20618,11 +20941,14 @@ function findPendingTargetRestoreSpec(
       ctx.selections[targetRef] = choices;
       continue;
     }
-    if ((a.activation.trigger === 'on_card_enters_skill_zone' || a.id === DANZOU_OVERCLOCK) && min === 0 && choices.length === 0) { ctx.selections[targetRef] = []; continue; }
+    if ((a.activation.trigger === 'on_card_enters_skill_zone' || a.id === DANZOU_OVERCLOCK || a.id === 'sc-ivan-2.beast-banish') && min === 0 && choices.length === 0) { ctx.selections[targetRef] = []; continue; }
     // The authored cap covers Danzou's printed roster, not Melt's extra infected skills.
     const maxSelectable = a.id === DANZOU_OVERCLOCK && target.id === 'danzou-skills' &&
       player(s, ctx.controllerId).servantCardId === 'servant.meltryllis' ? choices.length : max;
-    return { target, candidates: choices, min:hasPayableFierceMarchPair(s,ctx,effect,choices)?2:min,
+    const effectiveMin = a.id === 'sc-ivan-2.beast-banish' && choices.length > 0
+      ? 1
+      : (hasPayableFierceMarchPair(s,ctx,effect,choices)?2:min);
+    return { target, candidates: choices, min:effectiveMin,
       max:targetRef===TIMED_RETENTION_TARGET ? Math.min(choices.length,maxSelectable) : maxSelectable, remainingEffects: effects };
   }
   return undefined;
@@ -20780,7 +21106,7 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
   // Reject malformed nested decision records before any reader dereferences them.
   const paymentParent=s.abilityRuntime?.pendingDecision?.sharedAttackPayment?.previousDecision;
   if(paymentParent!==undefined&&!hasPendingDecisionReadShape(paymentParent))return false;
-  if(!validKadocHistory(s)||!validMealHistory(s)||!validReinesHistory(s)||!validKariyaHistory(s)||!validArcueidHistory(s)||!validShikiOpeningHistory(s)||!validShikiCaptureHistory(s)||!validShikiAdditionalHistory(s))return false;
+  if(!validKadocHistory(s)||!validMealHistory(s)||!validReinesHistory(s)||!validKariyaHistory(s)||!validArcueidHistory(s)||!validShikiOpeningHistory(s)||!validShikiCaptureHistory(s)||!validShikiAdditionalHistory(s)||!validTohnoHistory(s))return false;
   if(!validColdStorageForRestore(s,d=>d.target.id===AMAKUSA_ENTRY_TARGET&&validBitenPaymentDecision(s,d)))return false;
   if(!validParvatiTrishulaHistory(s,d=>validBitenPaymentDecision(s,d))||!validParvatiDrawHistory(s)||!validParvatiAroundHistory(s))return false;
   if(!validLionKingRemovalHistory(s)||!validLionKingBlessingHistory(s))return false;
@@ -22539,13 +22865,19 @@ function settleRulerSealUse(s: GameState, ctx: EffectContext, a: AuthoringAbilit
       r.events.push({ type: 'ruler_seal_attack_added', playerId: ctx.controllerId, sourceCardId: createdId, abilityId: ctx.abilityId });
     } else if(arrow){
       const target=player(s,boundPlayerId),from=target.locationId,to=arrowMoveDestination(s,ctx.controllerId,boundPlayerId);
-      if(!from||!to) reject('illegal_target','Golden Arrow requires a legal move to its controller battlefield');
+      if(!from||!to) {
+        if (ivanBeastFormMovementLocked(s, boundPlayerId)) revealIvanBeastFormCard(s, boundPlayerId);
+        reject('illegal_target','Golden Arrow requires a legal move to its controller battlefield');
+      }
       binding.spent=true;binding.spentRound=s.round.roundNumber;
       if (!commitRulerSealEntry(s,boundPlayerId,from,to)) continue;
     } else {
       if (rulerSealMovementLocked(s, boundPlayerId)) reject('movement_locked', 'Bound player cannot move this round');
       const legalDestinations = rulerSealMoveOptions(s, boundPlayerId, a);
-      if (!legalDestinations.length) reject('illegal_target', 'No legal Ruler seal move destination');
+      if (!legalDestinations.length) {
+        if (ivanBeastFormMovementLocked(s, boundPlayerId)) revealIvanBeastFormCard(s, boundPlayerId);
+        reject('illegal_target', 'No legal Ruler seal move destination');
+      }
       binding.spent = true; binding.spentRound = s.round.roundNumber;
       const id = nextId(s, 'ruler-seal-move');
       r.pendingDecision = {
@@ -22743,7 +23075,7 @@ function settleCombatOpponentPowerVpReward(
 ): void {
   const rewardVp = Math.floor(pending.participantPowers[selectedPlayerId]! / COMBAT_OPPONENT_POWER_VP_REWARD_DIVISOR);
   const recipient = player(s, pending.controllerId);
-  const received = settleAkihaBattleVpReward(s, recipient.id, rewardVp, pending.resultId);
+  const received = ivanBeastFormVictoryPointGain(s, recipient.id, settleAkihaBattleVpReward(s, recipient.id, rewardVp, pending.resultId), { battlefieldId: pending.battlefieldId, autoRevealOnBattleWin: false });
   commitObservedAbilityVictoryPoints(s, {
     playerId: recipient.id, after: recipient.vp + received, gainPolicy: 'battle_adjusted',
     controllerId: pending.controllerId, sourceCardId: pending.sourceCardId, abilityId: pending.abilityId,
@@ -26549,6 +26881,10 @@ function beginParticipantDispute(s:GameState,ctx:EffectContext,chosen:string,coh
 }
 function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+  if(a.id===TOHNO_COMMUNION&&ctx.selections.tohno_opponent!==undefined&&!tohnoSample(s,ctx)){
+    if(!tohnoCommunionSource(s,ctx)||!isTohnoAbility(a,card(s,ctx.sourceCardId).definitionId)||!exactRestoreValue(effects,a.effects))reject('invalid_source','Invalid Communion reveal');
+    beginTohnoCommunion(s,ctx);
+  }
   if(a.id===JULIUS_AGING&&!beginJuliusAging(s,ctx,a))reject('invalid_source','Invalid or already settled Julius aging');
   if(isTokiomiBurnCandidate(a)){
     if(!exactRestoreValue(effects,a.effects)||!validTokiomiBurnAbility(a,card(s,ctx.sourceCardId).definitionId))reject('illegal_action','Invalid Tokiomi Burn ability');
@@ -29557,22 +29893,32 @@ function bazettDayVictoryUseKey(s: GameState, ctx: EffectContext, ability: Autho
 }
 
 function akihaScopedAbilityVp(s: GameState, event: AbilityEvent | undefined, playerId: string, amount: number): number {
-  if (amount <= 0 || !isAkihaRedVermilion(s, playerId)) return amount;
-  if (!event || !['after_battle_result_determined', 'after_controller_wins_battle', 'after_controller_loses_battle',
-    'after_controller_first_loses_battle'].includes(event.type)) return akihaVictoryPointGain(s,playerId,amount);
-  const r = runtime(s);
-  const proof = event.resultId ? r.trustedBattleResultSnapshots?.[event.resultId] : undefined;
-  if (!proof || !doHasProcessedEvent(r.processedEvents, proof.resultId) ||
-      proof.battlePhaseResolutionId !== `battle-phase:${s.round.roundNumber}` ||
-      proof.battlePhaseResolutionId !== event.battlePhaseResolutionId || proof.battleId !== event.battleId ||
-      proof.battlefieldId !== event.battlefieldId) return 0;
+  if (amount <= 0) return amount;
+  let afterAkiha = amount;
+  if (isAkihaRedVermilion(s, playerId)) {
+    if (!event || !['after_battle_result_determined', 'after_controller_wins_battle', 'after_controller_loses_battle',
+      'after_controller_first_loses_battle'].includes(event.type)) {
+      afterAkiha = akihaVictoryPointGain(s,playerId,amount);
+    } else {
+      const r = runtime(s);
+      const proof = event.resultId ? r.trustedBattleResultSnapshots?.[event.resultId] : undefined;
+      if (!proof || !doHasProcessedEvent(r.processedEvents, proof.resultId) ||
+          proof.battlePhaseResolutionId !== `battle-phase:${s.round.roundNumber}` ||
+          proof.battlePhaseResolutionId !== event.battlePhaseResolutionId || proof.battleId !== event.battleId ||
+          proof.battlefieldId !== event.battlefieldId) return 0;
 
-  const eventPlayer = event.playerId ?? '';
-  if (event.type === 'after_battle_result_determined' ? event.id !== proof.resultId :
-      event.type === 'after_controller_first_loses_battle'
-        ? event.id !== `${proof.resultId}:first-loss:${eventPlayer}` || !proof.loserIds.includes(eventPlayer)
-        : !trustedBattleOutcome(s, event, eventPlayer, event.type === 'after_controller_wins_battle' ? 'win' : 'lose')) return 0;
-  return settleAkihaBattleVpReward(s, playerId, amount, proof.resultId);
+      const eventPlayer = event.playerId ?? '';
+      if (event.type === 'after_battle_result_determined' ? event.id !== proof.resultId :
+          event.type === 'after_controller_first_loses_battle'
+            ? event.id !== `${proof.resultId}:first-loss:${eventPlayer}` || !proof.loserIds.includes(eventPlayer)
+            : !trustedBattleOutcome(s, event, eventPlayer, event.type === 'after_controller_wins_battle' ? 'win' : 'lose')) return 0;
+      afterAkiha = settleAkihaBattleVpReward(s, playerId, amount, proof.resultId);
+    }
+  }
+  return ivanBeastFormVictoryPointGain(s, playerId, afterAkiha, {
+    ...(event?.battlefieldId ? { battlefieldId: event.battlefieldId } : {}),
+    autoRevealOnBattleWin: false,
+  });
 }
 
 function trustedScoredEventCountOutcome(s: GameState, event: AbilityEvent | undefined, playerId: string) {
@@ -30246,6 +30592,20 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
   }
   appendProcessedKey(r.processedEvents, event.id);
   recordNativeRoundAttemptDispatch(s,event);
+  if(event.type==='round_start'&&event.id==='round-start:'+s.round.roundNumber){
+    for(const p of s.players){
+      if(p.masterCardId!==TOHNO_MASTER||p.status!=='active'||tohnoRegretEffective(s,p.id))continue;
+      const schedule=r.events.find(e=>e.type==='tohno_regret_scheduled'&&e.playerId===p.id&&e.details?.dueRound===String(s.round.roundNumber));
+      if(!schedule?.sourceCardId||!historicalTohnoAscension(s,p.id,schedule.sourceCardId)||!doHasProcessedEvent(r.processedEvents,tohnoRegretMarker(schedule)))continue;
+      const rights=tohnoRights(s,p.id),resultId=nextId(s,'tohno-regret');
+      const proof=commitVictoryPoints(s,{playerId:p.id,after:p.vp+rights,semantic:'ability',sourceCardId:schedule.sourceCardId,abilityId:TOHNO_REGRET,controllerId:p.id,
+        resultId,triggerEventId:event.id,roundNumber:s.round.roundNumber,emitZero:true},r.events);
+      const settled:SafeEvent={type:'tohno_regret_settled',playerId:p.id,sourceCardId:schedule.sourceCardId,abilityId:TOHNO_REGRET,
+        roundNumber:s.round.roundNumber,triggerEventId:event.id,resultId,before:proof.before,after:proof.after,delta:proof.delta,
+        details:{rights:String(rights),schedule:schedule.triggerEventId!}};
+      r.events.push(settled);appendProcessedKey(r.processedEvents,tohnoRegretMarker(settled));
+    }
+  }
   observeRomulusNativeEntry(s,event);
   if (event.type === 'round_end' && roundEndDispatchInProgress.has(s)) {
     settleShinjiBook(s, event, {
@@ -30361,7 +30721,7 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
         delete r.abilityUsage[key]; delete r.abilityUsage[countKey];
         if(!Number.isSafeInteger(count)||count<1||count>3)continue;
         for(let i=0;i<count;i++){
-          const p=player(s,id),delta=settleAkihaBattleVpReward(s,id,amount,proof.resultId);
+          const p=player(s,id),delta=ivanBeastFormVictoryPointGain(s,id,settleAkihaBattleVpReward(s,id,amount,proof.resultId),{battlefieldId:proof.battlefieldId,autoRevealOnBattleWin:false});
           commitObservedAbilityVictoryPoints(s,{eventType:'chaos_scramble_win_reward',playerId:id,after:p.vp+delta,
             gainPolicy:'battle_adjusted',controllerId:id,sourceCardId:c.instanceId,abilityId:a.id,triggerEventId:event.id,emitZero:true});
         }
@@ -31156,6 +31516,12 @@ export function advanceAbilityPhase(
   }
   if (next === 'round_end' || round > s.round.roundNumber) {
     for(const src of copy.cards)if(src.definitionId===liPeak&&runtime(copy).abilityUsage['li-peak-expires:'+src.instanceId]===s.round.roundNumber&&src.zone!=='removed_from_game')moveCard(copy,src.instanceId,'removed_from_game');
+    for (const src of copy.cards) {
+      if (src.definitionId === MANDRICARDO_WOOD_SWORD_CARD && src.zone !== 'removed_from_game' &&
+          structuredCounterValue(copy, src.controllerPlayerId, MANDRICARDO_DURANDAL_ROUND_FLAG) === s.round.roundNumber) {
+        moveCard(copy, src.instanceId, 'removed_from_game');
+      }
+    }
     expireChosenPowerEchoes(copy);
     if (ishtarClaims(copy)) delete modeState(copy).ishtarClaims;
   }
@@ -31671,6 +32037,11 @@ function projectPlayerTokens(s: GameState, playerId: PlayerId, viewerId: PlayerI
     viewerId,
     effectDefeated,
   ) ?? [])];
+  if(s.players.some(p=>p.id===playerId&&p.masterCardId===TOHNO_MASTER)){
+    const rights=tohnoRights(s,playerId);
+    if(rights>0)tokens.push({id:'tohno.control-rights',labelZh:'\u652f\u914d\u6743',stacks:rights,tone:'neutral',visibility:'public',
+      cleanup:'permanent',summaryZh:'\u666e\u901a\u89c4\u5219\u6218\u679c\u7d2f\u79ef\u7684\u652f\u914d\u6743'});
+  }
   const kariyaOwners=s.players.filter(p=>p.masterCardId===KARIYA_MASTER&&kariyaNemesis(s,p.id)===playerId);
   if(kariyaOwners.length)tokens.push({id:'kariya.nemesis',labelZh:'宿敌',stacks:kariyaOwners.length,tone:'debuff',visibility:'public',
     cleanup:'manual',relatedPlayerIds:kariyaOwners.map(p=>p.id),summaryZh:'间桐雁夜（'+kariyaOwners.map(p=>p.seat+'号').join('、')+'）的宿敌'});
@@ -35282,6 +35653,9 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
     cost--;
   }
   if (cost > player(s, playerId).mana) reject('insufficient_mana', 'Cannot pay aggregate batch cost');
+  const tohnoCosts=choices.map(c=>({id:c.cardInstanceId,amount:tohnoBloodCost(s,playerId,card(s,c.cardInstanceId))})).filter(c=>c.amount>0);
+  if(tohnoCosts.reduce((sum,c)=>sum+c.amount,0)>player(s,playerId).vp)reject('invalid_cost','Cannot pay Blood Surge VP');
+
   const griefSources = choices.filter(choice => isNurseryGriefSource(s, choice.cardInstanceId));
   let griefDefinitionId: string | undefined;
   if (griefSources.length || griefPayment) {
@@ -35305,6 +35679,8 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
   if (!closures) reject('play_requirement', 'Required active controlled card is unavailable');
   for (const instanceId of closures) closeOwnAttack(s, playerId, instanceId);
   for(const [id,f] of mealPayments)spendMealFood(s,playerId,[f],id,'play');
+  for(const payment of tohnoCosts)commitVictoryPoints(s,{playerId,after:player(s,playerId).vp-payment.amount,semantic:'cost',sourceCardId:payment.id,abilityId:TOHNO_SURGE,controllerId:playerId});
+
   for (const payment of discardCosts.values()) for (const id of payment.ids)
     if (moveCard(s,id,'removed_from_game')!==1) reject('play_requirement','A discard payment card did not move');
   if (turn && quota === 'regular' && regularAttackChoices > 0) {
@@ -35998,7 +36374,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     copyBattlefieldAttackOfferServerAuthority(copy, s);
     copyBattleCloseDrawPlayServerAuthority(copy, s);
     return { ok: true, view: projectAbilityState(s, playerId),
-      events: runtime(s).events.slice(before).filter(e => e.type!==KIREI_INTEL_RECEIPT && e.type!==COLD_RECEIPT && (!e.visibility || e.visibility === playerId)).flatMap(e=>{const safe=publicKadocReceipt(e);return safe?[safe]:[];}).map(({ visibility: _, ...e }) => e),
+      events: runtime(s).events.slice(before).filter(e => e.type!==KIREI_INTEL_RECEIPT && e.type!==COLD_RECEIPT && (!e.visibility || e.visibility === playerId)).flatMap(e=>{const safe=publicKadocReceipt(e);return safe?[safe]:[];}).map(projectTohnoPublicEvent).map(({ visibility: _, ...e }) => e),
       calculations: runtime(s).calculations.slice(beforeCalculations).filter(c => c.controllerId === playerId).flatMap(c => c.lines) };
   } catch (error) {
     if (isSharePaymentPrompt(error) && continuation && txn && completeShareTransaction(txn)) {
@@ -36031,3 +36407,8 @@ export function createAbilitySession(initialState: GameState) {
     advancePhase: (next: PhaseName, round?: number) => advanceAbilityPhase(authority, next, round),
   };
 }
+
+registerIvanMandricardoRuntimeHooks({
+  isCardTextSuppressed: (state, cardInstanceId) => Boolean(cardTextSuppressionSource(state, cardInstanceId)),
+  recordPublicCardExposure: (state, cardInstanceId) => recordCardExposure(state, cardInstanceId, 'public', [], true),
+});
