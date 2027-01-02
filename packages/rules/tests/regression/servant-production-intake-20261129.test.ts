@@ -96,7 +96,11 @@ describe('Selective servant production intake on the real seven-seat roster', ()
     expect(archive.openQuestions ?? []).toEqual([]);
     const expectedSkills=archive.cards.filter((card:any)=>card.cardType==='servant_skill').map((card:any)=>card.id).sort();
     expect(expectedSkills).toHaveLength(3);
-    const session=createMatchSession({seed:20261129,startingServantIds:referenceSevenServants.map(value=>value==='servant.artoria-alt'?id:value)});
+    // Preserve the observed successful pre-Tohno seven-seat pairing: this oracle checks the printed deck,
+    // not a different master's native opening replacements.
+    const session=createMatchSession({seed:20261129,preserveRosterOrder:true,
+      startingMasterIds:['master.sieg','master.rin','master.ryuunosuke','master.kayneth','master.rani','master.iliya','master.caren'],
+      startingServantIds:['servant.kintoki','servant.tomoe','servant.achilles','servant.drake','servant.ereshkigal','servant.artoriac',id]});
     expect(session.state.players).toHaveLength(7);
     expect(new Set(session.state.players.map(player=>player.servantCardId)).size).toBe(7);
     const owner=session.state.players.find(player=>player.servantCardId===id)!;

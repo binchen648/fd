@@ -1216,14 +1216,6 @@
     "baselineLine": 419
   },
   {
-    "file": "packages/rules/tests/ai/session.test.ts",
-    "scope": "dispatches deterministic decisions through the real seven-seat projection, deployment and attack paths / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { seed , humanPlayerIds } )",
-    "count": 1,
-    "baselineLine": 8
-  },
-  {
     "file": "packages/rules/tests/darnic-s1a-consumer-migration.test.ts",
     "scope": "setup / pack",
     "category": "unfixed-roster",
@@ -4326,14 +4318,6 @@
     "expression": "createMatchSession ( { seed : 20261223 , humanPlayerIds : [ 'p1' , 'p2' , 'p3' ] , restorePackKind : 'trusted_authoring_fixture' } )",
     "count": 1,
     "baselineLine": 83
-  },
-  {
-    "file": "packages/rules/tests/regression/servant-production-intake-20261129.test.ts",
-    "scope": "Selective servant production intake on the real seven-seat roster / %s initializes its exact printed skills/deck, projects and restores through normal production / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { seed : 20261129 , startingServantIds : referenceSevenServants . map ( value => value === 'servant.artoria-alt' ? id : value ) } )",
-    "count": 1,
-    "baselineLine": 98
   },
   {
     "file": "packages/rules/tests/regression/servant-production-intake-20261129.test.ts",
