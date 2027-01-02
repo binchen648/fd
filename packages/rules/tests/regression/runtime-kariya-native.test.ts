@@ -1,0 +1,300 @@
+import { expect, it } from 'vitest';
+import { createPostOpeningSession, humans, dispatch, activate, playPair } from '../acceptance/seven-roster-test-helpers';
+import { advanceAbilityPhase, initializeActionTurns, calculateCardPower, cardManaCost } from '../../src/ability/interpreter';
+import { movePlayer } from '../../src/core/movement';
+import { validKariyaHistory,kariyaRoundPower,kariyaRequiredAttack } from '../../src/ability/kariya-abilities';
+import {createAiPublicMemory,HeuristicPolicy} from '../../src/ai';
+import { restoreMatchSession } from '../../src/match-session';
+function prepared(nursery=false) {
+  return createPostOpeningSession({seed:20270102,humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,
+    startingMasterIds:['master.kariya','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.shakespeare','servant.drake',nursery?'servant.nursery':'servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
+}
+it('Kariya begins with an authenticated right-seat nemesis, not a reselected surviving neighbor',()=>{
+  const m=prepared(),s=m.state,p=s.players.find(x=>x.masterCardId==='master.kariya')!;
+  const active=[...s.players].sort((a,b)=>a.seat-b.seat);
+  const right=active[(active.findIndex(x=>x.id===p.id)+1)%active.length]!;
+  const receipt=s.abilityRuntime!.events.filter(e=>e.type==='kariya_nemesis_assigned'&&e.playerId===p.id);
+  expect(receipt).toHaveLength(1);
+  expect(receipt[0]!.details?.nemesisId).toBe(right.id);
+  const restored=restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession())));
+  expect(restored.state.abilityRuntime!.events.filter(e=>e.type==='kariya_nemesis_assigned')).toEqual(receipt);
+},20000);
+it('Kariya normal movement costs one extra per traversed step, with atomic affordability',()=>{
+  const m=prepared(),s=m.state,p=s.players.find(x=>x.masterCardId==='master.kariya')!,q=s.players.find(x=>x.masterCardId==='master.shinji')!;
+  for(const x of s.players){x.locationId='recon';x.mana=16;}
+  p.locationId='magic_workshop';q.locationId='magic_workshop';s.eventPlacements=[];s.currentSituationModifiers=[];
+  advanceAbilityPhase(s,'action',s.round.roundNumber);initializeActionTurns(s);s.round.prioritySeat=p.seat;
+  const a=movePlayer(s,{playerId:p.id,to:'miyama_town',movementKind:'normal'});
+  const b=movePlayer(s,{playerId:q.id,to:'miyama_town',movementKind:'normal'});
+  expect(a.moved&&b.moved).toBe(true);
+  expect(a.manaSpent).toBe(b.manaSpent+1);
+  const live=s.players.find(q=>q.id===p.id)!;live.mana=a.manaSpent-1;
+  const refused=movePlayer(s,{playerId:p.id,to:'miyama_town',movementKind:'normal'});
+  expect(refused.moved).toBe(false);
+  expect(refused.nextState.players.find(x=>x.id===p.id)?.mana).toBe(live.mana);
+},20000);
+it('formal elimination of the actual nemesis grants four VP and Collapse only once',()=>{
+  const m=prepared(),s=m.state,p=s.players.find(x=>x.masterCardId==='master.kariya')!;
+  const right=s.players.find(x=>x.masterCardId==='master.shinji')!;
+  s.players.forEach((x,i)=>{x.vp=x.id===right.id?0:x.id===p.id?40:20+i;});
+  s.round={roundNumber:8,activePhase:'round_end',prioritySeat:p.seat};
+  const before=p.vp;
+  const native=m as unknown as {finalizeStandardRoundEnd():void};native.finalizeStandardRoundEnd();
+  expect(s.players.find(x=>x.id===right.id)?.status).toBe('eliminated');
+  expect(s.players.find(x=>x.id===p.id)?.vp).toBe(before+4);
+  expect(s.cards.find(c=>c.ownerPlayerId===p.id&&c.definitionId==='master.kariya.skill.s4')?.zone).toBe('skill');
+  native.finalizeStandardRoundEnd();
+  expect(s.players.find(x=>x.id===p.id)?.vp).toBe(before+4);
+},20000);
+
+function eliminated(nursery=false){
+ const m=prepared(nursery),s=m.state,p=s.players.find(x=>x.masterCardId==='master.kariya')!,right=s.players.find(x=>x.masterCardId==='master.shinji')!;
+ s.players.forEach((x,i)=>{x.vp=x.id===right.id?0:x.id===p.id?40:nursery&&x.servantCardId==='servant.nursery'?39:20+i;});
+ s.round={roundNumber:8,activePhase:'round_end',prioritySeat:p.seat};
+ (m as unknown as {finalizeStandardRoundEnd():void}).finalizeStandardRoundEnd();
+ expect(s.cards.find(c=>c.ownerPlayerId===p.id&&c.definitionId==='master.kariya.skill.s4')?.zone).toBe('skill');
+ return {m,s,actor:p.id};
+}
+/** Select a reproducible native RNG stream, not a synthetic chosen-card receipt. */
+function seedFor(pool:readonly string[],id:string):number{
+ for(let seed=1;seed<100000;seed++){
+   const shuffled=[...pool];let state=seed;
+   for(let i=shuffled.length-1;i>0;i--){let x=state;x^=x<<13;x^=x>>>17;x^=x<<5;state=x>>>0;const j=Math.floor((state/0x100000000)*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j]!,shuffled[i]!];}
+   if(shuffled[0]===id)return seed;
+ }
+ throw Error('cannot select actual pool member');
+}
+function sampleBasic(f:ReturnType<typeof eliminated>,round=9,id?:string){
+ const {s,actor}=f;const r=s.abilityRuntime!;
+ const c=s.cards.find(c=>c.ownerPlayerId===actor&&(!id||c.instanceId===id)&&r.pack.cards[c.definitionId]?.cardType==='basic_attack')!;
+ // Bounded fixture puts a real original card in the hand; the sample itself is always native.
+ c.zone='hand';c.visibility={scope:'owner_only',ownerPlayerId:actor};
+ const pool=s.cards.filter(c=>c.ownerPlayerId===actor&&c.controllerPlayerId===actor&&['skill','hand'].includes(c.zone)).map(c=>c.instanceId);
+ r.randomState=seedFor(pool,c.instanceId);
+ advanceAbilityPhase(s,'round_start',round);
+ expect(s.abilityRuntime!.events.some(e=>e.type==='kariya_collapse_sampled'&&e.roundNumber===round)).toBe(false);
+ advanceAbilityPhase(s,'preparation',round);
+ const sample=s.abilityRuntime!.events.filter(e=>e.type==='kariya_collapse_sampled'&&e.playerId===actor&&e.roundNumber===round);
+ expect(sample).toHaveLength(1);
+ expect(sample[0]?.cardInstanceId).toBe(c.instanceId);
+ expect(sample[0]?.fromZone).toBe('hand');
+ expect(sample[0]?.delta).toBe(3);
+ expect(s.abilityRuntime!.pendingDecision?.context.abilityId).not.toBe('kariya.collapse');
+ expect(JSON.stringify(s.abilityRuntime!.responseWindows)).not.toContain('kariya.collapse');
+ return c.instanceId;
+}
+it('real Collapse samples one physical card without relocating the mixed pool and keeps +3 only across this round real phases',()=>{
+ const f=eliminated(),id=sampleBasic(f);
+ let card=f.s.cards.find(c=>c.instanceId===id)!;
+ expect(card.zone).toBe('hand');
+ expect(kariyaRoundPower(f.s,card)).toBe(3);
+ expect(kariyaRequiredAttack(f.s,f.actor)).toBe(id);
+ expect(validKariyaHistory(f.s)).toBe(true);
+ const saved=JSON.parse(JSON.stringify(f.m.serializeSession()));
+ const restored=restoreMatchSession(saved);
+ expect(kariyaRoundPower(restored.state,restored.state.cards.find(c=>c.instanceId===id)!)).toBe(3);
+ expect(kariyaRequiredAttack(restored.state,f.actor)).toBe(id);
+ const missing=structuredClone(restored.state);
+ missing.abilityRuntime!.events=missing.abilityRuntime!.events.filter(e=>e.type!=='kariya_collapse_sampled');
+ expect(validKariyaHistory(missing)).toBe(false);
+ const noWitness=structuredClone(restored.state);
+ noWitness.abilityRuntime!.processedEvents=noWitness.abilityRuntime!.processedEvents.filter(key=>!key.startsWith('kariya-collapse-sample:'));
+ expect(validKariyaHistory(noWitness)).toBe(false);
+ const other=f.s.cards.find(c=>c.instanceId!==id&&c.definitionId===card.definitionId)!;
+ expect(kariyaRoundPower(f.s,other)).toBe(0);
+ const malformed=structuredClone(f.s);
+ const row=malformed.abilityRuntime!.events.find(e=>e.type==='kariya_collapse_sampled')!;
+ row.cardInstanceId=other.instanceId;
+ expect(validKariyaHistory(malformed)).toBe(false);
+ const duplicate=structuredClone(f.s);
+ duplicate.abilityRuntime!.events.push(structuredClone(duplicate.abilityRuntime!.events.find(e=>e.type==='kariya_collapse_sampled')!));
+ expect(validKariyaHistory(duplicate)).toBe(false);
+ advanceAbilityPhase(f.s,'action',9);
+ card=f.s.cards.find(c=>c.instanceId===id)!;
+ expect(kariyaRoundPower(f.s,card)).toBe(3);
+},20000);
+it('real second-round sampling of the same physical card gives +3, not +6; unselected later rounds are zero',()=>{
+ const f=eliminated(),id=sampleBasic(f,9);
+ advanceAbilityPhase(f.s,'round_end',9);
+ expect(kariyaRoundPower(f.s,f.s.cards.find(c=>c.instanceId===id)!)).toBe(0);
+ sampleBasic(f,10,id);
+ expect(kariyaRoundPower(f.s,f.s.cards.find(c=>c.instanceId===id)!)).toBe(3);
+ advanceAbilityPhase(f.s,'round_end',10);
+ expect(kariyaRoundPower(f.s,f.s.cards.find(c=>c.instanceId===id)!)).toBe(0);
+ expect(validKariyaHistory(f.s)).toBe(true);
+},20000);
+it('native stage and submit cannot omit a sampled legal card, but can finish the complete legal batch containing it',()=>{
+ const f=eliminated(),id=sampleBasic(f),p=f.s.players.find(x=>x.id===f.actor)!;
+ p.mana=16;p.locationId='miyama_town';
+ for(const q of f.s.players.filter(q=>q.id!==f.actor))q.locationId='recon';
+ f.s.eventPlacements=[];f.s.currentSituationModifiers=[];
+ advanceAbilityPhase(f.s,'action',9);initializeActionTurns(f.s);f.s.round.prioritySeat=p.seat;
+ dispatch(f.m,f.actor,{type:'skip_normal_move'});
+ const choices=f.m.getPlayerView(f.actor).legalActions.filter(a=>a.type==='stage_attack_card');
+ const target=choices.find(a=>a.cardInstanceId===id);expect(target).toBeDefined();
+ const alternatives=choices.filter(a=>a.cardInstanceId!==id);
+ const first=alternatives[0],second=alternatives.find(a=>a.cardInstanceId!==first?.cardInstanceId);
+ expect(first&&second).toBeTruthy();
+ dispatch(f.m,f.actor,first!);
+ const manaBefore=f.s.players.find(q=>q.id===f.actor)!.mana;
+ expect(f.m.dispatchPlayerAction(f.actor,second!).ok).toBe(false);
+ expect(f.s.players.find(q=>q.id===f.actor)!.mana).toBe(manaBefore);
+ dispatch(f.m,f.actor,{type:'cancel_staged_attack'});
+ dispatch(f.m,f.actor,target!);
+ const supplement=f.m.getPlayerView(f.actor).legalActions.find(a=>a.type==='stage_attack_card');
+ if(supplement)dispatch(f.m,f.actor,supplement);
+ dispatch(f.m,f.actor,{type:'confirm_staged_attack'});
+ expect(f.s.cards.find(c=>c.instanceId===id)?.zone).toBe('attack_area');
+ expect(kariyaRoundPower(f.s,f.s.cards.find(c=>c.instanceId===id)!)).toBe(3);
+},20000);
+
+it('a sampled ordinary skill that is not legally playable below 8 mana does not deadlock ordinary hand play',()=>{
+ const f=eliminated(),{s,actor}=f,r=s.abilityRuntime!;
+ const selected=s.cards.find(c=>c.ownerPlayerId===actor&&c.controllerPlayerId===actor&&c.zone==='skill'&&
+ r.pack.cards[c.definitionId]?.cardType==='servant_skill'&&r.pack.cards[c.definitionId]?.playRequirements.some(req=>req.type==='skill_zone_mana_at_least'&&req.value===8))!;
+ expect(selected).toBeDefined();const id=selected.instanceId;
+ const pool=s.cards.filter(c=>c.ownerPlayerId===actor&&c.controllerPlayerId===actor&&['skill','hand'].includes(c.zone)).map(c=>c.instanceId);
+ r.randomState=seedFor(pool,id);
+ advanceAbilityPhase(s,'round_start',9);advanceAbilityPhase(s,'preparation',9);
+ expect(kariyaRequiredAttack(s,actor)).toBe(id);
+ const p=s.players.find(q=>q.id===actor)!;p.locationId='miyama_town';p.mana=2;
+ for(const q of s.players.filter(q=>q.id!==actor))q.locationId='recon';
+ s.eventPlacements=[];s.currentSituationModifiers=[];
+ const hand=s.cards.filter(c=>c.ownerPlayerId===actor&&c.controllerPlayerId===actor&&r.pack.cards[c.definitionId]?.cardType==='basic_attack').slice(0,2);
+ for(const c of hand){c.zone='hand';c.visibility={scope:'owner_only',ownerPlayerId:actor};}
+ advanceAbilityPhase(s,'action',9);initializeActionTurns(s);s.round.prioritySeat=p.seat;
+ dispatch(f.m,actor,{type:'skip_normal_move'});
+ const choices=f.m.getPlayerView(actor).legalActions.filter(a=>a.type==='stage_attack_card');
+ expect(choices.some(a=>a.cardInstanceId===id)).toBe(false);
+ const first=choices.find(a=>hand.some(c=>c.instanceId===a.cardInstanceId));expect(first).toBeDefined();
+ dispatch(f.m,actor,first!);
+ const other=f.m.getPlayerView(actor).legalActions.find(a=>a.type==='stage_attack_card');
+ if(other)dispatch(f.m,actor,other);
+ dispatch(f.m,actor,{type:'confirm_staged_attack'});
+ expect(s.cards.find(c=>c.instanceId===id)?.zone).toBe('skill');
+},20000);
+
+it('nemesis cannot voluntarily leave the shared real battlefield on own turn; a third-party effect remains eligible',()=>{
+ const m=prepared(),s=m.state,p=s.players.find(x=>x.masterCardId==='master.kariya')!,enemy=s.players.find(x=>x.masterCardId==='master.shinji')!;
+ advanceAbilityPhase(s,'action',s.round.roundNumber);initializeActionTurns(s);s.round.prioritySeat=enemy.seat;
+ s.players.find(x=>x.id===p.id)!.locationId='miyama_town';s.players.find(x=>x.id===enemy.id)!.locationId='miyama_town';
+ s.eventPlacements=[];s.currentSituationModifiers=[];
+ for(const q of s.players.filter(q=>q.id!==p.id&&q.id!==enemy.id))q.locationId='recon';
+ const blocked=movePlayer(s,{playerId:enemy.id,to:'shinto',movementKind:'normal'});
+ expect(blocked.reason).toBe('movement_locked');
+ const forced=movePlayer(s,{playerId:enemy.id,to:'shinto',movementKind:'effect'});
+ expect(forced.moved).toBe(true);
+},20000);
+function startAction(m:ReturnType<typeof prepared>,actor:string){
+ const s=m.state;
+ for(const p of s.players){p.mana=16;p.locationId=p.id===actor?'miyama_town':'recon';}
+ s.currentSituationModifiers=[];s.eventPlacements=[];
+ advanceAbilityPhase(s,'action',s.round.roundNumber);initializeActionTurns(s);s.round.prioritySeat=s.players.find(p=>p.id===actor)!.seat;
+ dispatch(m,actor,{type:'skip_normal_move'});
+}
+function realAscension(m:ReturnType<typeof prepared>,actor:string){
+ const s=m.state,provider=s.cards.find(c=>c.ownerPlayerId===actor&&c.definitionId==='servant.shakespeare.skill.sc-shakespeare-2')!;
+ activate(m,actor,provider.instanceId,'sc-shakespeare-2.role-reversal');
+ const asc=s.cards.find(c=>c.ownerPlayerId===actor&&c.definitionId==='master.kariya.skill.ascension')!;
+ expect(asc.generatedBy).toBe(provider.instanceId);return asc.instanceId;
+}
+it('real ascension adds basic fee/power; paid Reactor join consumes four, not a formal play or top printed fee',()=>{
+ const f=eliminated();sampleBasic(f);
+ startAction(f.m,f.actor);
+ const s=f.s,top=s.cards.find(c=>c.ownerPlayerId===f.actor&&c.controllerPlayerId===f.actor&&c.zone==='deck')!;
+ expect(s.abilityRuntime!.pack.cards[top.definitionId]?.cardType).toBe('basic_attack');
+ const cost=cardManaCost(s,top.instanceId),power=calculateCardPower(s,top.instanceId,0).value;
+ const asc=realAscension(f.m,f.actor);
+ expect(cardManaCost(s,top.instanceId)).toBe(cost+3);
+ expect(calculateCardPower(s,top.instanceId,0).value).toBe(power+4);
+ const before=s.players.find(p=>p.id===f.actor)!.mana,facts=s.abilityRuntime!.attackPlayFacts?.length??0;
+ expect(f.m.getPlayerView(f.actor).legalActions.some(a=>a.type==='activate_ability'&&a.cardInstanceId===asc&&a.abilityId==='kariya.reactor-join')).toBe(true);
+ activate(f.m,f.actor,asc,'kariya.reactor-join');
+ expect(s.players.find(p=>p.id===f.actor)!.mana).toBe(before-4);
+ expect(s.cards.find(c=>c.instanceId===top.instanceId)?.zone).toBe('attack_area');
+ expect(s.abilityRuntime!.attackPlayFacts?.length??0).toBe(facts);
+ expect(s.abilityRuntime!.events.filter(e=>e.type==='kariya_reactor_attack_joined'&&e.cardInstanceId===top.instanceId)).toHaveLength(1);
+},20000);
+it('Reactor combat move uses real ascension and actual surviving nemesis battlefield',()=>{
+ const m=prepared(),s=m.state,actor=s.players.find(p=>p.masterCardId==='master.kariya')!.id;
+ startAction(m,actor);const asc=realAscension(m,actor);
+ const p=s.players.find(p=>p.id===actor)!,enemy=s.players.find(p=>p.masterCardId==='master.shinji')!;
+ p.locationId='magic_workshop';enemy.locationId='shinto';s.round.activePhase='battle';s.round.prioritySeat=p.seat;
+ activate(m,actor,asc,'kariya.reactor-move');
+ expect(s.players.find(p=>p.id===actor)?.locationId).toBe('shinto');
+},20000);
+it('real battle win against the authenticated nemesis yields exactly one +3 VP receipt',()=>{
+ const m=prepared(),s=m.state,actor=s.players.find(p=>p.masterCardId==='master.kariya')!.id;
+ startAction(m,actor);
+ const p=s.players.find(p=>p.id===actor)!,enemy=s.players.find(p=>p.masterCardId==='master.shinji')!;
+ const played=s.cards.find(c=>c.ownerPlayerId===actor&&c.zone==='hand'&&Number(s.abilityRuntime!.pack.cards[c.definitionId]?.cardFace.basePower)>0)!;
+ expect(played).toBeDefined();playPair(m,actor,played.instanceId);
+ s.players.find(q=>q.id===enemy.id)!.locationId='miyama_town';s.players.find(q=>q.id===p.id)!.locationId='miyama_town';s.round.activePhase='battle';s.round.prioritySeat=7;
+ (m as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
+ expect(m.battleHistory.find(b=>b.battlefieldId==='miyama_town')?.winnerPlayerIds).toContain(actor);
+ const proof=Object.values(s.abilityRuntime!.trustedBattleResultSnapshots??{}).find(b=>b.battlefieldId==='miyama_town');
+ expect(proof?.battleParticipantIds).toContain(enemy.id);expect(proof?.loserIds).toContain(enemy.id);
+ const rows=s.abilityRuntime!.events.filter(e=>e.type==='kariya_nemesis_win_reward'&&e.playerId===actor);
+ expect(rows).toHaveLength(1);expect(rows[0]?.delta).toBe(3);
+},20000);
+
+it('real workshop deployment credits printed slot reward plus two, not an ordinary movement reward',()=>{
+ const m=prepared(),s=m.state,actor=s.players.find(p=>p.masterCardId==='master.kariya')!.id;
+ advanceAbilityPhase(s,'advance',s.round.roundNumber);const p=s.players.find(p=>p.id===actor)!;
+ p.mana=0;s.round.prioritySeat=p.seat;
+ for(const q of s.players)q.locationId=undefined;
+ s.currentSituationModifiers=[];s.eventPlacements=[];
+ const deploy=m.getPlayerView(actor).legalActions.find(a=>a.type==='deploy_player'&&a.locationId==='magic_workshop');
+ expect(deploy).toBeDefined();
+ dispatch(m,actor,deploy!);
+ const reward=(m as unknown as {logs:Array<{type:string;payload?:Record<string,unknown>}>}).logs.filter(e=>e.type==='workshop_deployment_mana_awarded'&&e.payload?.playerId===actor).slice(-1)[0]!;
+ expect(reward.payload?.kariyaExtraManaReward).toBe(2);
+ expect(reward.payload?.appliedManaReward).toBe(Number(reward.payload?.printedManaReward)+2);
+},20000);
+
+it('Kariya has the exact two-stone rating from the final rules table',async()=>{
+ const {getMasterSaintQuartz}=await import('../../src/core/saint-quartz');
+ expect(getMasterSaintQuartz('master.kariya')).toBe(2);
+},20000);
+
+it('a real Nursery battle-loss restart discards the old attempt power and makes a single new mandatory preparation sample',()=>{
+ const f=eliminated(true),id=sampleBasic(f),s=f.s,actor=f.actor;
+ startAction(f.m,actor);
+ const nursery=s.players.find(q=>q.servantCardId==='servant.nursery')!;
+ expect(nursery.status).toBe('active');
+ s.players.find(q=>q.id===nursery.id)!.locationId='miyama_town';s.players.find(q=>q.id===nursery.id)!.mana=20;
+ s.round.prioritySeat=nursery.seat;dispatch(f.m,nursery.id,{type:'skip_normal_move'});
+ const source=s.cards.find(c=>c.ownerPlayerId===nursery.id&&c.definitionId==='servant.nursery.skill.sc-nursery-1')!;
+ playPair(f.m,nursery.id,source.instanceId);
+ s.round.prioritySeat=s.players.find(q=>q.id===actor)!.seat;
+ playPair(f.m,actor,id);
+ s.players.find(q=>q.id===actor)!.locationId='miyama_town';s.players.find(q=>q.id===nursery.id)!.locationId='miyama_town';
+ s.round.activePhase='battle';s.round.prioritySeat=7;
+ (f.m as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
+ expect(s.round).toMatchObject({roundNumber:9,activePhase:'preparation'});
+ expect(s.abilityRuntime!.events.filter(e=>e.type==='round_restarted_from_preparation')).toHaveLength(1);
+ const rows=s.abilityRuntime!.events.filter(e=>e.type==='kariya_collapse_sampled'&&e.playerId===actor&&e.roundNumber===9);
+ expect(rows.map(e=>e.details?.attempt)).toEqual(['0','1']);
+ const first=s.cards.find(c=>c.instanceId===id)!,second=s.cards.find(c=>c.instanceId===rows[1]?.cardInstanceId)!;
+ expect(kariyaRoundPower(s,first)).toBe(first.instanceId===second.instanceId?rows[1]!.delta:0);
+ expect(kariyaRoundPower(s,second)).toBe(rows[1]!.delta);
+ expect(validKariyaHistory(s)).toBe(true);
+},20000);
+
+it('production AI uses the actual owner view to complete a mandatory legal Collapse attack batch',()=>{
+ const f=eliminated(),id=sampleBasic(f),s=f.s;
+ startAction(f.m,f.actor);const policy=new HeuristicPolicy();
+ let confirmed=false;
+ for(let i=0;i<20&&!confirmed;i++){
+   const matchView=f.m.getClientProjection(f.actor),view=matchView.view;
+   const decision=policy.decide({view,matchView,seed:20270102,seat:view.players.find(p=>p.id===f.actor)!.seat,playerId:f.actor,config:{difficulty:'standard'},memory:createAiPublicMemory(matchView)});
+   const command=decision.command;
+   expect(command.type).not.toBe('pass_turn');
+   const result=f.m.dispatchPlayerAction(f.actor,command);
+   expect(result.ok,JSON.stringify({command,rejection:result.rejection})).toBe(true);
+   if(command.type==='confirm_staged_attack')confirmed=true;
+ }
+ expect(confirmed).toBe(true);
+ expect(s.cards.find(c=>c.instanceId===id)?.zone).toBe('attack_area');
+},20000);
