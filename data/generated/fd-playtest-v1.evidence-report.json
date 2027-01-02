@@ -2,7 +2,7 @@
   "schemaVersion": "fd-playtest-evidence-report-v1",
   "packId": "fd-playtest-v1",
   "summary": {
-    "masters": 49,
+    "masters": 50,
     "servants": 121,
     "events": 80,
     "blockingIssues": 0
@@ -4464,6 +4464,116 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "master.shiki-nanaya",
+      "displayName": "远野志贵",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远野志贵.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-nanaya/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-nanaya.command-spell",
+      "displayName": "令咒",
+      "entityKind": "command_spell",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远野志贵.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-nanaya/05.png",
+      "imageIndex": 7,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-nanaya.deck.flash-sheath",
+      "displayName": "闪鞘",
+      "entityKind": "generated",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远野志贵.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-nanaya/03.png",
+      "imageIndex": 5,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-nanaya.deck.flash-step",
+      "displayName": "闪走",
+      "entityKind": "generated",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远野志贵.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-nanaya/04.png",
+      "imageIndex": 6,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-nanaya.overview",
+      "displayName": "远野志贵",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/远野志贵.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-nanaya/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-nanaya.skill.ascension",
+      "displayName": "歌月十夜",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远野志贵.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-nanaya/05.png",
+      "imageIndex": 8,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-nanaya.skill.s1",
+      "displayName": "半身",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远野志贵.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-nanaya/00.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-nanaya.skill.s1a",
+      "displayName": "贫血症",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远野志贵.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-nanaya/00.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-nanaya.skill.s1b",
+      "displayName": "退魔者",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远野志贵.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-nanaya/01.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-nanaya.skill.s2",
+      "displayName": "直死之魔眼",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远野志贵.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-nanaya/02.png",
+      "imageIndex": 4,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "master.shiki-ryougi",

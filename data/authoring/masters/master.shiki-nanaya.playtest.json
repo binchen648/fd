@@ -5,7 +5,7 @@
   "name": "远野志贵",
   "class": "Master",
   "sourcePolicy": {
-    "note": "WIP unapproved native admission. All ten role-specific ability declarations are reserved to the exact printed source, but native runtime implementation and validation are pending. Not a production pack; no admission or playability claim. Original six image bindings and clauses retained."
+    "note": "Native admission candidate, exact original reviewed six images and eight definitions; all printed clauses route to named production capability. Pending dynamic native review and merge."
   },
   "cards": [
     {
@@ -339,7 +339,21 @@
             "eventController": "event_player"
           },
           "conditions": [],
-          "targets": [],
+          "targets": [
+            {
+              "id": "shiki_impulse_card",
+              "type": "card_instance",
+              "scope": {
+                "zone": "hand",
+                "owner": "controller",
+                "controller": "self"
+              },
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
           "cost": [],
           "effects": [
             {
@@ -363,10 +377,35 @@
           "printedClause": "十六分割-战斗阶段：受到1点【损伤】，然后你猜测一名你交战对手牌库顶牌的名称与威力并展示。若你猜对，令其【败北】。",
           "activation": {
             "phase": "combat",
-            "opens": "controller_combat_action_window"
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
           },
           "conditions": [],
-          "targets": [],
+          "targets": [
+            {
+              "id": "shiki_division_opponent",
+              "type": "player",
+              "selector": "all_opponents",
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            },
+            {
+              "id": "shiki_division_guess",
+              "type": "choice",
+              "options": [
+                {
+                  "id": "dynamic",
+                  "label": "名称与印刷威力"
+                }
+              ],
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
           "cost": [],
           "effects": [
             {
@@ -452,10 +491,33 @@
           "printedClause": "水月-战斗阶段：展示手牌中的一张特殊牌并移动至另一处你本回合曾位于的地点。若如此做，你+3合计威力。",
           "activation": {
             "phase": "combat",
-            "opens": "controller_combat_action_window"
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
           },
           "conditions": [],
-          "targets": [],
+          "targets": [
+            {
+              "id": "shiki_water_special",
+              "type": "card_instance",
+              "scope": {
+                "zone": "hand",
+                "owner": "controller",
+                "controller": "self"
+              },
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            },
+            {
+              "id": "shiki_water_location",
+              "type": "location",
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
           "cost": [],
           "effects": [
             {
@@ -699,7 +761,21 @@
             "trigger": "controller_combat_action_window"
           },
           "conditions": [],
-          "targets": [],
+          "targets": [
+            {
+              "id": "shiki_draw_play_card",
+              "type": "card_instance",
+              "scope": {
+                "zone": "hand",
+                "owner": "controller",
+                "controller": "self"
+              },
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
           "cost": [],
           "effects": [
             {
@@ -728,5 +804,9 @@
       "initialPlacement": "outside_game",
       "ascensionSkill": true
     }
-  ]
+  ],
+  "publicInformation": {
+    "type": "master_package",
+    "initialMana": 4
+  }
 }

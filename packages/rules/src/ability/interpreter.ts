@@ -70,8 +70,8 @@ import { recordPublicEventPlacementChange } from '../projection/committed-public
 import { isPresenceConcealmentDeclaration } from './presence-concealment-declaration';
 import { committedGoredolfResolve, GOREDOLF_ASCENSION, GOREDOLF_RESOLVE, goredolfOwnTurnMovementLocked } from './goredolf-round-commitment';
 import { goredolfOpeningPlan, GOREDOLF_OPENING, GOREDOLF_OPENING_TARGET, isGoredolfOpeningEffect } from './goredolf-opening';
-import { SHIKI_MASTER, SHIKI_OPENING_SOURCE, SHIKI_OPENING, shikiOpeningPlan, validShikiOpeningSelection, validShikiOpeningHistory, SHIKI_CAPTURE, liveShikiEye, shikiCaptureTargets, shikiTopCards, shikiDamage, shikiCaptureProof, validShikiCaptureHistory } from './shiki-nanaya-native';
-import { isShikiAbility } from './shiki-nanaya-contract';
+import { SHIKI_MASTER, SHIKI_OPENING_SOURCE, SHIKI_OPENING, shikiOpeningPlan, validShikiOpeningSelection, validShikiOpeningHistory, SHIKI_CAPTURE, liveShikiEye, shikiCaptureTargets, shikiTopCards, shikiDamage, shikiCaptureProof, validShikiCaptureHistory, SHIKI_IMPULSE, SHIKI_SPIDER, isShikiStock, shikiCapturedPlayers, shikiOwnMoveProof, shikiImpulseUseProof, shikiVisitedLocations, SHIKI_DIVISION, SHIKI_WATER, shikiGuessOptions, shikiGuessKey, shikiDivisionProof, SHIKI_ASC_STOCK, SHIKI_DRAW, SHIKI_DRAW_FINISH, liveShikiAscension, shikiRemainingStock, shikiDrawMarker, shikiDrawStart, validShikiDrawParent, shikiActualBaseDraw, validShikiAdditionalHistory } from './shiki-nanaya-native';
+import { isShikiAbility, isShikiAbilityId } from './shiki-nanaya-contract';
 import {gravityUse,gravityAwardKey,acceptsGravityNp,npId,npAction} from './uolga-gravity-np';
 import {doumanTerrainActivated} from './uolga-apostle-terrain';
 import { recordHokusaiTemporaryRemoval } from './hokusai-temporary-removal';
@@ -5560,6 +5560,10 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
   }
   if (target.id===GOREDOLF_OPENING_TARGET && ctx.abilityId===GOREDOLF_OPENING) return goredolfOpeningPlan(s,ctx)?.candidates ?? [];
   if(ctx.abilityId===SHIKI_OPENING){const plan=shikiOpeningPlan(s,ctx);if(target.id==='shiki_stock_selection')return plan?.stock??[];if(target.id==='shiki_old_deck_selection')return plan?.deck??[];}
+  if(ctx.abilityId===SHIKI_DRAW&&target.id==='shiki_draw_play_card'){const id=shikiDrawPlayCandidate(s,ctx);return id?[id]:[];}
+  if(ctx.abilityId===SHIKI_DIVISION){if(target.id==='shiki_division_opponent')return shikiDivisionOpponents(s,ctx);if(target.id==='shiki_division_guess')return shikiGuessOptions(s).map(o=>o.id);}
+  if(ctx.abilityId===SHIKI_WATER){if(target.id==='shiki_water_special')return shikiWaterSpecials(s,ctx);if(target.id==='shiki_water_location')return shikiWaterLocations(s,ctx);}
+  if(ctx.abilityId===SHIKI_IMPULSE&&target.id==='shiki_impulse_card')return shikiFlashHand(s,ctx.controllerId,ctx.abilityId,ctx.event);
   if(ctx.abilityId===SHIKI_CAPTURE){const plan=shikiCapturePlan(s,ctx);if(target.id==='shiki_capture_player')return plan?.players??[];if(target.id==='shiki_capture_discard')return plan?.top??[];if(target.id==='shiki_capture_order')return plan?.remaining??[];}
   if (target.id === ANGRA_DISCARD || target.id === ANGRA_WINNER) {
     const pending = s.abilityRuntime?.pendingDecision;
@@ -8556,7 +8560,60 @@ export function settleRyuunosukeBlasphemerBattle(s:GameState,field:LocationId,pa
     }
   }
 }
+function shikiCombatSource(s:GameState,ctx:EffectContext):boolean{
+  const src=s.cards.find(c=>c.instanceId===ctx.sourceCardId),r=runtime(s),p=player(s,ctx.controllerId);
+  return !!src&&isShikiStock(s,src,p.id)&&phase(s)==='combat'&&p.status==='active'&&p.seat===s.round.prioritySeat&&
+    !r.preventEffects&&src.zone==='attack_area'&&r.cardState[src.instanceId]?.active===true&&r.cardState[src.instanceId]?.faceDown===false&&
+    !cardTextSuppressionSource(s,src.instanceId)&&r.pack.cards[src.definitionId]?.abilities.some(a=>a.id===ctx.abilityId&&isShikiAbility(a,src.definitionId))===true;
+}
+function shikiDivisionOpponents(s:GameState,ctx:EffectContext):string[]{
+  if(!shikiCombatSource(s,ctx))return [];
+  return battleCloseDrawPlayOpponentIds(s,ctx.controllerId).filter(id=>{
+    const top=shikiTopCards(s,id)[0];return !!top&&!isProtectedFromEffectContext(s,ctx,id)&&!protectedOpponentCardZone(s,id,ctx.controllerId,'deck')&&!protectedOpponentCard(s,card(s,top),ctx.controllerId);
+  });
+}
+function shikiWaterSpecials(s:GameState,ctx:EffectContext):string[]{
+  if(!shikiCombatSource(s,ctx))return [];
+  return s.cards.filter(c=>c.zone==='hand'&&c.ownerPlayerId===ctx.controllerId&&c.controllerPlayerId===ctx.controllerId&&
+    cardMatchesSourceAttribute(s,ctx.sourceCardId,getEffectiveCardAttributes(s,c.instanceId),'特殊')).map(c=>c.instanceId);
+}
+function shikiWaterLocations(s:GameState,ctx:EffectContext):string[]{
+  if(!shikiCombatSource(s,ctx))return [];
+  const actor=ctx.controllerId,p=player(s,actor),from=p.locationId;
+  return shikiVisitedLocations(s,actor).filter(id=>id!==from&&getEnabledLocations(s.map,s.locationConfig).some(l=>l.id===id)&&
+    !isMovementEdgeForbidden(s,actor,from,id)&&!movementLockAt(s,from,actor).blocksExit&&!movementLockAt(s,id,actor).blocksEntry&&
+    canOccupyLocationInState(s,{map:s.map,config:s.locationConfig,locationId:id as LocationId,movingPlayerId:actor,
+      occupyingPlayerIds:s.players.filter(q=>q.id!==actor&&q.status==='active'&&presentInExactField(s,q.id,q.locationId,id as LocationId)).map(q=>q.id),
+      ...(s.ruleOverrides?{ruleOverrides:s.ruleOverrides}:{})})&&quoteAmakusaVoluntaryEntry(s,actor,id,actor)?.affordable!==false);
+}
+function shikiFlashHand(s:GameState,actor:string,abilityId:string,event:AbilityEvent|undefined):string[]{
+  const r=runtime(s),p=player(s,actor);
+  if(r.preventEffects||p.status!=='active'||p.masterCardId!==SHIKI_MASTER||!event||event.type!=='after_controller_enters_location'||
+     !event.locationChanged||!event.playerId||!event.locationId||!doHasProcessedEvent(r.processedEvents,event.id))return [];
+  if(abilityId===SHIKI_IMPULSE){
+    if(p.locationId!==event.locationId||!shikiCapturedPlayers(s,actor,true).includes(event.playerId)||doHasProcessedEvent(r.processedEvents,shikiImpulseUseProof(actor,event.id)))return [];
+  }else if(abilityId===SHIKI_SPIDER){
+    if(event.playerId!==actor||!doHasProcessedEvent(r.processedEvents,shikiOwnMoveProof(actor,event.id,s.round.roundNumber,nativeRoundAttempt(s))))return [];
+  }else return [];
+  return s.cards.filter(c=>c.zone==='hand'&&isShikiStock(s,c,actor)&&r.pack.cards[c.definitionId]?.abilities.some(a=>a.id===abilityId&&isShikiAbility(a,c.definitionId))&&
+    !cardTextSuppressionSource(s,c.instanceId)&&canPlayEffectCardCandidate(s,actor,c.instanceId,['hand'])).map(c=>c.instanceId).sort();
+}
+function recordShikiOwnMove(s:GameState,actor:string,eventId:string):void{
+  const p=s.players.find(p=>p.id===actor);
+  if(p?.masterCardId===SHIKI_MASTER&&p.status==='active'&&p.seat===s.round.prioritySeat&&phase(s)==='action')
+    appendProcessedKey(runtime(s).processedEvents,shikiOwnMoveProof(actor,eventId,s.round.roundNumber,nativeRoundAttempt(s)));
+}
+function shikiBattleCapturedOpponents(s:GameState,actor:string):string[]{
+  const captured=new Set(shikiCapturedPlayers(s,actor));return battleCloseDrawPlayOpponentIds(s,actor).filter(id=>captured.has(id));
+}
+function shikiDrawPlayCandidate(s:GameState,ctx:EffectContext):string|undefined{
+  const start=shikiDrawStart(s,ctx),draw=start&&shikiActualBaseDraw(s,start),physical=draw&&s.cards.find(c=>c.instanceId===draw.cardInstanceId);
+  return physical?.zone==='hand'&&physical.ownerPlayerId===ctx.controllerId&&physical.controllerPlayerId===ctx.controllerId&&canPlayEffectCardCandidate(s,ctx.controllerId,physical.instanceId,['hand'])?physical.instanceId:undefined;
+}
 function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if(a.id===SHIKI_DRAW){const src=s.cards.find(c=>c.instanceId===sourceId);return !!src&&isShikiAbility(a,src.definitionId)&&liveShikiAscension(s,src.controllerPlayerId,sourceId)&&phase(s)==='combat'&&event?.type==='controller_combat_action_window'&&/^phase-[1-9][0-9]*$/.test(event.id)&&doHasProcessedEvent(runtime(s).processedEvents,event.id)&&!cardTextSuppressionSource(s,sourceId)&&shikiBattleCapturedOpponents(s,src.controllerPlayerId).length>0&&!runtime(s).events.some(e=>e.type==='shiki_draw_started'&&e.sourceCardId===sourceId&&e.roundNumber===s.round.roundNumber&&e.details?.attempt===String(nativeRoundAttempt(s)));}
+  if(isShikiAbilityId(a.id)){const src=s.cards.find(c=>c.instanceId===sourceId);if(!src||!isShikiAbility(a,src.definitionId))return false;const ctx=context(s,sourceId,a.id,event);if(a.id===SHIKI_DIVISION&&!shikiDivisionOpponents(s,ctx).length)return false;if(a.id===SHIKI_WATER&&(!shikiWaterSpecials(s,ctx).length||!shikiWaterLocations(s,ctx).length))return false;}
+  if(a.id===SHIKI_IMPULSE||a.id===SHIKI_SPIDER){const src=s.cards.find(c=>c.instanceId===sourceId);if(!src||!isShikiAbility(a,src.definitionId))return false;const candidates=shikiFlashHand(s,src.controllerPlayerId,a.id,event);return a.id===SHIKI_IMPULSE?candidates[0]===sourceId:candidates.includes(sourceId);}
   if(isReinesCandidate(a)){
     const source=s.cards.find(c=>c.instanceId===sourceId);const ctx=context(s,sourceId,a.id,event);
     if(!reinesAbilitySource(s,source,a)||cardTextSuppressionSource(s,sourceId))return false;
@@ -8889,7 +8946,9 @@ function executeReactionCounterCapability(s: GameState, ctx: EffectContext, a: A
     controller.locationId = target;
     if(lastEntrySeal)processEvent(s,{id:nextId(s,'empty-seals-entry'),type:'after_controller_loses_all_command_seals',playerId:controller.id});
     recordMovementForAbilityRuntime(s, ctx.controllerId, from, target, false, true);
-    processEvent(s, { id: nextId(s, 'reaction-move'), type: 'after_controller_enters_location', playerId: ctx.controllerId, locationId: target, locationChanged: from !== target, preEntryEngagedPlayerIds: preEntry });
+    const shikiMoveEventId=nextId(s,'reaction-move');
+    if(from!==target&&isVoluntaryAbilityUse(a))recordShikiOwnMove(s,ctx.controllerId,shikiMoveEventId);
+    processEvent(s, { id: shikiMoveEventId, type: 'after_controller_enters_location', playerId: ctx.controllerId, locationId: target, locationChanged: from !== target, preEntryEngagedPlayerIds: preEntry });
     runtime(s).events.push({ type: 'reaction_counter_spent_for_movement', playerId: ctx.controllerId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, delta: -Number(effect.amount) }); return;
   }
   if (isAcceptedReactionCounterPlayTopAbility(a)) {
@@ -12482,7 +12541,7 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent, ope
       const allowsOpponentWinEvent = event.type === 'after_controller_wins_battle' &&
         (a.conditions.some(entry => entry.type === FACE_UP_OPPONENT_WON) ||
          (a.id===ROMULUS_VICTORY_ABILITY && isRomulusCapability(c.definitionId,a) && !!event.playerId && hasRome(s,event.playerId)));
-      if (event.type.startsWith('after_controller_') && event.playerId !== c.controllerPlayerId &&
+      if (event.type.startsWith('after_controller_') && event.playerId !== c.controllerPlayerId && a.id!==SHIKI_IMPULSE &&
         !allowsOpponentMovementEvent && !allowsOpponentWinEvent && a.id !== SION_LIBRARY_GAIN) continue;
       found.push({ cardInstanceId: c.instanceId, abilityId: a.id, controllerId: c.controllerPlayerId });
     }
@@ -13973,6 +14032,7 @@ function recordMovementForAbilityRuntime(s: GameState, playerId: string, from: s
     r.events.push({type:'injury_movement_mana_loss',playerId,sourceCardId:leg.instanceId,
       abilityId:FUJINO_INJURY_ABILITY,resource:'mana',before,after:mover.mana,delta:mover.mana-before});
   }
+  if(mover.masterCardId===SHIKI_MASTER)r.events.push({type:'shiki_location_visit',playerId,roundNumber:s.round.roundNumber,details:{fromLocationId:from,locationId:to,attempt:String(nativeRoundAttempt(s))}});
   if (!movementAlreadyLogged) pushDoNativeLog(s.log, { type: 'movement', message: `player:${playerId}:effect_move:${from}->${to}`, payload: { playerId, from, to, movementKind: 'effect', manaSpent: 0, roundNumber: s.round.roundNumber } });
 }
 function lifecycleTransitions(s: GameState) {
@@ -14728,6 +14788,74 @@ function activateTemporaryAttack(s: GameState, ctx: EffectContext, definitionId:
 }
 
 function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode): void {
+  if(effect.type==='shiki_stock'){
+    const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId),actor=ctx.controllerId,r=runtime(s),e=ctx.event;
+    if(!isShikiAbility(a,card(s,ctx.sourceCardId).definitionId)||!liveShikiAscension(s,actor,ctx.sourceCardId)||e?.type!=='after_master_ascension_unlocked'||e.playerId!==actor||e.sourceCardId!==ctx.sourceCardId||!doHasProcessedEvent(r.processedEvents,e.id)||
+       r.events.some(row=>row.type==='shiki_stock_committed'&&row.playerId===actor))return;
+    const stock=shikiRemainingStock(s,actor);
+    for(const id of stock)if(!moveCard(s,id,'deck',ctx)||card(s,id).zone!=='deck')reject('invalid_source','Shiki remaining stock transfer failed');
+    if(stock.length)shuffle(s,actor);
+    r.events.push({type:'shiki_stock_committed',playerId:actor,sourceCardId:ctx.sourceCardId,abilityId:SHIKI_ASC_STOCK,roundNumber:s.round.roundNumber,triggerEventId:e.id,visibility:actor,details:{stock:JSON.stringify(stock)}});
+    return;
+  }
+  if(effect.type==='shiki_draw_play'){
+    const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId),r=runtime(s),actor=ctx.controllerId,e=ctx.event,field=player(s,actor).locationId;
+    if(!field||!isShikiAbility(a,card(s,ctx.sourceCardId).definitionId)||!canActivate(s,ctx.sourceCardId,a,e)||!e)return;
+    const start:SafeEvent={type:'shiki_draw_started',playerId:actor,sourceCardId:ctx.sourceCardId,abilityId:SHIKI_DRAW,roundNumber:s.round.roundNumber,triggerEventId:e.id,visibility:actor,details:{attempt:String(nativeRoundAttempt(s)),field,targets:JSON.stringify(shikiBattleCapturedOpponents(s,actor))}};
+    r.events.push(start);appendProcessedKey(r.processedEvents,shikiDrawMarker(start));
+    const suffix=[{type:SHIKI_DRAW_FINISH}];
+    if(!drawCardsWithAutomaticRecycle(s,ctx,1,suffix))executeEffects(s,ctx,suffix);
+    return;
+  }
+  if(effect.type===SHIKI_DRAW_FINISH){
+    const plain={...ctx,selections:{}},actor=ctx.controllerId,start=shikiDrawStart(s,plain),r=runtime(s);
+    if(!start||!validShikiDrawParent(s,plain,[effect],s.round.roundNumber))reject('invalid_source','Invalid Shiki drawn-card continuation');
+    const draw=shikiActualBaseDraw(s,start),physical=draw&&s.cards.find(c=>c.instanceId===draw.cardInstanceId),eligible=shikiDrawPlayCandidate(s,ctx),chosen=ctx.selections.shiki_draw_play_card;
+    const def=physical&&r.pack.cards[physical.definitionId],baseId=physical?.instanceId??'',definitionId=physical?.definitionId??'';
+    if(draw&&!physical)reject('invalid_source','Lost actual Shiki base draw');
+    if(eligible){if(chosen?.length!==1||chosen[0]!==eligible)reject('illegal_target','Select the actual newly drawn card');playBatch(s,actor,[{type:'play_card',cardInstanceId:eligible}],'effect',false,false,['hand']);}
+    else if(chosen?.length)reject('illegal_target','Drawn attack no longer legally playable');
+    const live=runtime(s);
+    if(physical&&def?.cardType!=='basic_attack')live.events.push({type:'shiki_damage_received',playerId:actor,sourceCardId:ctx.sourceCardId,abilityId:SHIKI_DRAW,delta:1,roundNumber:s.round.roundNumber,resultId:start.triggerEventId!,details:{attempt:String(nativeRoundAttempt(s))}});
+    const done:SafeEvent={...start,type:'shiki_draw_finished',details:{...start.details,baseId,definitionId,outcome:eligible?'played':physical?'blocked':'none'}};
+    live.events.push(done);appendProcessedKey(live.processedEvents,shikiDrawMarker(done));
+    return;
+  }
+  if(effect.type==='shiki_division'){
+    const actor=ctx.controllerId,op=ctx.selections.shiki_division_opponent, guesses=ctx.selections.shiki_division_guess,target=op?.[0],guess=guesses?.[0],p=player(s,actor),field=p.locationId;
+    if(!shikiCombatSource(s,ctx)||op?.length!==1||guesses?.length!==1||!target||!guess||!field||!shikiDivisionOpponents(s,ctx).includes(target)||!shikiGuessOptions(s).some(o=>o.id===guess))reject('illegal_target','Invalid Shiki division declaration');
+    const top=shikiTopCards(s,target)[0];if(!top)reject('illegal_target','No actual top card');
+    const physical=card(s,top),def=runtime(s).pack.cards[physical.definitionId] as ExecutableCardDefinition|undefined;
+    if(!def)reject('invalid_source','Unknown printed top card');
+    const shown=shikiGuessKey(def),round=s.round.roundNumber,attempt=nativeRoundAttempt(s),resultId=nextId(s,'shiki-division');
+    recordCardExposure(s,top,'public',[],true);
+    appendProcessedKey(runtime(s).processedEvents,shikiDivisionProof(actor,ctx.sourceCardId,round,attempt,target,field,top,def.id,guess,shown,resultId));
+    runtime(s).events.push({type:'shiki_damage_received',playerId:actor,sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,delta:1,roundNumber:round,resultId,details:{attempt:String(attempt)}});
+    runtime(s).events.push({type:'shiki_division_committed',playerId:actor,sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,cardInstanceId:top,battlefieldId:field,roundNumber:round,resultId,
+      details:{targetId:target,definitionId:def.id,guess,shown,attempt:String(attempt)}});
+    if(guess===shown){const before=runtime(s).effectDefeats?.length??0;recordDirectEffectDefeat(s,ctx,field as LocationId,[target]);const fact=runtime(s).effectDefeats?.[before];if(fact)appendProcessedKey(runtime(s).processedEvents,settledDefeatWitness(fact));}
+    return;
+  }
+  if(effect.type==='shiki_water'){
+    const cards=ctx.selections.shiki_water_special,locations=ctx.selections.shiki_water_location,cid=cards?.[0],destination=locations?.[0];
+    if(!shikiCombatSource(s,ctx)||cards?.length!==1||locations?.length!==1||!cid||!destination||!shikiWaterSpecials(s,ctx).includes(cid)||!shikiWaterLocations(s,ctx).includes(destination))reject('illegal_target','Invalid Shiki Water Moon');
+    const from=player(s,ctx.controllerId).locationId;
+    recordCardExposure(s,cid,'public',[],true);
+    // The exact ordinary voluntary ability movement gate still owns cost/occupation/entry prompts.
+    resolveEffect(s,ctx,{type:'move_player',to:'shiki_water_location'});
+    if(from!==destination&&player(s,ctx.controllerId).locationId===destination)installTargetedTotalPower(s,ctx,[ctx.controllerId],3);
+    return;
+  }
+  if(effect.type==='shiki_impulse'||effect.type==='shiki_spider'){
+    const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId),ids=shikiFlashHand(s,ctx.controllerId,a.id,ctx.event);
+    if(!isShikiAbility(a,card(s,ctx.sourceCardId).definitionId)||!ctx.event)return;
+    const picked=a.id===SHIKI_IMPULSE?ctx.selections.shiki_impulse_card?.[0]:ctx.sourceCardId;
+    if(!ids.length)return; // live shared gate cannot force an illegal attack or deadlock
+    if(!picked||!ids.includes(picked)||a.id===SHIKI_IMPULSE&&ctx.selections.shiki_impulse_card?.length!==1)reject('illegal_target','Invalid Shiki flash attack selection');
+    playBatch(s,ctx.controllerId,[{type:'play_card',cardInstanceId:picked}],'effect',false,false,['hand']);
+    if(a.id===SHIKI_IMPULSE)appendProcessedKey(runtime(s).processedEvents,shikiImpulseUseProof(ctx.controllerId,ctx.event.id));
+    return;
+  }
   if(effect.type==='shiki_capture'){
     const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId),plan=shikiCapturePlan(s,ctx),discard=ctx.selections.shiki_capture_discard,ordered=ctx.selections.shiki_capture_order??[];
     if(!plan?.target||!isShikiAbility(a,card(s,ctx.sourceCardId).definitionId)||discard===undefined||ordered.length!==plan.remaining.length||
@@ -18588,7 +18716,9 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         if(lastEntrySeal)processEvent(s,{id:nextId(s,'empty-seals-entry'),type:'after_controller_loses_all_command_seals',playerId:mover.id});
         recordMovementForAbilityRuntime(s, mover.id, from, destination,false,false,ctx.abilityId==='basic.surveil.battle-dash');
         if(retained!==undefined)retainTerrainBase(s,mover.id,destination,retained);
-        processEvent(s, { id: nextId(s, 'enter-location'), type: 'after_controller_enters_location', playerId: mover.id, locationId: destination, locationChanged: from !== destination, preEntryEngagedPlayerIds: preEntry });
+        const shikiMoveEventId=nextId(s,'enter-location');
+        if(from!==destination&&ownVoluntary)recordShikiOwnMove(s,mover.id,shikiMoveEventId);
+        processEvent(s, { id: shikiMoveEventId, type: 'after_controller_enters_location', playerId: mover.id, locationId: destination, locationChanged: from !== destination, preEntryEngagedPlayerIds: preEntry });
 
       }
       recordBinding(ctx, effect, movedIds.length, movedIds);
@@ -19888,6 +20018,33 @@ function findPendingTargetRestoreSpec(
       return {target:a.targets[1]!,candidates:plan.deck,min:selected.length,max:selected.length,remainingEffects:effects};
     return;
   }
+  if(a.id===SHIKI_DRAW&&effects[0]?.type===SHIKI_DRAW_FINISH){
+    if(ctx.selections.shiki_draw_play_card!==undefined||!validShikiDrawParent(s,ctx,effects,s.round.roundNumber))return;
+    const id=shikiDrawPlayCandidate(s,ctx);return id?{target:a.targets[0]!,candidates:[id],min:1,max:1,remainingEffects:effects}:undefined;
+  }
+  if(a.id===SHIKI_DIVISION&&effects[0]?.type==='shiki_division'){
+    if(!shikiCombatSource(s,ctx))return;
+    const opponents=shikiDivisionOpponents(s,ctx),op=ctx.selections.shiki_division_opponent;
+    if(op===undefined)return opponents.length?{target:a.targets[0]!,candidates:opponents,min:1,max:1,remainingEffects:effects}:undefined;
+    if(op.length!==1||!op[0]||!opponents.includes(op[0]))return;
+    if(ctx.selections.shiki_division_guess===undefined){const options=shikiGuessOptions(s);return {target:{...a.targets[1]!,options},candidates:options.map(o=>o.id),min:1,max:1,remainingEffects:effects};}
+    return;
+  }
+  if(a.id===SHIKI_WATER&&effects[0]?.type==='shiki_water'){
+    if(!shikiCombatSource(s,ctx))return;
+    const special=shikiWaterSpecials(s,ctx),locations=shikiWaterLocations(s,ctx),sel=ctx.selections.shiki_water_special;
+    if(!special.length||!locations.length)return;
+    if(sel===undefined)return {target:a.targets[0]!,candidates:special,min:1,max:1,remainingEffects:effects};
+    if(sel.length!==1||!sel[0]||!special.includes(sel[0]))return;
+    if(ctx.selections.shiki_water_location===undefined)return {target:a.targets[1]!,candidates:locations,min:1,max:1,remainingEffects:effects};
+    return;
+  }
+  if(a.id===SHIKI_IMPULSE&&effects[0]?.type==='shiki_impulse'){
+    if(!isShikiAbility(a,card(s,ctx.sourceCardId).definitionId)||ctx.selections.shiki_impulse_card!==undefined)return;
+    const eligible=shikiFlashHand(s,ctx.controllerId,a.id,ctx.event);
+    if(!eligible.length)return;
+    return {target:a.targets[0]!,candidates:eligible,min:1,max:1,remainingEffects:effects};
+  }
   if(a.id===SHIKI_CAPTURE&&effects[0]?.type==='shiki_capture'){
     if(!isShikiAbility(a,card(s,ctx.sourceCardId).definitionId))return;
     const plan=shikiCapturePlan(s,ctx);if(!plan)return;
@@ -20321,7 +20478,7 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
   // Reject malformed nested decision records before any reader dereferences them.
   const paymentParent=s.abilityRuntime?.pendingDecision?.sharedAttackPayment?.previousDecision;
   if(paymentParent!==undefined&&!hasPendingDecisionReadShape(paymentParent))return false;
-  if(!validMealHistory(s)||!validReinesHistory(s)||!validShikiOpeningHistory(s)||!validShikiCaptureHistory(s))return false;
+  if(!validMealHistory(s)||!validReinesHistory(s)||!validShikiOpeningHistory(s)||!validShikiCaptureHistory(s)||!validShikiAdditionalHistory(s))return false;
   if(!validColdStorageForRestore(s,d=>d.target.id===AMAKUSA_ENTRY_TARGET&&validBitenPaymentDecision(s,d)))return false;
   if(!validParvatiTrishulaHistory(s,d=>validBitenPaymentDecision(s,d))||!validParvatiDrawHistory(s)||!validParvatiAroundHistory(s))return false;
   if(!validLionKingRemovalHistory(s)||!validLionKingBlessingHistory(s))return false;
@@ -21523,6 +21680,7 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
     if (interaction.kind === 'automatic_recycle_keep_v1') {
       if (decision.context.abilityId===TURNING_FORTUNE_ACTION && !turningFortuneRecycleValid(s,decision)) return false;
       if(decision.context.abilityId===PARVATI_DRAW&&!validParvatiDrawParent(s,decision.context,decision.remainingEffects,s.round.roundNumber))return false;
+      if(decision.context.abilityId===SHIKI_DRAW&&!validShikiDrawParent(s,decision.context,decision.remainingEffects,s.round.roundNumber))return false;
       if(interaction.drawChain ? !validOrdinaryDrawRecycle(s,decision) : ownerDeckGrantRecycleCandidate(s,decision) && !ownerDeckGrantRecycleValid(s,decision)) return false;
       if(!validShiftedRefillState(s)||hasShiftedRefillInProgress(s)&&!activeShiftedRefillPending(s,decision)) return false;
       const candidates = s.cards.filter(card => card.ownerPlayerId === interaction.controllerId && card.zone === 'discard').map(card => card.instanceId);
@@ -24673,6 +24831,7 @@ function executeResolutionEffects(s: GameState, ctx: EffectContext, effects: Rul
           if(lastEntrySeal)processEvent(state,{id:nextId(state,'empty-seals-entry'),type:'after_controller_loses_all_command_seals',playerId});
           recordMovementForAbilityRuntime(state, playerId, fromLocationId, toLocationId);
           const enterEventId = nextId(state, 'enter-location');
+          if(playerId===ctx.controllerId&&isVoluntaryAbilityUse(movementAbility))recordShikiOwnMove(state,playerId,enterEventId);
           processEvent(state, { id: enterEventId, type: 'after_controller_enters_location', playerId, locationId: toLocationId, locationChanged: true, preEntryEngagedPlayerIds: preEntry });
           return { fromLocationId, toLocationId, movedCount: 1, emittedEventIds: [enterEventId] };
         },
@@ -30167,7 +30326,7 @@ function dispatchCollectedTrigger(s:GameState,t:TriggeredAbility,event:AbilityEv
     const interaction = classifyAbilityInteraction(a);
     if (interaction.kind === 'response_window') {
       const groupId = str(a.limit.groupId);
-      const key = `${event.id}:${t.controllerId}:${groupId || a.id}`;
+      const key = `${event.id}:${t.controllerId}:${groupId || (a.id===SHIKI_SPIDER?a.id+':'+t.cardInstanceId:a.id)}`;
       let w = runtime(s).responseWindows.find(w => w.id === key);
       if (!w) {
         w = { id: key, kind: groupId ? 'choose_unique_trigger' : 'response', controllerId: t.controllerId,
@@ -31209,6 +31368,11 @@ function projectPlayerTokens(s: GameState, playerId: PlayerId, viewerId: PlayerI
       ...(currentX!==undefined ? {indiaEra:{age:india.age,size:india.size,currentX}} : {}),
       summaryZh:'\u65f6\u4ee3 '+india.age+' | \u89c4\u6a21 '+india.size});
   }
+  if(s.players.some(p=>p.id===playerId&&p.masterCardId===SHIKI_MASTER)){
+    const damage=shikiDamage(s,playerId),captured=shikiCapturedPlayers(s,playerId),current=shikiCapturedPlayers(s,playerId,true);
+    if(damage)tokens.push({id:'shiki.damage',labelZh:'损伤',stacks:damage,tone:'debuff',visibility:'public',cleanup:'permanent',summaryZh:'第9和11回合开始时等量失去战果'});
+    if(captured.length)tokens.push({id:'shiki.capture',labelZh:'捕捉',stacks:captured.length,tone:'neutral',visibility:'public',cleanup:'permanent',relatedPlayerIds:captured,summaryZh:'本局已捕捉玩家；本回合 '+current.length+' 名'});
+  }
   if (viewerId === playerId) {
     for (const injury of FUJINO_INJURIES) {
       const fid = 'fujino.injury.' + injury.id;
@@ -31984,7 +32148,9 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         recordMovementForAbilityRuntime(s, playerId, from, command.locationId, true);
         const firstMove=firstNormalMoveEvent(s,playerId);
         if(firstMove)processEvent(s,firstMove);
-        processEvent(s, { id: nextId(s, 'enter-location'), type: 'after_controller_enters_location', playerId, locationId: command.locationId, locationChanged: from !== command.locationId, preEntryEngagedPlayerIds: preEntry });
+        const shikiMoveEventId=nextId(s,'enter-location');
+        if(from!==command.locationId)recordShikiOwnMove(s,playerId,shikiMoveEventId);
+        processEvent(s, { id: shikiMoveEventId, type: 'after_controller_enters_location', playerId, locationId: command.locationId, locationChanged: from !== command.locationId, preEntryEngagedPlayerIds: preEntry });
       } else if (command.type === 'skip_normal_move') {
         writeActionTurn(s, playerId, { ...turn, movement: 'skipped' });
       } else {

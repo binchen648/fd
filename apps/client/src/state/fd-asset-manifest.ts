@@ -7,6 +7,7 @@ export const fdRealAssetManifest = {
     "master.kirei": "/assets/fd/real/chm-used/masters/master-kirei/00.png",
     "master.jinako": "/assets/fd/real/chm-used/masters/master-jinako/00.png",
     "master.reines": "/assets/fd/real/chm-used/masters/master-reines/00.png",
+    "master.shiki-nanaya": "/assets/fd/real/chm-used/masters/master-shiki-nanaya/00.png",
     "master.shishigou": "/assets/fd/real/chm-used/masters/master-shishigou/00.png",
     "master.artoira": "/assets/fd/real/chm-used/masters/master-artoira/00.png",
     "master.shirou-meal": "/assets/fd/real/chm-used/masters/master-shirou-meal/00.png",
@@ -309,6 +310,15 @@ export const fdRealAssetManifest = {
     "master.kirei.skill.ascension": "/assets/fd/real/chm-used/masters/master-kirei/04.png",
     "master.jinako.overview": "/assets/fd/real/chm-used/masters/master-jinako/00.png",
     "master.reines.overview": "/assets/fd/real/chm-used/masters/master-reines/00.png",
+    "master.shiki-nanaya.overview": "/assets/fd/real/chm-used/masters/master-shiki-nanaya/00.png",
+    "master.shiki-nanaya.skill.s1": "/assets/fd/real/chm-used/masters/master-shiki-nanaya/00.png",
+    "master.shiki-nanaya.skill.s1a": "/assets/fd/real/chm-used/masters/master-shiki-nanaya/00.png",
+    "master.shiki-nanaya.skill.s1b": "/assets/fd/real/chm-used/masters/master-shiki-nanaya/00.png",
+    "master.shiki-nanaya.skill.s2": "/assets/fd/real/chm-used/masters/master-shiki-nanaya/01.png",
+    "master.shiki-nanaya.deck.flash-sheath": "/assets/fd/real/chm-used/masters/master-shiki-nanaya/02.png",
+    "master.shiki-nanaya.deck.flash-step": "/assets/fd/real/chm-used/masters/master-shiki-nanaya/03.png",
+    "master.shiki-nanaya.command-spell": "/assets/fd/real/chm-used/masters/master-shiki-nanaya/04.png",
+    "master.shiki-nanaya.skill.ascension": "/assets/fd/real/chm-used/masters/master-shiki-nanaya/05.png",
     "master.reines.skill.s1": "/assets/fd/real/chm-used/masters/master-reines/00.png",
     "master.reines.skill.trimmau-slash": "/assets/fd/real/chm-used/masters/master-reines/01.png",
     "master.reines.skill.trimmau-confession": "/assets/fd/real/chm-used/masters/master-reines/02.png",
@@ -468,6 +478,7 @@ export const fdRealAssetManifest = {
     "event.waxing_moon_ritual.keian_ceremony": "/assets/fd/real/chm-used/events/waxing-moon-ritual/keian-ceremony.png"
   },
   "sources": {
+    "master.shiki-nanaya": {"htmPath":"chm-extract/远野志贵.htm","copied":["/assets/fd/real/chm-used/masters/master-shiki-nanaya/00.png","/assets/fd/real/chm-used/masters/master-shiki-nanaya/01.png","/assets/fd/real/chm-used/masters/master-shiki-nanaya/02.png","/assets/fd/real/chm-used/masters/master-shiki-nanaya/03.png","/assets/fd/real/chm-used/masters/master-shiki-nanaya/04.png","/assets/fd/real/chm-used/masters/master-shiki-nanaya/05.png"],"missing":[]},
     "master.reines": {"htmPath":"chm-extract/莱妮丝·阿奇佐尔缇.htm","copied":["/assets/fd/real/chm-used/masters/master-reines/00.png","/assets/fd/real/chm-used/masters/master-reines/01.png","/assets/fd/real/chm-used/masters/master-reines/02.png","/assets/fd/real/chm-used/masters/master-reines/03.png","/assets/fd/real/chm-used/masters/master-reines/04.png","/assets/fd/real/chm-used/masters/master-reines/05.png"],"missing":[]},
     "master.shirou-meal": {
       "htmPath": "Fate_Domination-developer-edition#master.shirou-meal",
