@@ -166,7 +166,7 @@ function makeBillyS1Archive() {
 }
 
 function setup(p1Mana = 5, hiddenAgilityCount = 3) {
-  const session = createMatchSession({ restorePackKind: 'trusted_authoring_fixture', seed: 20261125, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'] });
+  const session = createMatchSession({ restorePackKind: 'trusted_authoring_fixture', seed: 20261125, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], preserveRosterOrder: true, startingMasterIds: ['master.shirou-meal','master.tokiomi','master.ryuunosuke','master.sion','master.roche','master.fujino','master.caules-yggdmillennia'], startingServantIds: ['servant.billy','servant.hassanhf','servant.benkei','servant.euryale','servant.nero','servant.enkidu','servant.vlad'] });
   const state = session.state;
   const loaded = loadAuthoringJson(makeBillyS1Archive());
   expect(loaded.report).toEqual([]);
