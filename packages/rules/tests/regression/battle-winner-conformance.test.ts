@@ -160,3 +160,15 @@ describe("Battle Winner conformance Gate B", () => {
     });
   });
 });
+
+it('freezes why a stronger seat cannot win and why two eligible players share victory',()=>{
+  const state=setupBattleWinnerScenario();
+  const battle=rules.resolveBattlefield(state,{battlefieldId:'shinto',participants:[
+    {playerId:'p1',totalPower:5},{playerId:'p2',totalPower:5},{playerId:'p3',totalPower:19}
+  ]}).nextState.battleResults.at(-1)!;
+  expect(battle.verdicts).toEqual(expect.arrayContaining([
+    expect.objectContaining({playerId:'p3',kind:'cannot_win'}),
+    expect.objectContaining({playerId:'p1',kind:'highest_tie'}),
+    expect.objectContaining({playerId:'p2',kind:'highest_tie'}),
+  ]));
+});

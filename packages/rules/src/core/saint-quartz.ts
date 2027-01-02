@@ -60,6 +60,7 @@ export const MASTER_SAINT_QUARTZ_RATING: Readonly<Record<string, number>> = {
   'master.shirou-meal': 7,
   'master.shishigou': 4,
   'master.reines': 1,
+  'master.rani': 3,
   'master.kariya': 2,
 };
 

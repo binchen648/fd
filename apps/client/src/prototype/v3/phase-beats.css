@@ -67,3 +67,10 @@
   padding-inline: 10px;
   font-size: 14px;
 }
+
+.fd-beat[data-impact=true] {
+  border-color: #cca86c;
+  background: linear-gradient(105deg,#332539,#101827 68%);
+  box-shadow: inset 3px 0 #f4ca79, 0 4px 18px #03091580;
+}
+.fd-beat[data-impact=true] strong { color:#ffe1a4; }

@@ -95,6 +95,9 @@ describe.each([hassan,stheno])('Carmilla response to actual authored $id Presenc
     expect(settled.battleResults).toHaveLength(1);
     expect(settled.battleResults[0]!.winnerPlayerIds).toEqual([accept?'p1':'p2']);
     expect(settled.battleResults[0]!.presenceConcealmentDefeatedPlayerIds).toEqual(accept?undefined:['p1']);
+    const reasons=settled.battleResults[0]!.verdicts??[];
+    expect(reasons.some(row=>row.kind==='presence'&&row.playerId==='p1')).toBe(!accept);
+    expect(JSON.stringify(reasons)).not.toContain(producerId);
     expect(settled.abilityRuntime!.pendingPresenceConcealmentDefeats).toHaveLength(0);
     expect(settled.abilityRuntime!.effectDefeats).toEqual([expect.objectContaining({round:1,battlefieldId,controllerId:'p2',abilityId,sourceCardId:producerId,targetPlayerIds:['p1']})]);
     expect(effectDefeatedPlayerIds(settled,battlefieldId)).toEqual(accept?[]:['p1']);

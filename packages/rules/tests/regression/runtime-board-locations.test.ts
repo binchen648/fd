@@ -101,6 +101,11 @@ it('distinguishes omitted contribution from disabled base and hidden events, pre
   const p=event('event.witch_on_the_holy_night.road_home');
   m.state.eventPlacements=[p];
   expect(view(m).miyama_town!.terrain![0]).toMatchObject({occupantId:'p1',omitPower:true,baseDisabled:false,contribution:0});
+  for (const viewer of ['p1','p2','spectator:trace']) {
+    const trace=m.projectToClientState(viewer).view.battlePowerBreakdownsByPlayer?.p1;
+    expect(trace?.terrainOmittedBy).toEqual({name:'归家之路'});
+    expect(trace?.modifiers.filter(row=>row.source==='location'&&row.label.includes('terrain'))).toEqual([]);
+  }
   m.state.eventPlacements=[event('event.midsummer.seaside_corner_racer')];
   expect(view(m).miyama_town!.terrain![0]).toMatchObject({baseDisabled:true,adjustedBase:0,omitPower:false});
   m.state.eventPlacements=[{...event('event.midsummer.sea_flier'),challengedByPlayerIds:['p2']}];

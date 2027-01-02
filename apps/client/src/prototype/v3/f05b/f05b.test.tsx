@@ -474,3 +474,9 @@ describe('F05-B 8.2 & 8.4 — U-02 Tokens, Card-Attached Tokens, Target Guard & 
     expect(tokenValue(normalized[4]!)).toBe('-1');
   });
 });
+
+it('shows the number of effective defeats even though the status is a single token',()=>{
+  const token=normalizeProjectedTokens([{id:'status.effect_defeat',labelZh:'败北',tone:'debuff',
+    cleanup:'expire_at_round_end',visibility:'public',stacks:1,defeatLayers:2}])![0]!;
+  expect(tokenValue(token)).toBe('×2');
+});

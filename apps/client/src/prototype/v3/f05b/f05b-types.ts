@@ -174,7 +174,10 @@ function parseSingleToken(raw: unknown): ProjectedPlayerToken | null {
   return {
     id: raw.id,
     labelZh: echo ? '分身' : raw.id === streakId ? '连打' : effectText(raw.labelZh, raw.tone === 'buff' ? '增益' : raw.tone === 'debuff' ? '减益' : '状态'),
-    stacks: echo ? raw.stacks : Math.floor(raw.stacks),
+    // Normalize the displayed count here so the badge, accessible label and animation agree.
+    stacks: (raw.id==='status.effect_defeat'||raw.id==='olga.return_silence_defeat') &&
+      typeof raw.defeatLayers==='number' && Number.isSafeInteger(raw.defeatLayers) && raw.defeatLayers>0
+      ? raw.defeatLayers : echo ? raw.stacks : Math.floor(raw.stacks),
     tone: raw.tone as TokenTone,
     visibility: raw.visibility as TokenVisibility,
     cleanup: raw.cleanup as TokenCleanup,
