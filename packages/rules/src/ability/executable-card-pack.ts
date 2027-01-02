@@ -1,3 +1,4 @@
+import {isArcueidAbility,isArcueidCandidate,ARCUEID_MASTER} from './arcueid-contract';
 import {isKariyaAbility,isKariyaCandidate,KARIYA_MASTER} from "./kariya-contract";
 import { isReinesAbility, isReinesCandidate, REINES_MASTER } from "./reines-contract";
 import { isMealAbility,isMealCandidate,MEAL_MASTER } from "./shirou-meal-contract";
@@ -641,6 +642,7 @@ function validateAbilityTargetReferences(card: ExecutableCardDefinition, cards: 
 }
 
 function validateAbilityResolutionDataFlow(card: ExecutableCardDefinition, cards: Record<string, ExecutableCardDefinition>): void {
+  if(card.abilities.some(isArcueidCandidate)&&(card.ownerId!==ARCUEID_MASTER||!card.abilities.filter(isArcueidCandidate).every(a=>isArcueidAbility(a,card.id))))throw Error('Invalid exact Arcueid source contract: '+card.id);
   if(card.abilities.some(isKariyaCandidate)&&(card.ownerId!==KARIYA_MASTER||!card.abilities.filter(isKariyaCandidate).every(a=>isKariyaAbility(a,card.id))))throw Error("Invalid exact Kariya source contract: "+card.id);
   if(card.abilities.some(isReinesCandidate) && (card.ownerId!==REINES_MASTER || !card.abilities.filter(isReinesCandidate).every(a=>isReinesAbility(a,card.id))))throw Error("Invalid exact Reines source contract: "+card.id);
   if(card.abilities.some(isMealCandidate) && (card.ownerId!==MEAL_MASTER || !card.abilities.filter(isMealCandidate).every(a=>isMealAbility(a,card.id))))throw Error("Invalid exact meal source contract: "+card.id);

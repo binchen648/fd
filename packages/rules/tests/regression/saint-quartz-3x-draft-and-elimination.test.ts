@@ -31,6 +31,7 @@ describe('3X Saint Quartz draft & pseudo-VP elimination', () => {
     expect(getMasterSaintQuartz('master.kirei')).toBe(3);
     expect(getMasterSaintQuartz('master.julius')).toBe(4);
     expect(getMasterSaintQuartz('master.rani')).toBe(3);
+    expect(getMasterSaintQuartz('master.arcueid')).toBe(4);
     expect(getMasterSaintQuartz('master.unknown-fallback')).toBe(4);
   });
 

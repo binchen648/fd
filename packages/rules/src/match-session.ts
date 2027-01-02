@@ -7415,7 +7415,8 @@ export class MatchSession {
             throw new Error('Invalid starting Alien God apostle registration');
           const reinesStock = character===pairing.master && pairing.master.id==='master.reines' && ['master.reines.skill.trimmau-slash','master.reines.skill.trimmau-confession','master.reines.skill.trimmau-wings'].includes(card.id);
           const kariyaStock = character===pairing.master && pairing.master.id==='master.kariya' && ['master.kariya.skill.s3','master.kariya.skill.s4'].includes(card.id);
-          const zoneName = openingApostle ? 'skill' : reinesStock||kariyaStock ? 'outside_game' : card.initialZone;
+          const arcueidStock = character===pairing.master && pairing.master.id==='master.arcueid' && ['master.arcueid.skill.s2','master.arcueid.skill.s3'].includes(card.id);
+          const zoneName = openingApostle ? 'skill' : reinesStock||kariyaStock||arcueidStock ? 'outside_game' : card.initialZone;
           if (!zoneName) continue;
           const instanceId = `${pairing.playerId}-${card.id}`;
           const replacementId=sionMashStartingReplacement(pack,pairing.master.id,pairing.servant.id,card.id);
