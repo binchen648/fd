@@ -1,0 +1,389 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "master_skill_card_archive",
+  "id": "master.rani",
+  "name": "拉尼VIII",
+  "class": "Master",
+  "publicInformation": {
+    "type": "master_package",
+    "initialMana": 4
+  },
+  "cards": [
+    {
+      "id": "master.rani.skill.s1",
+      "name": "占星术",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.rani"
+      },
+      "printedText": "占星术-你可以查看被烧毁的局势牌。当一张非高潮局势牌将要生效时，将其烧毁。然后你放置一张被烧毁的局势牌。\n在第四回合结束后，获得两张【预言】并立即使用。",
+      "cardFace": {
+        "typeLabel": "御主技能",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "rani.astrology",
+          "kind": "passive",
+          "printedClause": "占星术-你可以查看被烧毁的局势牌。当一张非高潮局势牌将要生效时，将其烧毁。然后你放置一张被烧毁的局势牌。\n在第四回合结束后，获得两张【预言】并立即使用。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "rani_native",
+              "operation": "astrology"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "limit": {},
+          "visibility": {},
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/拉尼VIII.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_173622_563.png",
+        "imageIndex": 0,
+        "imageSha256": "81b4974b10cfdfc6747d4c78781b8ebd7038f58b4b86c238d3ea21333be5f5e2",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.rani.skill.s2",
+      "name": "天从人愿",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.rani"
+      },
+      "printedText": "选择你的一名对手。\n每次该玩家从淘汰中幸存，你得到2战果。",
+      "cardFace": {
+        "typeLabel": "御主技能",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "rani.survival",
+          "kind": "passive",
+          "printedClause": "选择你的一名对手。\n每次该玩家从淘汰中幸存，你得到2战果。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "rani_native",
+              "operation": "survival"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "limit": {},
+          "visibility": {},
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/拉尼VIII.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_173627_475.png",
+        "imageIndex": 1,
+        "imageSha256": "ddf14aa981f74f09a27148dd4c93192db673424da62d6178a99ec18237e35425",
+        "reviewedAgainstImage": true
+      },
+      "initialPlacement": "outside_game"
+    },
+    {
+      "id": "master.rani.skill.s3",
+      "name": "一语成谶",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.rani"
+      },
+      "printedText": "选择一位对手，如果他是第一轮被淘汰的玩家，你获得6点战果。",
+      "cardFace": {
+        "typeLabel": "御主技能",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "rani.first-elimination",
+          "kind": "passive",
+          "printedClause": "选择一位对手，如果他是第一轮被淘汰的玩家，你获得6点战果。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "rani_native",
+              "operation": "first-elimination"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "limit": {},
+          "visibility": {},
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/拉尼VIII.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_173632_642.png",
+        "imageIndex": 2,
+        "imageSha256": "3e0735460f8a59f2190bd8bf1cc87edf4db4a4e44e96812c9b40a03c460078fc",
+        "reviewedAgainstImage": true
+      },
+      "initialPlacement": "outside_game"
+    },
+    {
+      "id": "master.rani.command-spell",
+      "name": "令咒",
+      "cardType": "command_spell",
+      "printedText": "行动阶段：获得4魔力。\n行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。\n行动阶段：从新都或深山町移动至任意位置，无视交战状态。",
+      "cardFace": {
+        "cost": 0,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "command-spell.gain-mana",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：获得4魔力。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "effects": [
+            {
+              "type": "adjust_mana",
+              "amount": 4
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "command-spell.power-victory",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "creates": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "operation": "add",
+                "aggregate": "total",
+                "scope": {
+                  "subject": "controller"
+                },
+                "amount": 2,
+                "duration": "this_round"
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "record_master_directive",
+              "directive": "command_spell_victory_vp"
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "command-spell.free-move",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：从新都或深山町移动至任意位置，无视交战状态。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "targets": [
+            {
+              "id": "destination",
+              "type": "location",
+              "count": 1,
+              "constraints": [
+                {
+                  "type": "any_enabled_location"
+                },
+                {
+                  "type": "from_location_in",
+                  "locationIds": [
+                    "shinto",
+                    "miyama_town"
+                  ]
+                },
+                {
+                  "type": "ignore_engagement"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_player",
+              "to": "destination"
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "owner": {
+        "type": "master",
+        "id": "master.rani"
+      },
+      "source": {
+        "htmPath": "chm-extract/拉尼VIII.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_173639_218.png",
+        "imageIndex": 3,
+        "imageSha256": "1526d031a5c1341ce6ba92d574aa034bb8cf30d1227dd2f1fd26bba71cc683e4",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.rani.skill.ascension",
+      "name": "阿特拉斯院科研",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.rani"
+      },
+      "printedText": "解锁此技能后立刻获得数值等同于回合数的二倍减去当前存活玩家的战果并重新决定你的【预言】。\n在高潮回合，你从剩余的事件牌堆中选择放置新的事件牌。",
+      "cardFace": {
+        "typeLabel": "御主技能",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "rani.research",
+          "kind": "forced_trigger",
+          "printedClause": "解锁此技能后立刻获得数值等同于回合数的二倍减去当前存活玩家的战果并重新决定你的【预言】。\n在高潮回合，你从剩余的事件牌堆中选择放置新的事件牌。",
+          "activation": {
+            "trigger": "after_master_ascension_unlocked"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "rani_native",
+              "operation": "research"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "limit": {},
+          "visibility": {},
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/拉尼VIII.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_173645_786.png",
+        "imageIndex": 4,
+        "imageSha256": "a9ae660ea2e2eae4c53252ac4954fe726f135add7758d6d602324e5bdd247344",
+        "reviewedAgainstImage": true
+      },
+      "initialPlacement": "outside_game",
+      "ascensionSkill": true
+    }
+  ],
+  "sources": [
+    {
+      "id": "rani_chm_card_images",
+      "type": "chm_html",
+      "path": "chm-extract/拉尼VIII.htm"
+    }
+  ],
+  "sourcePolicy": {
+    "note": "Original images unchanged and individually SHA-bound. User ruling 2027-01-02: situation discard wording is burn; exactly two opening burned situations rotate, replaced original joins the pool after the choice."
+  }
+}

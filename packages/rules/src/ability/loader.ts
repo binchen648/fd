@@ -1,3 +1,4 @@
+import {RANI_MARKER,isRaniNativeMarker} from './rani-native';
 import { BABYLON_PAYMENT } from './pre-stage-payment-contract';
 import { MEAL_EFFECTS } from "./shirou-meal-contract";
 import {ASC_SOURCE,ASC_MARKER_EFFECT,isShishigouAscensionMarker,isShishigouReferenceAbility,COLD_SOURCE,COLD_EFFECT,COLD_REVEAL_EFFECT,isColdStorageAbility} from './shishigou-cold-storage';
@@ -1091,7 +1092,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   AUTOMATIC_RECYCLE_KEEP_GAIN_COUNTER_EFFECT, SPEND_COUNTER_IGNORE_BATTLE_LOSS_EFFECT,
   DISCARD_BASIC_REPLAY_COUNTER_EFFECT, PHYSICAL_CARD_REPLAY_GROWTH_EFFECT,
   SAME_LOCATION_MANA_SPEND_REWARD_EFFECT, SELF_MANA_OVERFLOW_POWER_CLOSE_EFFECT, OPPONENT_MANA_OVERFLOW_DEFEAT_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT,
-  UNCLAIMED_TERRAIN, TERRAIN_UPKEEP, MASTER_ASCENSION_UNLOCK_EFFECT, ARTOIRA_BASIC_EFFECT, ARTOIRA_CLIMAX_EFFECT, SAKURA_CHALICE_MARKER, SAKURA_CORROSION_MARKER, MAIYA_DESSERT_EFFECT, ROCHE_ASCENSION_EFFECT, SHINJI_GRAIL_MARKER, CIEL_DOCTRINE_MARKER, CIEL_STRENGTH_MARKER, NAMED_OPTIONAL_ATTACK, 'battery_access_marker', 'battery_workshop_available', 'battery_commit_use',
+  UNCLAIMED_TERRAIN, TERRAIN_UPKEEP, MASTER_ASCENSION_UNLOCK_EFFECT, ARTOIRA_BASIC_EFFECT, ARTOIRA_CLIMAX_EFFECT, SAKURA_CHALICE_MARKER, SAKURA_CORROSION_MARKER, MAIYA_DESSERT_EFFECT, ROCHE_ASCENSION_EFFECT, SHINJI_GRAIL_MARKER, CIEL_DOCTRINE_MARKER, CIEL_STRENGTH_MARKER, RANI_MARKER, NAMED_OPTIONAL_ATTACK, 'battery_access_marker', 'battery_workshop_available', 'battery_commit_use',
   'apply_defeat_status', 'flip_tengen_face', 'set_first_release_marker_face', 'claim_unowned_wheel', 'store_card_value', 'close_cards', 'copy_temporary_attack', 'create_temporary_attack',
   'replace_phase_abilities', 'schedule_at_player_action_end',
   'play_card_group',
@@ -3814,6 +3815,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           (str(root.id) !== 'master.shinji' || raw.initialPlacement !== 'outside_game' ||
            str(raw.cardType) !== 'master_skill' || !isShinjiGrailAbility(candidateAbility, cardId)))
         issue('shinjiGrailCore.gateway', 'Requires exact native Grail Core ability', id);
+      if(candidateAbility.effects.some(e=>e.type===RANI_MARKER) && (str(root.id)!=='master.rani'||!isInnateMasterAbilityAuthoringCard(raw as unknown as AuthoringCard)||!isRaniNativeMarker(candidateAbility,cardId)))issue('rani.native.gateway','Requires exact printed Rani native marker',id);
       if ((id===CIEL_DOCTRINE || candidateAbility.effects.some(e=>e.type===CIEL_DOCTRINE_MARKER)) && (cardId!==CIEL_DOCTRINE_CARD || str(root.id)!=='master.ciel' || !isInnateMasterAbilityAuthoringCard(raw as unknown as AuthoringCard) || !isCielDoctrine(candidateAbility))) issue('ciel.doctrine.gateway','Requires exact innate Ciel round earned VP observer',id);
       if ((id===CIEL_STRENGTH_TRAITS || candidateAbility.effects.some(e=>e.type===CIEL_STRENGTH_MARKER)) && (cardId!==CIEL_ASCENSION || str(root.id)!=='master.ciel' || raw.initialPlacement!=='outside_game' || !isInnateMasterAbilityAuthoringCard(raw as unknown as AuthoringCard) || !isCielStrengthTraits(candidateAbility))) issue('ciel.strengthTraits.gateway','Requires exact native Ciel ascension strength trait source',id);
       if(containsCielCremationMarker(candidateAbility)&&(cardId!=='master.ciel.skill.ascension'||str(root.id)!=='master.ciel'||raw.initialPlacement!=='outside_game'||!isInnateMasterAbilityAuthoringCard(raw as unknown as AuthoringCard)||!isCielAdditionalCremationMarker(candidateAbility))) issue('cielCremation.gateway','Requires exact native Ciel additional cremation source',id);

@@ -1,5 +1,6 @@
 export const fdRealAssetManifest = {
   "entities": {
+    "master.rani": "/assets/fd/real/chm-used/masters/master-rani/00.png",
     "master.leonardo": "/assets/fd/real/chm-used/masters/master-leonardo/00.png",
     "master.shiki-ryougi": "/assets/fd/real/chm-used/masters/master-shiki-ryougi/00.png",
     "master.roche": "/assets/fd/real/chm-used/masters/master-roche/00.png",
@@ -57,6 +58,12 @@ export const fdRealAssetManifest = {
     "servant.kintoki": "/assets/fd/real/chm-used/servants/servant-kintoki/00.png"
   },
   "cards": {
+    "master.rani.overview": "/assets/fd/real/chm-used/masters/master-rani/00.png",
+    "master.rani.skill.s1": "/assets/fd/real/chm-used/masters/master-rani/00.png",
+    "master.rani.skill.s2": "/assets/fd/real/chm-used/masters/master-rani/01.png",
+    "master.rani.skill.s3": "/assets/fd/real/chm-used/masters/master-rani/02.png",
+    "master.rani.command-spell": "/assets/fd/real/chm-used/masters/master-rani/03.png",
+    "master.rani.skill.ascension": "/assets/fd/real/chm-used/masters/master-rani/04.png",
     "master.roche.overview": "/assets/fd/real/chm-used/masters/master-roche/00.png",
     "master.roche.skill.s1": "/assets/fd/real/chm-used/masters/master-roche/00.png",
     "master.roche.skill.s1a": "/assets/fd/real/chm-used/masters/master-roche/00.png",
@@ -473,6 +480,11 @@ export const fdRealAssetManifest = {
     "master.artoira": {
       "htmPath": "owner-supplied-20261230-revised-collages",
       "copied": ["/assets/fd/real/chm-used/masters/master-artoira/00.png", "/assets/fd/real/chm-used/masters/master-artoira/01.png", "/assets/fd/real/chm-used/masters/master-artoira/02.png"],
+      "missing": []
+    },
+    "master.rani": {
+      "htmPath": "chm-extract/拉尼VIII.htm",
+      "copied": ["/assets/fd/real/chm-used/masters/master-rani/00.png", "/assets/fd/real/chm-used/masters/master-rani/01.png", "/assets/fd/real/chm-used/masters/master-rani/02.png", "/assets/fd/real/chm-used/masters/master-rani/03.png", "/assets/fd/real/chm-used/masters/master-rani/04.png"],
       "missing": []
     },
     "master.roche": {
