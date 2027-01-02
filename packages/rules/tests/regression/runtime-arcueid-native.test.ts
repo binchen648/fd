@@ -81,6 +81,8 @@ it('battle closes and draws actual recipient cards until first Basic joins, not 
  expect(s.abilityRuntime!.events.filter(e=>e.type===ARCUEID_FINISHED)).toHaveLength(2);
  expect(m.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:f.instanceId,abilityId:ARCUEID_RESPONSE}).ok).toBe(false);
  expect(validArcueidHistory(restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession()))).state)).toBe(true);
+ const intact=s.abilityRuntime!.events;s.abilityRuntime!.events=intact.filter(e=>e.type!==ARCUEID_FINISHED);
+ try{expect(()=>restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession())))).toThrow();}finally{s.abilityRuntime!.events=intact;}
 },30000);
 it('Moon Princess takes the same stock, blocks Fantasy, and increases Basic cost and power once',()=>{
  const m=room(),s=m.state;phaseIn(m,'advance');
@@ -170,6 +172,8 @@ it('with no drawable physical stock, closes the target and terminates without cr
  expect(s.abilityRuntime!.events.filter(e=>e.type===ARCUEID_FINISHED)).toHaveLength(1);
  expect(s.abilityRuntime!.cardState[target]?.active).toBe(false);expect(s.cards.length).toBe(before);expect(s.players.find(p=>p.id==='p2')!.mana).toBe(mana);
  expect(s.abilityRuntime!.pendingDecision).toBeUndefined();
+ const intact=s.abilityRuntime!.events;s.abilityRuntime!.events=intact.filter(e=>e.type!==ARCUEID_FINISHED);
+ try{expect(()=>restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession())))).toThrow();}finally{s.abilityRuntime!.events=intact;}
 },30000);
 it('an exhausted physical deck recycles the actual discarded Basic and joins it without payment or formal play',()=>{
  const m=room(),s=m.state,{source,target}=prepareFantasyTarget(m);
@@ -221,4 +225,25 @@ it('real active Emiya UBW blocks drawing but does not undo the legal Fantasy clo
  expect(s.abilityRuntime!.events.filter(e=>e.type===ARCUEID_DRAWN)).toHaveLength(0);
  expect(s.cards.filter(c=>c.ownerPlayerId==='p2'&&c.zone==='deck').map(c=>c.instanceId)).toEqual(before);
  expect(s.abilityRuntime!.events.filter(e=>e.type===ARCUEID_FINISHED)).toHaveLength(1);
+},30000);
+it('Suzuka real recycle choice restores the exact unfinished Fantasy step and resumes only once',()=>{
+ let m=createPostOpeningSession({seed:20270102,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],
+ startingMasterIds:['master.arcueid','master.kiritsugu','master.sieg','master.maiya','master.gatou','master.irisviel','master.amakusa'],
+ startingServantIds:['servant.shakespeare','servant.suzuka','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo']});
+ let s=m.state;const {source,target}=prepareFantasyTarget(m);
+ const existing=s.cards.filter(c=>c.ownerPlayerId==='p2'&&['deck','discard'].includes(c.zone));
+ const basic=existing.find(c=>s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack')!;expect(basic).toBeDefined();
+ for(const c of existing){c.zone=c.instanceId===basic.instanceId?'discard':'hand';c.visibility=c.zone==='discard'?{scope:'public'}:{scope:'owner_only',ownerPlayerId:'p2'};}
+ send(m,'p1',{type:'activate_ability',cardInstanceId:source,abilityId:ARCUEID_RESPONSE});const d=s.abilityRuntime!.pendingDecision!;
+ send(m,'p1',{type:'choose_target',decisionId:d.id,selectedIds:[target]});
+ const recycle=s.abilityRuntime!.pendingDecision!;expect(recycle.controllerId).toBe('p2');expect(recycle.target.id).toBe('recycle_keep');
+ expect(s.abilityRuntime!.events.filter(e=>e.type===ARCUEID_FINISHED)).toHaveLength(0);
+ const meta=recycle.interaction!;if(meta.kind!=='automatic_recycle_keep_v1'||!meta.drawChain)throw Error('Expected actual recycle chain');
+ const claim=meta.drawChain;for(const forged of [{...claim,drawingPlayerId:'p3'},{...claim,parentTransactionId:'arcueid-fantasy-step-0'}]){meta.drawChain=forged;try{expect(()=>restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession())))).toThrow();}finally{meta.drawChain=claim;}}
+ m=restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession())));s=m.state;
+ send(m,'p2',{type:'choose_target',decisionId:recycle.id,selectedIds:[]});
+ expect(s.abilityRuntime!.events.filter(e=>e.type===ARCUEID_FINISHED)).toHaveLength(1);
+ expect(s.cards.find(c=>c.instanceId===basic.instanceId)?.zone).toBe('attack_area');
+ expect(m.dispatchPlayerAction('p2',{type:'choose_target',decisionId:recycle.id,selectedIds:[]}).ok).toBe(false);
+ expect(validArcueidHistory(restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession()))).state)).toBe(true);
 },30000);

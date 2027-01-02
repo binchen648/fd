@@ -56,6 +56,22 @@ export function arcueidDrawParent(s:GameState,actor:string,source:string,sourceA
  if(!d||r.events.indexOf(d)>=eventIndex||nativeRoundAttempt(s,row.roundNumber,eventIndex)!==Number(row.details?.attempt)||!r.events.some((e,i)=>i<eventIndex&&i>r.events.indexOf(d)&&e.type==='attack_closed'&&e.sourceCardId===row.cardInstanceId&&e.playerId===recipient&&e.abilityId===ARCUEID_RESPONSE))return false;
  return historicalRound!==undefined||s.round.activePhase==='battle'&&arcueidCurrentStep(s,actor)===row;
 }
+/** A committed close can lack its terminal receipt only at the exact still-open draw continuation. */
+function authenticUnfinishedFantasy(s:GameState,actor:string,step:SafeEvent):boolean {
+ const r=s.abilityRuntime;if(!r||!step.triggerEventId||!step.sourceCardId||!step.details?.recipient||
+   s.round.activePhase!=='battle'||arcueidCurrentStep(s,actor)!==step)return false;
+ const recipient=step.details.recipient,d=r.pendingDecision,m=d?.interaction;
+ if(d&&m&&(m.kind==='participant_dispute_v1'||m.kind==='automatic_recycle_keep_v1')){
+   const chain=m.drawChain;
+   if(chain?.operation==='arcueid_fantasy_draw'&&chain.parentTransactionId===step.triggerEventId&&chain.drawingPlayerId===recipient&&
+      d.context.controllerId===actor&&d.context.sourceCardId===step.sourceCardId&&d.context.abilityId===ARCUEID_RESPONSE)return true;
+ }
+ // The common draw route may stop for a real Volumen draw response before resuming the same Fantasy step.
+ const draw=r.events.filter(e=>e.type==='ordinary_draw_chain_committed'&&e.details?.operation==='arcueid_fantasy_draw'&&e.details?.parentTransactionId===step.triggerEventId&&e.sourceCardId===step.sourceCardId&&e.abilityId===ARCUEID_RESPONSE&&e.playerId===recipient).slice(-1)[0];
+ if(!draw?.cardInstanceId)return false;
+ const event=[d?.context.event,...r.responseWindows.map(w=>w.event)].find(e=>e?.type==='kayneth_volumen_servant_draw'&&e.playerId===recipient&&e.sourceCardId===draw.cardInstanceId);
+ return !!event&&r.events.some(e=>e.type===event.type&&e.triggerEventId===event.id&&e.cardInstanceId===draw.cardInstanceId&&e.playerId===recipient&&r.events.indexOf(e)>r.events.indexOf(draw));
+}
 export function validArcueidHistory(s:GameState):boolean{
  const r=s.abilityRuntime;if(!r)return true;
  const owners=s.players.filter(p=>p.masterCardId===ARCUEID_MASTER);
@@ -80,6 +96,8 @@ export function validArcueidHistory(s:GameState):boolean{
      else if(e.type===ARCUEID_DECLINED){if(!e.triggerEventId||!declIds.has(e.triggerEventId)||r.events.slice(0,index).some(q=>q.type===ARCUEID_DECLINED&&q.triggerEventId===e.triggerEventId))return false;}
      else if(e.type===ARCUEID_FINISHED){if(!e.triggerEventId||finished.has(e.triggerEventId)||!r.events.slice(0,index).some(q=>q.type===ARCUEID_CLOSED&&q.triggerEventId===e.triggerEventId&&q.playerId===p.id))return false;finished.add(e.triggerEventId);}
    }
+   const unfinished=r.events.filter(e=>e.type===ARCUEID_CLOSED&&e.playerId===p.id&&!finished.has(e.triggerEventId??''));
+   if(unfinished.length>1||unfinished.some(step=>!authenticUnfinishedFantasy(s,p.id,step)))return false;
    if(blood!==(b.zone==='skill'))return false;
  }
  return r.events.filter(e=>[ARCUEID_GRANTED,ARCUEID_MOON_USED,ARCUEID_DECLARED,ARCUEID_CLOSED,ARCUEID_DRAWN,ARCUEID_FINISHED,ARCUEID_DECLINED,ARCUEID_BLOOD_ENDED,ARCUEID_BLOOD_LOSS].includes(e.type)).every(e=>owners.some(p=>p.id===e.playerId));

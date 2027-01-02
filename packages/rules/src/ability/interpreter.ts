@@ -299,7 +299,7 @@ import { isFaceDownRemovedCard, type CardInstance } from '../schema/card';
 import type { LocationId } from '../schema/location';
 import { canOccupyLocation, canOccupyLocationInState, getEnabledLocations, getLocationById } from '../core/map-engine';
 import { movePlayer } from '../core/movement';
-import { ACTIVE_CARD_SOURCE_VALIDITY_POLICY_ID, evaluateCardSourceValidity, isActiveCardSource, isActiveAbilitySource } from '../core/card-source-state';
+import { ACTIVE_CARD_SOURCE_VALIDITY_POLICY_ID, evaluateCardSourceValidity, isActiveCardSource, isActiveAbilitySource, physicalCardFaceStateMatches } from '../core/card-source-state';
 import {
   isPrivateOptionalHandPlayInteractionCandidate, isPrivateOptionalHandPlayInteractionSemantic, isMeltStrengthCapAbility, isMeltReversedHandPlayAbility,
   isSameBattlefieldPrivateHandReturnInteractionCandidate, isSameBattlefieldPrivateHandReturnInteractionSemantic, isPrivateHandTopDeckInteraction,
@@ -5552,7 +5552,7 @@ function arcueidBloodPower(s:GameState,actor:string):number{
 function arcueidFantasyTargets(s:GameState,ctx:EffectContext):string[]{
  const actor=player(s,ctx.controllerId),r=runtime(s),location=actor.locationId,decl=arcueidCurrentDeclaration(s,actor.id);
  if(!decl||r.events.some(e=>e.type===ARCUEID_DECLINED&&e.triggerEventId===decl.triggerEventId)||phase(s)!=='combat'||s.round.prioritySeat!==actor.seat||!location||!isBattlefield(s,location)||isClosedBattlefield(s,location)||arcueidCurrentStep(s,actor.id)||arcueidStepRows(s,actor.id).length>=2)return [];
- return s.cards.filter(c=>c.zone==='attack_area'&&definition(s,c.instanceId)?.cardType==='basic_attack'&&r.cardState[c.instanceId]?.active&&r.cardState[c.instanceId]?.faceDown===false&&
+ return s.cards.filter(c=>c.zone==='attack_area'&&definition(s,c.instanceId)?.cardType==='basic_attack'&&isActiveCardSource(s,c.instanceId)&&physicalCardFaceStateMatches(s,c.instanceId,false)&&
   s.players.some(p=>p.id===c.controllerPlayerId&&p.status==='active'&&presentInExactField(s,p.id,p.locationId,groupLocation(s,location)))&&
   qualifiesAsBattleAttack(s,c,groupLocation(s,location),true)&&!protectedOpponentCard(s,c,actor.id)&&!isProtectedFromEffectContext(s,ctx,c.controllerPlayerId)&&!isCardCloseForbidden(s,c.instanceId,actor.id)).map(c=>c.instanceId);
 }
@@ -21701,7 +21701,7 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
     const source = s.cards.find(card => card.instanceId === interaction.sourceCardInstanceId);
     const ability = source && definition(s, source.instanceId)?.abilities.find(ability => ability.id === interaction.abilityId);
     if (!source || !ability || source.controllerPlayerId !== interaction.controllerId ||
-        decision.controllerId !== interaction.controllerId || (decision.context.controllerId !== interaction.controllerId && !isSionAetherRecycle(s,decision)) ||
+        decision.controllerId !== interaction.controllerId || (decision.context.controllerId !== interaction.controllerId && !isSionAetherRecycle(s,decision) && !(interaction.kind==='automatic_recycle_keep_v1'&&interaction.drawChain?.operation==='arcueid_fantasy_draw'&&validOrdinaryDrawRecycle(s,decision))) ||
         interaction.createdRevision !== runtime(s).revision || interaction.continuationRef !== `${decision.id}:continuation` ||
         ability.effects[0]?.counterKey !== interaction.counterKey) return false;
     if (interaction.kind === 'automatic_recycle_keep_v1') {
