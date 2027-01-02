@@ -3230,7 +3230,7 @@ function actionFingerprint(state: GameState): string {
     responseWindow: state.abilityRuntime?.responseWindows[0]?.id,
     hostRequests: state.abilityRuntime?.hostRequests.length ?? 0,
     cards: state.cards.map((card) => [card.instanceId, card.zone, card.visibility.scope]).sort(),
-    players: state.players.map((player) => [player.id, player.mana, player.vp, player.locationId]),
+    players: state.players.map((player) => [player.id, player.mana, player.vp, player.locationId, Number((player as {commandSpells?:number}).commandSpells??3)]),
     stagedAttacks: modeStateOf(state).stagedAttacks,
     actionTurns: modeStateOf(state).actionTurns,
   });
