@@ -1,0 +1,582 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "master_skill_card_archive",
+  "id": "master.arcueid",
+  "name": "爱尔奎特·布伦史塔德",
+  "class": "Master",
+  "sourcePolicy": {
+    "note": "UNAPPROVED B-line source-only draft, not added to production pack. All abilities intentionally empty pending native contract and independent review. The printed Action heading/Combat body contradiction on 空想具现化 and its same-round 千年城 play timing require ruling. The timing fields are non-executable placeholders, not confirmation. Source reference m_arcueid."
+  },
+  "cards": [
+    {
+      "id": "master.arcueid.skill.s1",
+      "name": "真祖",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.arcueid"
+      },
+      "printedText": "真祖-游戏开始时你拥有【空想具现化】，每当你使用月姬后，重新获得它。",
+      "cardFace": {
+        "typeLabel": "御主能力",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "arcueid.ancestor",
+          "kind": "forced_trigger",
+          "printedClause": "真祖-游戏开始时你拥有【空想具现化】，每当你使用月姬后，重新获得它。",
+          "activation": {
+            "trigger": "game_start"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "arcueid_native",
+              "operation": "ancestor"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/爱尔奎特·布伦史塔德.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-arcueid/00.png",
+        "imageIndex": 0,
+        "imageSha256": "2a97765d2a3a66f94e2bf37c1ab503b4f17c43e7791f84c51cd4cf6edba5f769",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.arcueid.skill.s1a",
+      "name": "月姬",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.arcueid"
+      },
+      "printedText": "月姬-前哨阶段：获得【血之渴望】直至你赢得一场战斗且当你赢得时，偷取该战斗中一名对手的至多2点魔力。",
+      "cardFace": {
+        "typeLabel": "御主能力",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "arcueid.moon",
+          "kind": "phase_action",
+          "printedClause": "月姬-前哨阶段：获得【血之渴望】直至你赢得一场战斗且当你赢得时，偷取该战斗中一名对手的至多2点魔力。",
+          "activation": {
+            "phase": "advance",
+            "opens": "controller_action_window"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "arcueid_native",
+              "operation": "moon"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/爱尔奎特·布伦史塔德.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-arcueid/00.png",
+        "imageIndex": 0,
+        "imageSha256": "2a97765d2a3a66f94e2bf37c1ab503b4f17c43e7791f84c51cd4cf6edba5f769",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.arcueid.skill.s2",
+      "name": "空想具现化",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.arcueid"
+      },
+      "printedText": "<每局游戏限一次>\n行动阶段：在你的战斗阶段时，你可以关闭一张你战斗中的基础攻击。若如此做，其控制者抽牌直至抽到一张基础攻击后，将其加入攻击，然后你可以重复使用一次此效果。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "宝具"
+        ]
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "arcueid.fantasy-declare",
+          "kind": "phase_action",
+          "printedClause": "<每局游戏限一次>\n行动阶段：在你的战斗阶段时，你可以关闭一张你战斗中的基础攻击。若如此做，其控制者抽牌直至抽到一张基础攻击后，将其加入攻击，然后你可以重复使用一次此效果。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "arcueid_native",
+              "operation": "declare"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "limit": {
+            "type": "per_game",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "arcueid.fantasy-response",
+          "kind": "phase_action",
+          "printedClause": "<每局游戏限一次>\n行动阶段：在你的战斗阶段时，你可以关闭一张你战斗中的基础攻击。若如此做，其控制者抽牌直至抽到一张基础攻击后，将其加入攻击，然后你可以重复使用一次此效果。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "arcueid_close",
+              "type": "card_instance",
+              "count": {
+                "min": 0,
+                "max": 1
+              },
+              "scope": {
+                "zone": "attack_area",
+                "controller": "any"
+              },
+              "constraints": [
+                {
+                  "type": "card_active"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "arcueid_native",
+              "operation": "response"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "limit": {
+            "type": "per_round",
+            "uses": 2,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/爱尔奎特·布伦史塔德.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-arcueid/01.png",
+        "imageIndex": 1,
+        "imageSha256": "e77d6b9fa17aa4e79fe6bad2ed27f6e4493bb31c6f260024db5f1146d68b5448",
+        "reviewedAgainstImage": true
+      },
+      "initialPlacement": "outside_game"
+    },
+    {
+      "id": "master.arcueid.skill.s3",
+      "name": "血之渴望",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.arcueid"
+      },
+      "printedText": "你的基础攻击+1魔力消耗并+2威力。\n你无法使用【空想具现化】，回合结束时，你失去2点战果。",
+      "cardFace": {
+        "typeLabel": "御主能力",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "arcueid.blood-aura",
+          "kind": "passive",
+          "printedClause": "你的基础攻击+1魔力消耗并+2威力。\n你无法使用【空想具现化】，回合结束时，你失去2点战果。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "arcueid_native",
+              "operation": "blood-aura"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "arcueid.blood-loss",
+          "kind": "forced_trigger",
+          "printedClause": "你的基础攻击+1魔力消耗并+2威力。\n你无法使用【空想具现化】，回合结束时，你失去2点战果。",
+          "activation": {
+            "trigger": "round_end"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "arcueid_native",
+              "operation": "blood-loss"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "arcueid.blood-win",
+          "kind": "forced_trigger",
+          "printedClause": "你的基础攻击+1魔力消耗并+2威力。\n你无法使用【空想具现化】，回合结束时，你失去2点战果。",
+          "activation": {
+            "trigger": "after_controller_wins_battle",
+            "opens": "immediate"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "arcueid_mana_target",
+              "type": "player",
+              "count": {
+                "min": 0,
+                "max": 1
+              },
+              "scope": {
+                "subject": "opponents"
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "arcueid_native",
+              "operation": "blood-win"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/爱尔奎特·布伦史塔德.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-arcueid/02.png",
+        "imageIndex": 2,
+        "imageSha256": "791ac0501477a151233f82bd8ecce7768a7d675ac441b04f5dfa26dc0e2deab2",
+        "reviewedAgainstImage": true
+      },
+      "initialPlacement": "outside_game"
+    },
+    {
+      "id": "master.arcueid.command-spell",
+      "name": "令咒",
+      "cardType": "command_spell",
+      "owner": {
+        "type": "master",
+        "id": "master.arcueid"
+      },
+      "printedText": "行动阶段：获得4点魔力。\n行动阶段：获得2点合计威力，若你本回合获胜，获得2点战果。\n行动阶段：从新都或深山町移动至任意地点，无视交战状态。",
+      "cardFace": {
+        "typeLabel": "令咒",
+        "attributes": [],
+        "cost": 0,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "command-spell.gain-mana",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：获得4点魔力。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "effects": [
+            {
+              "type": "adjust_mana",
+              "amount": 4
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "command-spell.power-victory",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：获得2点合计威力，若你本回合获胜，获得2点战果。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "creates": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "operation": "add",
+                "aggregate": "total",
+                "scope": {
+                  "subject": "controller"
+                },
+                "amount": 2,
+                "duration": "this_round"
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "record_master_directive",
+              "directive": "command_spell_victory_vp"
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "command-spell.victory-vp",
+          "kind": "forced_trigger",
+          "printedClause": "若你本回合获胜，获得2点战果。",
+          "activation": {
+            "trigger": "after_controller_wins_battle",
+            "opens": "immediate"
+          },
+          "conditions": [
+            {
+              "type": "directive_recorded_this_round",
+              "directive": "command_spell_victory_vp"
+            }
+          ],
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "amount": 2
+            }
+          ],
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "command-spell.free-move",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：从新都或深山町移动至任意地点，无视交战状态。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "targets": [
+            {
+              "id": "destination",
+              "type": "location",
+              "count": 1,
+              "constraints": [
+                {
+                  "type": "any_enabled_location"
+                },
+                {
+                  "type": "from_location_in",
+                  "locationIds": [
+                    "shinto",
+                    "miyama_town"
+                  ]
+                },
+                {
+                  "type": "ignore_engagement"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_player",
+              "to": "destination"
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/爱尔奎特·布伦史塔德.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-arcueid/03.png",
+        "imageIndex": 3,
+        "imageSha256": "309e041286b259655a0ef532ba0d1cdadd43a4d04386b09dc25a903ec824cc8b",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.arcueid.skill.ascension",
+      "name": "千年城",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.arcueid"
+      },
+      "printedText": "（将此牌加入你的技能区）\n只有在你本回合使用了【空想具现化】时，才可打出此牌。\n月之真祖-被动：你的基础攻击受到【血之渴望】效果的双倍影响。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 5,
+        "basePower": 9
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        },
+        {
+          "type": "arcueid_fantasy_declared_this_attempt"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "arcueid.castle",
+          "kind": "passive",
+          "printedClause": "（将此牌加入你的技能区）\n只有在你本回合使用了【空想具现化】时，才可打出此牌。\n月之真祖-被动：你的基础攻击受到【血之渴望】效果的双倍影响。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "arcueid_native",
+              "operation": "castle"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/爱尔奎特·布伦史塔德.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-arcueid/04.png",
+        "imageIndex": 4,
+        "imageSha256": "04dbca7dcc7cc02fd8cc5d83ecb83b9c8b2fce66ea17f206b4ab6bd178503742",
+        "reviewedAgainstImage": true
+      },
+      "initialPlacement": "outside_game",
+      "ascensionSkill": true
+    }
+  ]
+}

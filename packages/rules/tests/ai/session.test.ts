@@ -8,6 +8,7 @@ it('dispatches deterministic decisions through the real seven-seat projection, d
   const session = createMatchSession({ seed, humanPlayerIds });
   const policy = new HeuristicPolicy();
   const kinds: string[] = [];
+  const deploymentPhases = new Map<string, string>();
   for (let step = 0; step < 54; step++) {
     const reason = session.runUntilHumanInputOrRoundEnd();
     expect(reason).toBe('human_input');
@@ -29,13 +30,28 @@ it('dispatches deterministic decisions through the real seven-seat projection, d
     const a = policy.decide(i);
     expect(new HeuristicPolicy().decide(i)).toEqual(a);
     const { command } = a;
+    const { roundNumber, activePhase } = session.state.round;
     const result = command.type === 'pass_turn'
       ? session.passPriority(playerId) : session.dispatchPlayerAction(playerId, command);
     expect(result.ok, JSON.stringify({playerId, step, command, rejection:result.rejection})).toBe(true);
     kinds.push(command.type);
-    if (command.type === 'confirm_staged_attack') break;
+    expect(roundNumber).toBe(1);
+    if (command.type === 'deploy_player') {
+      expect(deploymentPhases.has(playerId)).toBe(false);
+      deploymentPhases.set(playerId, activePhase);
+    }
+    // Deferred deployments (e.g. Julius) may occur after another seat's first attack.
+    if (kinds.includes('confirm_staged_attack') && deploymentPhases.size === humanPlayerIds.length) break;
   }
   expect(kinds.filter(k => k === 'deploy_player')).toHaveLength(7);
+  expect([...deploymentPhases.keys()].sort()).toEqual(humanPlayerIds);
+  const events = session.state.abilityRuntime!.events;
+  for (const deferred of events.filter(e => e.type === 'julius_advance_deferred' && e.roundNumber === 1)) {
+    expect(deploymentPhases.get(deferred.playerId!)).toBe('action');
+    const completed = events.filter(e => e.type === 'julius_deferred_deployed' && e.roundNumber === 1 && e.playerId === deferred.playerId);
+    expect(completed).toHaveLength(1);
+    expect(completed[0].details?.phase).toBe('action');
+  }
   expect(kinds).toContain('stage_attack_card');
   expect(kinds).toContain('confirm_staged_attack');
 });

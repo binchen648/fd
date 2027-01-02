@@ -6,6 +6,7 @@ import {settleReconRewardsAtPowerSettlement,applyOccupiedLocationRewards,applyBa
 import {tohnoForm,tohnoRights,tohnoInvasion,validTohnoHistory} from '../../src/ability/shiki-tohno-native';
 import {getEffectiveCardAttributes} from '../../src/ability/card-instance-state';
 import {restoreMatchSession} from '../../src/match-session';
+import {getMasterSaintQuartz} from '../../src/core/saint-quartz';
 import {projectCurrentPlayerPowerBreakdowns,resolveBattlefield} from '../../src/core/combat-resolver';
 function fixture(){
  const m=createPostOpeningSession({seed:20270102,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
@@ -19,7 +20,7 @@ function fixture(){
  return {m,s,actor,p,invasion};
 }
 it('ordinary adopted recon rewards count actual Control Rights; first crossing selects Demon exactly once',()=>{
- const {m,s,actor,p}=fixture();p.vp=0;
+ const {m,s,actor,p}=fixture();expect(getMasterSaintQuartz('master.shiki-tohno')).toBe(4);p.vp=0;
  for(const q of s.players)q.locationId=q.id===actor?'recon':'miyama_town';
  for(let round=1;round<=7;round++){s.round={roundNumber:round,activePhase:'battle',prioritySeat:1};settleReconRewardsAtPowerSettlement(s);}
  expect(p.vp).toBe(14);expect(tohnoRights(s,actor)).toBe(14);expect(tohnoForm(s,actor)).toBe('demon');
