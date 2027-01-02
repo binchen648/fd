@@ -1,9 +1,9 @@
 import { expect,it } from 'vitest';
 import { createMatchSession,restoreMatchSession } from '../../src/match-session';
-import { humans,choose,finishOpening,referenceSevenMasters,referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
+import { humans,choose,finishOpening } from '../acceptance/seven-roster-test-helpers';
 import { KADOC_STOCK } from '../../src/ability/kadoc-contract';
 import { validKadocHistory } from '../../src/ability/kadoc-native';
-function opened(){return createMatchSession({seed:20270102,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,startingMasterIds:['master.kadoc',...referenceSevenMasters.slice(1)],startingServantIds:referenceSevenServants})}
+function opened(){return createMatchSession({seed:20270102,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,startingMasterIds:['master.kadoc','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],startingServantIds:['servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']})}
 it('Kadoc authentic opening expansion shows actual two events, swaps one native Russia and completes a second choice',()=>{
  const m=opened(),s=m.state,r=s.abilityRuntime!,p=s.players.find(p=>p.masterCardId==='master.kadoc')!;
  const decision=r.pendingDecision!;
@@ -31,7 +31,7 @@ import { advanceAbilityPhase, initializeActionTurns } from '../../src/ability/in
 import { kadocQuickSource,kadocQuickPowerSource } from '../../src/ability/kadoc-native';
 import { KADOC_FROZEN,KADOC_SURVIVAL,KADOC_EDICT } from '../../src/ability/kadoc-contract';
 function quickReady(){
- const m=createMatchSession({seed:20270102,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,startingMasterIds:['master.kadoc',...referenceSevenMasters.slice(1)],startingServantIds:['servant.shakespeare',...referenceSevenServants.slice(1)]});
+ const m=createMatchSession({seed:20270102,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,startingMasterIds:['master.kadoc','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],startingServantIds:['servant.shakespeare','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
  finishOpening(m);const actor=m.state.players.find(p=>p.masterCardId==='master.kadoc')!.id;
  const foe=m.state.players.find(p=>p.id!==actor)!.id;
  const s=m.state;
@@ -133,7 +133,7 @@ import {listEventRuleCandidates,moveEventRuleCandidates} from '../../src/ability
 import {createAiPublicMemory,HeuristicPolicy} from '../../src/ai';
 it('Russia physical stock is independent of real U-Olga dedicated eight and official Kadoc quartz is five',()=>{
  const m=createMatchSession({seed:20270102,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
-  startingMasterIds:['master.kadoc','master.u-olga-marie',...referenceSevenMasters.slice(2)],startingServantIds:referenceSevenServants});
+  startingMasterIds:['master.kadoc','master.u-olga-marie','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],startingServantIds:['servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
  const s=m.state;
  expect(getMasterSaintQuartz('master.kadoc')).toBe(5);
  expect(s.lostbeltEventPile?.remaining.slice().sort()).toEqual([...LOSTBELT_EVENT_IDS].sort());
