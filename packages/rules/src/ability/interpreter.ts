@@ -1,5 +1,5 @@
 import {TOHNO_MASTER,TOHNO_SOURCE,TOHNO_INVASION,TOHNO_DEMON,TOHNO_SERPENT,TOHNO_ASCENSION,TOHNO_CONTROL,TOHNO_SURGE,TOHNO_COMMUNION,TOHNO_REGRET,TOHNO_EFFECT,isTohnoCandidate,isTohnoAbility} from './shiki-tohno-contract';
-import {tohnoSource,tohnoForm,tohnoRights,tohnoInvasion,tohnoBloodCost,tohnoSerpent,validTohnoHistory} from './shiki-tohno-native';
+import {tohnoSource,tohnoForm,tohnoRights,tohnoInvasion,tohnoBloodCost,tohnoSerpent,historicalTohnoAscension,tohnoRegretMarker,tohnoRegretEffective,validTohnoHistory} from './shiki-tohno-native';
 import { RANI_SITUATION_TARGET, validRaniSituationDecision, chooseRaniSituation, RANI_PREDICTION_TARGET, validRaniPredictionDecision, chooseRaniPrediction, beginRaniPredictions, RANI_MARKER, RANI_RESEARCH, isRaniNativeMarker, RANI_EVENT_TARGET, validRaniEventDecision, chooseRaniEvent } from './rani-native';
 import {resolveStandardRoundEnd} from '../core/elimination-resolver';
 import {withStartingAlienElimination} from './starting-alien-god';
@@ -8771,12 +8771,19 @@ function beginTohnoCommunion(s:GameState,ctx:EffectContext):SafeEvent{
    revealedCards:shown.map(c=>({instanceId:c.instanceId,definitionId:c.definitionId})),details:{opponent:op,attempt:String(nativeRoundAttempt(s)),pool:JSON.stringify(pool.map(c=>c.instanceId)),ownVp:String(p.vp),opVp:String(q.vp)}};
  r.events.push(sample);
  appendProcessedKey(r.processedEvents,'tohno-communion:'+JSON.stringify(sample));
+ // Demon steals on the actual reveal, before and independently of an optional exchange.
+ const demon=tohnoSource(s,actor,TOHNO_DEMON,'shiki-tohno.spirit-of-vengeance');
+ if(demon&&tohnoForm(s,actor)==='demon'&&!cardTextSuppressionSource(s,demon.instanceId)&&q.vp>p.vp){
+   const origin={sourceCardId:demon.instanceId,controllerId:actor,abilityId:'shiki-tohno.spirit-of-vengeance',resultId:id,roundNumber:s.round.roundNumber};
+   const loss=commitVictoryPoints(s,{...origin,playerId:op,after:q.vp-2,semantic:'transfer'},r.events);
+   if(loss.delta<0)commitVictoryPoints(s,{...origin,playerId:actor,after:p.vp-loss.delta,semantic:'transfer'},r.events);
+ }
  return sample;
 }
 function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
   if(isTohnoCandidate(a)){
     const c=s.cards.find(c=>c.instanceId===sourceId);if(!c||!isTohnoAbility(a,c.definitionId))return false;
-    if(a.id===TOHNO_COMMUNION)return tohnoOpponents(s,context(s,sourceId,a.id,event)).length>0;
+    if(a.id===TOHNO_COMMUNION&&!tohnoOpponents(s,context(s,sourceId,a.id,event)).length)return false;
   }
 
   if(isKariyaCandidate(a)){
@@ -14980,6 +14987,16 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
   if(effect.type===TOHNO_EFFECT){
     const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId),src=card(s,ctx.sourceCardId),r=runtime(s),actor=ctx.controllerId;
     if(!isTohnoAbility(a,src.definitionId)||!exactRestoreValue(effect,a.effects[0]))reject('invalid_source','Invalid native Tohno effect');
+    if(a.id===TOHNO_REGRET){
+      const e=ctx.event;
+      if(e?.type!=='after_master_ascension_unlocked'||e.playerId!==actor||e.sourceCardId!==src.instanceId||
+        !doHasProcessedEvent(r.processedEvents,e.id)||!historicalTohnoAscension(s,actor,src.instanceId)||
+        !isActiveAbilitySource(s,src.instanceId)||src.controllerPlayerId!==actor||r.preventEffects||
+        r.events.some(row=>row.type==='tohno_regret_scheduled'&&row.playerId===actor))return;
+      const scheduled:SafeEvent={type:'tohno_regret_scheduled',playerId:actor,sourceCardId:src.instanceId,abilityId:a.id,
+        roundNumber:s.round.roundNumber,triggerEventId:e.id,details:{dueRound:String(s.round.roundNumber+1)}};
+      r.events.push(scheduled);appendProcessedKey(r.processedEvents,tohnoRegretMarker(scheduled));
+    }
     if(a.id===TOHNO_COMMUNION){
       const sample=tohnoSample(s,ctx),op=sample?.details?.opponent;
       if(!sample||!op||!tohnoCommunionSource(s,ctx))reject('invalid_source','Missing real Communion sample');
@@ -30194,6 +30211,20 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
   }
   appendProcessedKey(r.processedEvents, event.id);
   recordNativeRoundAttemptDispatch(s,event);
+  if(event.type==='round_start'&&event.id==='round-start:'+s.round.roundNumber){
+    for(const p of s.players){
+      if(p.masterCardId!==TOHNO_MASTER||p.status!=='active'||tohnoRegretEffective(s,p.id))continue;
+      const schedule=r.events.find(e=>e.type==='tohno_regret_scheduled'&&e.playerId===p.id&&e.details?.dueRound===String(s.round.roundNumber));
+      if(!schedule?.sourceCardId||!historicalTohnoAscension(s,p.id,schedule.sourceCardId)||!doHasProcessedEvent(r.processedEvents,tohnoRegretMarker(schedule)))continue;
+      const rights=tohnoRights(s,p.id),resultId=nextId(s,'tohno-regret');
+      const proof=commitVictoryPoints(s,{playerId:p.id,after:p.vp+rights,semantic:'ability',sourceCardId:schedule.sourceCardId,abilityId:TOHNO_REGRET,controllerId:p.id,
+        resultId,triggerEventId:event.id,roundNumber:s.round.roundNumber,emitZero:true},r.events);
+      const settled:SafeEvent={type:'tohno_regret_settled',playerId:p.id,sourceCardId:schedule.sourceCardId,abilityId:TOHNO_REGRET,
+        roundNumber:s.round.roundNumber,triggerEventId:event.id,resultId,before:proof.before,after:proof.after,delta:proof.delta,
+        details:{rights:String(rights),schedule:schedule.triggerEventId!}};
+      r.events.push(settled);appendProcessedKey(r.processedEvents,tohnoRegretMarker(settled));
+    }
+  }
   observeRomulusNativeEntry(s,event);
   if (event.type === 'round_end' && roundEndDispatchInProgress.has(s)) {
     settleShinjiBook(s, event, {

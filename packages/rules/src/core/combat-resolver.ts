@@ -64,6 +64,8 @@ import type { ResolverResult } from "./resolver-contracts";
 import { getLocationById } from "./map-engine";
 import { isPresenceConcealmentDeclaration } from '../ability/presence-concealment-declaration';
 import { kariyaNemesisPowerSources } from '../ability/kariya-abilities';
+import {tohnoRegretEffective} from '../ability/shiki-tohno-native';
+import {TOHNO_ASCENSION} from '../ability/shiki-tohno-contract';
 import { ryuunosukeBlasphemerBattleEffects, settleRyuunosukeBlasphemerBattle, offerDirectCarmillaBloodbath, settleDeclaredPresenceConcealment, blocksOpponentPowerReduction, withoutInvalidPendingMysticEyes, calculateCardPower, cardManaCost, classifyCardPlay, liveOngoing, subjectPlayerIds, hasActiveRuleModifier, matchingActiveRuleModifiers, processAbilityEvent, isProtectedFromOpponentEffects, protectedFromOngoingSkillUse, okitaWeaknessHandIds, revealOkitaBattleWeakness, discardRevealedOkitaBattleWeakness } from '../ability/interpreter';
 import { isScoredEventCountVpAbility, isAcceptedRoundActiveAttackPaidCostCombatPowerAbility, isAcceptedStaticCombatRewardDistributionAbility } from '../ability/loader';
 import { roundTotalPowerAdjustment } from '../ability/outer-god-life';
@@ -821,6 +823,10 @@ function buildParticipantBreakdown(
   const situation=situationById.get(state.currentSituationCardId??'');
   if(situation) for(const row of resolvedModifiers) {
     if(row.source==='situation' && row.payload.sourceId===situation.id) row.origin={name:situation.name};
+  }
+  if(tohnoRegretEffective(state,participant.playerId)){
+    const prior=participant.totalPower+resolvedModifiers.reduce((sum,modifier)=>sum+modifier.value,0);
+    if(prior>0)resolvedModifiers.push({source:'skill',label:'Bitter Regret',value:-prior,payload:{kind:'modifier',sourceType:'skill',sourceId:TOHNO_ASCENSION,targetTag:'total_power'}});
   }
   const totalModifier = resolvedModifiers.reduce((sum, modifier) => sum + modifier.value, 0);
 

@@ -2,10 +2,11 @@ import {expect,it} from 'vitest';
 import {createPostOpeningSession,humans,dispatch,playPair,activate,choose} from '../acceptance/seven-roster-test-helpers';
 import {advanceAbilityPhase,initializeActionTurns} from '../../src/ability/interpreter';
 import {commitVictoryPoints} from '../../src/core/victory-point-transaction';
-import {settleReconRewardsAtPowerSettlement,applyOccupiedLocationRewards} from '../../src/core/scoring-resolver';
+import {settleReconRewardsAtPowerSettlement,applyOccupiedLocationRewards,applyBattleScoring} from '../../src/core/scoring-resolver';
 import {tohnoForm,tohnoRights,tohnoInvasion,validTohnoHistory} from '../../src/ability/shiki-tohno-native';
 import {getEffectiveCardAttributes} from '../../src/ability/card-instance-state';
 import {restoreMatchSession} from '../../src/match-session';
+import {projectCurrentPlayerPowerBreakdowns,resolveBattlefield} from '../../src/core/combat-resolver';
 function fixture(){
  const m=createPostOpeningSession({seed:20270102,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
  startingMasterIds:['master.shiki-tohno','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
@@ -28,6 +29,8 @@ it('ordinary adopted recon rewards count actual Control Rights; first crossing s
  expect(tohnoForm(s,actor)).toBe('demon');expect(tohnoRights(s,actor)).toBe(14);
  expect(validTohnoHistory(s)).toBe(true);
  expect(validTohnoHistory(restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession()))).state)).toBe(true);
+ const bad=structuredClone(s);bad.abilityRuntime!.events=bad.abilityRuntime!.events.filter(e=>!(e.type==='recon_reward_scored'&&e.playerId===actor));
+ expect(validTohnoHistory(bad)).toBe(false);
 },20000);
 it('an actual non-qualifying threshold crossing yields Serpent and never earns more rights',()=>{
  const {m,s,p,actor,invasion}=fixture();p.vp=12;
@@ -72,8 +75,14 @@ it.each(['original','empty','demon','serpent'] as const)('native Invasion is an 
  expect(s.players.find(q=>q.id===actor)!.mana).toBe(mana-1);
 },20000);
 
-function readyCommunion(){
- const f=fixture(),{m,s,p,actor,invasion}=f;p.vp=5;p.mana=12;p.locationId='miyama_town';
+function readyCommunion(demon=false){
+ const f=fixture(),{m,s,p,actor,invasion}=f;
+ if(demon){
+   p.vp=0;for(const q of s.players)q.locationId=q.id===actor?'recon':'miyama_town';
+   for(let round=1;round<=7;round++){s.round={roundNumber:round,activePhase:'battle',prioritySeat:1};settleReconRewardsAtPowerSettlement(s);}
+   expect(tohnoForm(s,actor)).toBe('demon');
+ }else p.vp=5;
+ p.mana=12;p.locationId='miyama_town';
  for(const q of s.players.filter(q=>q.id!==actor))q.locationId=q.id==='p2'?'miyama_town':'recon';
  advanceAbilityPhase(s,'action',s.round.roundNumber);s.round.startingSeat=1;s.round.prioritySeat=1;initializeActionTurns(s);
  dispatch(m,actor,{type:'skip_normal_move'});
@@ -123,4 +132,95 @@ it.each(['hand','attack_area','decline'] as const)('Communion physically exchang
  expect(s.abilityRuntime!.attackPlayFacts?.some(x=>x.instanceId===inId)).not.toBe(true);
  if(zone==='attack_area')expect(s.abilityRuntime!.cardState[inId]?.active).toBe(active);
  expect(()=>restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession())))).not.toThrow();
+ const bad=structuredClone(s);
+ bad.abilityRuntime!.events=bad.abilityRuntime!.events.filter(e=>e.type!=='tohno_communion_finished');
+ expect(validTohnoHistory(bad)).toBe(false);
+},20000);
+
+it.each([true,false])('Demon Communion steals only from a strictly richer opponent on actual reveal, even when declining exchange (%s)',richer=>{
+ const {m,s,actor,invasion}=readyCommunion(true);
+ const p=s.players.find(q=>q.id===actor)!,opp=s.players.find(q=>q.id==='p2')!;
+ opp.vp=p.vp+(richer?5:0);
+ const ownBefore=p.vp,opBefore=opp.vp,rights=tohnoRights(s,actor);
+ const pool=s.cards.filter(c=>c.ownerPlayerId==='p2'&&c.zone==='deck'&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack').slice(0,2);
+ for(const c of pool){c.zone='discard';c.visibility={scope:'public'};}
+ activate(m,actor,invasion.instanceId,'shiki-tohno.communion');choose(m,actor,['p2']);
+ expect(s.players.find(q=>q.id===actor)?.vp).toBe(ownBefore+(richer?2:0));expect(s.players.find(q=>q.id==='p2')?.vp).toBe(opBefore-(richer?2:0));
+ expect(tohnoRights(s,actor)).toBe(rights);
+ const sample=s.abilityRuntime!.events.find(e=>e.type==='tohno_communion_sample')!;
+ const payments=s.abilityRuntime!.events.filter(e=>e.resultId===sample.resultId&&e.abilityId==='shiki-tohno.spirit-of-vengeance');
+ expect(payments.map(e=>e.delta)).toEqual(richer?[-2,2]:[]);
+ const restored=restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession())));
+ expect(restored.getPlayerView(actor).pendingDecision!.candidates).toEqual(m.getPlayerView(actor).pendingDecision!.candidates);
+ choose(m,actor,[]);
+ expect(s.players.find(q=>q.id===actor)?.vp).toBe(ownBefore+(richer?2:0));expect(s.players.find(q=>q.id==='p2')?.vp).toBe(opBefore-(richer?2:0));
+},20000);
+
+it('genuine Shakespeare ascension awards Control Rights next logical round and then permanently fixes total power at zero',()=>{
+ const {m,s,actor,p}=fixture();p.vp=0;p.locationId='recon';s.round.activePhase='battle';
+ for(const q of s.players.filter(q=>q.id!==actor))q.locationId='miyama_town';
+ settleReconRewardsAtPowerSettlement(s);
+ const rights=tohnoRights(s,actor);expect(rights).toBe(2);
+ p.locationId='miyama_town';p.mana=16;
+ advanceAbilityPhase(s,'action',s.round.roundNumber);s.round.startingSeat=1;s.round.prioritySeat=1;initializeActionTurns(s);
+ dispatch(m,actor,{type:'skip_normal_move'});
+ const source=s.cards.find(c=>c.ownerPlayerId===actor&&c.definitionId==='servant.shakespeare.skill.sc-shakespeare-2')!;
+ activate(m,actor,source.instanceId,'sc-shakespeare-2.role-reversal');
+ const before=s.players.find(q=>q.id===actor)!.vp;
+ expect(s.abilityRuntime!.events.filter(e=>e.type==='tohno_regret_scheduled')).toHaveLength(1);
+ expect(s.abilityRuntime!.events.filter(e=>e.type==='tohno_regret_settled')).toHaveLength(0);
+ const next=s.round.roundNumber+1;
+ advanceAbilityPhase(s,'round_start',next);
+ expect(s.players.find(q=>q.id===actor)!.vp).toBe(before+rights);expect(tohnoRights(s,actor)).toBe(rights);
+ expect(s.abilityRuntime!.events.filter(e=>e.type==='tohno_regret_settled')).toHaveLength(1);
+ advanceAbilityPhase(s,'round_start',next);
+ expect(s.abilityRuntime!.events.filter(e=>e.type==='tohno_regret_settled')).toHaveLength(1);
+ const actorNow=s.players.find(q=>q.id===actor)!;actorNow.locationId='miyama_town';actorNow.mana=16;
+ advanceAbilityPhase(s,'action',next);s.round.startingSeat=1;s.round.prioritySeat=1;initializeActionTurns(s);
+ dispatch(m,actor,{type:'skip_normal_move'});
+ const attacks=s.cards.filter(c=>c.ownerPlayerId===actor&&['hand','deck'].includes(c.zone)&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack'&&s.abilityRuntime!.pack.cards[c.definitionId]!.cardFace.cost===0).slice(0,2);
+ expect(attacks).toHaveLength(2);
+ for(const c of attacks){c.zone='hand';c.visibility={scope:'owner_only',ownerPlayerId:actor};dispatch(m,actor,{type:'stage_attack_card',cardInstanceId:c.instanceId});}
+ dispatch(m,actor,{type:'confirm_staged_attack'});advanceAbilityPhase(s,'battle',next);
+ const power=projectCurrentPlayerPowerBreakdowns(s,[actor])[actor]!;
+ expect(power.basePower).toBeGreaterThan(0);expect(power.effectivePower).toBe(0);
+ expect(()=>restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession())))).not.toThrow();
+ const bad=structuredClone(s);
+ bad.abilityRuntime!.events=bad.abilityRuntime!.events.filter(e=>e.type!=='tohno_regret_settled');
+ bad.abilityRuntime!.processedEvents=bad.abilityRuntime!.processedEvents.filter(key=>!key.startsWith('tohno-regret:')||!key.includes('tohno_regret_settled'));
+ expect(validTohnoHistory(bad)).toBe(false);
+},20000);
+
+it('Demon real reveal respects the zero VP floor, and does not open or steal without a discard',()=>{
+ const {m,s,actor,invasion}=readyCommunion(true);
+ commitVictoryPoints(s,{playerId:actor,after:0,semantic:'cost'});
+ const target=s.players.find(q=>q.id==='p2')!;target.vp=1;
+ const before=s.abilityRuntime!.events.length;
+ expect(s.cards.some(c=>c.ownerPlayerId==='p2'&&c.zone==='discard')).toBe(false);
+ expect(m.dispatchPlayerAction(actor,{type:'activate_ability',cardInstanceId:invasion.instanceId,abilityId:'shiki-tohno.communion'}).ok).toBe(false);
+ expect(s.abilityRuntime!.events.length).toBe(before);
+ const c=s.cards.find(c=>c.ownerPlayerId==='p2'&&c.zone==='deck'&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack')!;
+ c.zone='discard';c.visibility={scope:'public'};
+ activate(m,actor,invasion.instanceId,'shiki-tohno.communion');choose(m,actor,['p2']);
+ expect(s.players.find(q=>q.id===actor)?.vp).toBe(1);expect(s.players.find(q=>q.id==='p2')?.vp).toBe(0);
+ expect(validTohnoHistory(s)).toBe(true);
+},20000);
+
+it('real battle resolution counts the actual normal public event reward pool, never a second owner skill award',()=>{
+ const {s,actor}=readyCommunion();
+ s.eventPlacements=[{eventCardId:'event.moon_holy_grail.last_laugh',locationId:'miyama_town',ruleInstanceId:'event-rule:1',
+   visibility:{scope:'public'},battleModifiers:[],victoryPoints:4}];
+ const old=s.players.find(q=>q.id===actor)!.vp;
+ const resolved=resolveBattlefield(s,{battlefieldId:'miyama_town'}).nextState;
+ const result=resolved.battleResults[resolved.battleResults.length-1]!;
+ expect(result.winnerPlayerIds).toContain(actor);
+ expect(result.eventVpPool).toBe(4);
+ const scored=applyBattleScoring(resolved).nextState;
+ expect(scored.players.find(q=>q.id===actor)!.vp-old).toBeGreaterThanOrEqual(4);
+ expect(tohnoRights(scored,actor)).toBe(scored.players.find(q=>q.id===actor)!.vp-old);
+ const rights=tohnoRights(scored,actor);
+ commitVictoryPoints(scored,{playerId:actor,after:scored.players.find(q=>q.id===actor)!.vp+4,semantic:'ability',
+   sourceCardId:actor+'-master.shiki-tohno.command-spell',abilityId:'command-spell.victory-vp'});
+ expect(tohnoRights(scored,actor)).toBe(rights);
+ expect(validTohnoHistory(scored)).toBe(true);
 },20000);
