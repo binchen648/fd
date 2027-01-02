@@ -66,6 +66,7 @@ import { committedGoredolfResolve, GOREDOLF_ASCENSION, GOREDOLF_RESOLVE, goredol
 import { goredolfOpeningPlan, GOREDOLF_OPENING, GOREDOLF_OPENING_TARGET, isGoredolfOpeningEffect } from './goredolf-opening';
 import {gravityUse,gravityAwardKey,acceptsGravityNp,npId,npAction} from './uolga-gravity-np';
 import {doumanTerrainActivated} from './uolga-apostle-terrain';
+import { recordHokusaiTemporaryRemoval } from './hokusai-temporary-removal';
 import { GRAVITY_CHOICE, startGravity, gravityDecision, commitGravity } from './uolga-gravity-unlock';
 import { STARTING_ALIEN_EXPANSION, startingAlienExpansionDecision, commitStartingAlienExpansion } from './starting-alien-god';
 import { preDrawExpansionDecision, PRE_DRAW_EXPANSION, expansionOfferKey } from './lostbelt-predraw-expansion';
@@ -6500,7 +6501,7 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
           m.definition.targetPlayerIds.includes(p.id));
       }));
     }
-    case 'source_terrain_tripled_this_round': return Object.keys(c).length===1 && doumanTerrainActivated(s,ctx.sourceCardId,ctx.controllerId);
+    case 'source_terrain_tripled_this_round': return Object.keys(c).length===1 && isActiveCardSource(s,ctx.sourceCardId) && doumanTerrainActivated(s,ctx.sourceCardId,ctx.controllerId);
     case 'controller_won_terminal_battle':
       return frozenBattleForAbility(s, p.id, ctx.event, ctx.abilityId)?.winnerPlayerIds.includes(p.id) ?? false;
     case 'controller_won_battle': return ctx.event?.battleResult?.winners.includes(p.id) ?? false;
@@ -17586,6 +17587,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         faceDown: false,
         temporaryRemovedUntilRoundEnd: { round: s.round.roundNumber, returnZone },
       };
+      if (removeCard.definitionId===ROMULUS_S1) pruneRomulusDisarm(s);
       placeCard.zone = 'attack_area';
       placeCard.controllerPlayerId = targetControllerId;
       placeCard.visibility = { scope: 'public' };
@@ -17598,7 +17600,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         revealedByFaceUpPlay: true,
       };
       recordFirstActivationRound(s, placeId);
-      r.events.push({
+      recordHokusaiTemporaryRemoval(s,{
         type: 'card_temporarily_removed_and_replaced',
         playerId: p.id,
         sourceCardId: ctx.sourceCardId,
@@ -17610,6 +17612,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           removedDefinitionId: removeCard.definitionId,
           removedCardName: removeDef?.name ?? removeCard.definitionId,
           removedOwnerPlayerId: removeCard.ownerPlayerId,
+          removedControllerPlayerId: targetControllerId,
           returnZone,
         },
       });

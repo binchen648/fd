@@ -4,6 +4,7 @@ import type { GameState } from '../schema/game';
 import { sourceStackZone } from './movement-competition-suppression';
 import { appendProcessedKey, doEventsOfType, doHasProcessedEvent, processedKeysWithPrefix } from '../do-incremental-capture';
 import { nativeRoundAttempt } from './round-attempt-event';
+import { hasCommittedHokusaiTemporaryRemoval } from './hokusai-temporary-removal';
 import { DRAW_BONUS_FACT,readOrdinaryDrawChain } from './master-deck-draw-bonus';
 import { alicePhantom } from './alice-play-and-loss';
 import { groupedAt } from './moon-merge';
@@ -241,6 +242,8 @@ function validAmplifyHistoryForRestore(s:GameState):boolean {
     if(!isPlainRecord(entry)||typeof entry.claimId!=='string'||attached.has(entry.claimId))return false;
     const c=rows.get(entry.claimId);if(c?.stage!=='attached'||c.targetId!==target||c.basicId!==entry.amplifyCardId||
       c.moriartyId!==entry.moriartyPlayerId||c.revealedPlayerId!==entry.targetOwnerId||entry.targetSkillId!==target)return false;
+    const physical=s.cards.find(card=>card.instanceId===target);
+    if(physical?.zone==='removed_from_game'&&!hasCommittedHokusaiTemporaryRemoval(s,target,c.attachedIndex??-1))return false;
     attached.add(c.claimId);
   }
   for(const c of rows.values()){
@@ -1562,7 +1565,8 @@ export function validMoriartyModeStateForRestore(state: GameState,canQuote:Moria
       if (usedAmpCards.has(amplifyCardId)) return false;
       usedAmpCards.add(amplifyCardId);
       const targetSkill = cardsById.get(skillId);
-      if (!targetSkill || targetSkill.ownerPlayerId !== targetOwnerId || targetSkill.zone === 'removed_from_game') return false;
+      // The attachment history above independently rejects permanent removal and permits only an authenticated temporary return.
+      if (!targetSkill || targetSkill.ownerPlayerId !== targetOwnerId) return false;
       if (!isRedSkillCard(r.pack.cards[targetSkill.definitionId])) return false;
       const ampCard = cardsById.get(amplifyCardId);
       if (!ampCard || ampCard.zone !== 'attached' || ampCard.ownerPlayerId !== moriartyPlayerId) return false;
