@@ -9,7 +9,7 @@ import {originalNurseryBookSlots} from './nursery-restart-source';
 import { readRefundedTerminalReceipt, readPendingRefundedTerminalReceipt, readProcessedTerminalResults } from './battle-terminal-evidence';
 import { GARETH_PAYMENT, DISCARD_PAYMENT, SIEG_PAYMENT, LIONKING_PAYMENT, BABYLON_PAYMENT, SHIROU_MEAL_PAYMENT } from './pre-stage-payment-contract';
 import {isReinesCandidate,isReinesHandAbility} from './reines-contract';
-import {ARCUEID_MASTER,ARCUEID_ANCESTOR,ARCUEID_FANTASY,ARCUEID_MOON,ARCUEID_BLOOD,ARCUEID_CASTLE,ARCUEID_DECLARE,ARCUEID_RESPONSE,ARCUEID_CLOSE_TARGET,ARCUEID_STEAL_TARGET,ARCUEID_REQUIREMENT,isArcueidAbility,isArcueidCandidate} from './arcueid-contract';
+import {ARCUEID_MASTER,ARCUEID_FANTASY,ARCUEID_BLOOD,ARCUEID_CASTLE,ARCUEID_DECLARE,ARCUEID_RESPONSE,ARCUEID_CLOSE_TARGET,ARCUEID_STEAL_TARGET,ARCUEID_REQUIREMENT,isArcueidAbility,isArcueidCandidate} from './arcueid-contract';
 import {arcueidPhysical,arcueidSource,arcueidCurrentDeclaration,arcueidDeclarationWitness,arcueidBloodMultiplier,arcueidStepRows,arcueidCurrentStep,validArcueidHistory,ARCUEID_GRANTED,ARCUEID_MOON_USED,ARCUEID_DECLARED,ARCUEID_CLOSED,ARCUEID_DRAWN,ARCUEID_FINISHED,ARCUEID_DECLINED,ARCUEID_BLOOD_ENDED,ARCUEID_BLOOD_LOSS} from './arcueid-abilities';
 import {KARIYA_MASTER,KARIYA_NEMESIS,KARIYA_COLLAPSE,KARIYA_ASCENSION,isKariyaCandidate,isKariyaAbility} from './kariya-contract';
 import {KARIYA_ASSIGN_RECEIPT,KARIYA_SAMPLE_RECEIPT,KARIYA_ELIMINATION_RECEIPT,kariyaSource,kariyaRightSeat,kariyaNemesis,kariyaOwnTurnMovementLocked,kariyaRoundPower,kariyaRequiredAttack,validKariyaHistory,kariyaSampleWitness} from './kariya-abilities';
