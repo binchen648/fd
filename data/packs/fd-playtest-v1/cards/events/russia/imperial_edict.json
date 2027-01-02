@@ -19,5 +19,8 @@
   "capability": {
     "status": "PARTIAL",
     "notes": "Exact original physical Russia event. Native staged implementation and review pending."
-  }
+  },
+  "traits": [
+    "Russia"
+  ]
 }

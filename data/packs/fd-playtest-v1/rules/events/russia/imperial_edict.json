@@ -1,0 +1,35 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "event_rule_definition_archive",
+  "id": "event.russia.imperial_edict.rules",
+  "name": "皇帝敕令",
+  "cards": [
+    {
+      "id": "event.russia.imperial_edict",
+      "name": "皇帝敕令",
+      "cardType": "event",
+      "printedText": "【俄罗斯】\n在此战场发生战斗后，不位于此战场的玩家失去2点战果。不位于任何战场的玩家失去所有本回合获得的战果。",
+      "source": {
+        "htmPath": "chm-extract/俄罗斯异闻带.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/events/russia/imperial_edict.png",
+        "imageIndex": 2,
+        "imageSha256": "b5298137adae8e0053e181dae724db1336c2a758d651e8cf610da2392af24651",
+        "reviewedAgainstImage": true
+      },
+      "cardFace": {
+        "printedReward": 5,
+        "eventTags": [
+          "Russia"
+        ],
+        "eventSetIds": [],
+        "applicableLocations": [
+          "deep_mountain",
+          "new_capital"
+        ]
+      },
+      "playTiming": {},
+      "playRequirements": [],
+      "abilities": []
+    }
+  ]
+}

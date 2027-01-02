@@ -46,7 +46,11 @@
           "ruleModifiers": [],
           "lifecycle": {},
           "responseWindow": {},
-          "limit": {},
+          "limit": {
+            "type": "per_game",
+            "uses": 1,
+            "scope": "this_card"
+          },
           "visibility": {},
           "execution": {
             "mode": "automatic",

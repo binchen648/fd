@@ -2,7 +2,7 @@
   "schemaVersion": "fd-playtest-evidence-report-v1",
   "packId": "fd-playtest-v1",
   "summary": {
-    "masters": 53,
+    "masters": 54,
     "servants": 121,
     "events": 80,
     "blockingIssues": 0
@@ -744,6 +744,39 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "event.russia.frozen_land",
+      "displayName": "冻土",
+      "entityKind": "event",
+      "capabilityStatus": "PARTIAL",
+      "htmPath": "chm-extract/俄罗斯异闻带.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/events/russia/frozen_land.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "event.russia.imperial_edict",
+      "displayName": "皇帝敕令",
+      "entityKind": "event",
+      "capabilityStatus": "PARTIAL",
+      "htmPath": "chm-extract/俄罗斯异闻带.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/events/russia/imperial_edict.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "event.russia.survival_of_fittest",
+      "displayName": "适者生存",
+      "entityKind": "event",
+      "capabilityStatus": "PARTIAL",
+      "htmPath": "chm-extract/俄罗斯异闻带.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/events/russia/survival_of_fittest.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "event.waxing_moon_ritual.akasaka",
@@ -3470,6 +3503,72 @@
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/尤里鸟斯·贝尔奇斯科·哈维.htm",
       "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-julius/01.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.kadoc",
+      "displayName": "卡多克·泽姆露普斯",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/卡多克·泽姆露普斯.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kadoc/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.kadoc.command-spell",
+      "displayName": "令咒",
+      "entityKind": "command_spell",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/卡多克·泽姆露普斯.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kadoc/03.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.kadoc.overview",
+      "displayName": "卡多克·泽姆露普斯",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/卡多克·泽姆露普斯.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kadoc/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.kadoc.skill.ascension",
+      "displayName": "快速扩张",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/卡多克·泽姆露普斯.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kadoc/03.png",
+      "imageIndex": 4,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.kadoc.skill.s1",
+      "displayName": "隐匿者",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/卡多克·泽姆露普斯.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kadoc/01.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.kadoc.skill.s2",
+      "displayName": "俄罗斯异闻带",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/卡多克·泽姆露普斯.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kadoc/02.png",
       "imageIndex": 2,
       "reviewedAgainstImage": true,
       "issueCodes": []

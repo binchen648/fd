@@ -42,6 +42,8 @@ import {
 import { settleReturnSilenceAtOwnerSeat } from './ability/interpreter';
 import { committedGoredolfResolve } from './ability/goredolf-round-commitment';
 import { projectOwnerAscensionPreview, type OwnerAscensionPreview } from './ability/master-ascension-unlock-capability';
+import {initializeKadocRussiaPool} from './ability/kadoc-native';
+import {KADOC_OPEN} from './ability/kadoc-contract';
 import { borrowedInTransit, isBorrowedEvent, setBorrowedInTransit, splicePhysicalEventDeck, writePhysicalEventDeck, type PhysicalDeckEvent } from './ability/borrowed-event-identity';
 import { applyShinjiGrailVpGain } from './ability/shinji-grail-core';
 import { publicEventSource } from './projection/public-event-source';
@@ -3812,7 +3814,7 @@ function withReplayPack(state: GameState, pack: ReplayPack | null): GameState {
 }
 
 function isKnownMandatoryOpeningChoice(state:GameState): boolean {
-  const d=state.abilityRuntime?.pendingDecision;return d?.context.event?.type==='game_start' && ['magus-killer.setup','sion.s1.training','goredolf.opening',SHIKI_OPENING].includes(d.context.abilityId);
+  const d=state.abilityRuntime?.pendingDecision;return d?.context.event?.type==='game_start' && ['magus-killer.setup','sion.s1.training','goredolf.opening',SHIKI_OPENING,KADOC_OPEN].includes(d.context.abilityId);
 }
 function pendingMandatoryOpeningChoice(state: GameState) {
   const decision = state.abilityRuntime?.pendingDecision;
@@ -7491,6 +7493,7 @@ export class MatchSession {
     state.roundVpCredits=[];
     initializeAbilityRuntime(state, pack, { seed: this.seed });
     initializeRaniSituationPool(state);
+    initializeKadocRussiaPool(state);
     armOpeningDeckMembership(state);
     initializeActionTurns(state);
     processAbilityEvent(state, { id: 'match-session-game-start', type: 'game_start' });
