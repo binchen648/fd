@@ -1,3 +1,4 @@
+import {PUBLIC_BOARD_CHANGE,recordPublicEventPlacementChange} from '../projection/committed-public-board-change';
 import type {GameState,EventPlacementState} from '../schema/game';
 import type {LocationId} from '../schema/location';
 import {loseMana,notifyManaAdjusted} from '../core/rule-overrides';
@@ -188,11 +189,17 @@ export function validKadocHistory(s:GameState):boolean{
    }else {
       const offer=quickOffers.get(e.resultId),d=parse<PendingDecision>(offer?.details?.decision),selected=e.details?.selected;
       if(!offer||!d||!selected||!d.candidates.includes(selected)||quickDone.has(e.resultId)||offer.roundNumber!==e.roundNumber||!e.details?.eventCardId||!isKadocRussia(e.details.eventCardId)||selected.split(':')[3]!==e.details.eventCardId||!e.details?.placementId)return false;
+      const actual=doEventsOfType(r.events,PUBLIC_BOARD_CHANGE).filter(row=>row.abilityId===KADOC_QUICK&&row.resultId===e.resultId);
+      const witness=actual[0],eventName=r.pack.eventRules?.[e.details.eventCardId]?.name??r.pack.eventCatalog?.[e.details.eventCardId]?.name;
+      if(actual.length!==1||!witness||witness.playerId!==e.playerId||witness.sourceCardId!==e.sourceCardId||witness.cardInstanceId!==e.details.placementId||
+         witness.roundNumber!==e.roundNumber||witness.visibility!=='public'||witness.details?.change!=='event_placed'||witness.details?.eventName!==eventName||
+         !e.details.locationId||witness.details?.locationId!==e.details.locationId||offer.details?.locationId!==e.details.locationId||r.events.indexOf(witness)<=r.events.indexOf(offer)||r.events.indexOf(witness)>=r.events.indexOf(e))return false;
       const physical=[...s.eventPlacements,...(s.eventDiscardPile??[])].find(x=>x.ruleInstanceId===e.details?.placementId);
       if(physical&&physical.eventCardId!==e.details.eventCardId)return false;
       quickDone.add(e.resultId);
    }
  }
+ if(doEventsOfType(r.events,PUBLIC_BOARD_CHANGE).filter(row=>row.abilityId===KADOC_QUICK).some(row=>!row.resultId||!quickDone.has(row.resultId)))return false;
  const quickPending=[...quickOffers.keys()].filter(id=>!quickDone.has(id));
  if(quickPending.length>1||quickPending.length===1&&(!r.pendingDecision||r.pendingDecision.id!==quickPending[0]||!validKadocQuickDecision(s,r.pendingDecision)))return false;
  if(r.pendingDecision?.target.id===KADOC_QUICK_TARGET&&quickPending[0]!==r.pendingDecision.id)return false;
@@ -218,21 +225,23 @@ export function kadocQuickDecision(s:GameState,ctx:EffectContext,id:string):Pend
 }
 export function beginKadocQuickDecision(s:GameState,d:PendingDecision):void{
  const r=s.abilityRuntime!,e:SafeEvent={type:QUICK_OFFER,sourceCardId:d.context.sourceCardId,abilityId:KADOC_QUICK,playerId:d.controllerId,
-   roundNumber:s.round.roundNumber,resultId:d.id,details:{decision:JSON.stringify(d)}};
+   roundNumber:s.round.roundNumber,resultId:d.id,details:{decision:JSON.stringify(d),locationId:quickOptions(s,d.controllerId)!.locationId}};
  r.events.push(e);appendProcessedKey(r.processedEvents,marker(e));r.pendingDecision=d;
 }
 export function validKadocQuickDecision(s:GameState,d:PendingDecision):boolean{
  const r=s.abilityRuntime!,rows=doEventsOfType(r.events,QUICK_OFFER).filter(e=>e.resultId===d.id);
- const row=rows[0];return rows.length===1&&!!row&&row.details?.decision===JSON.stringify(d)&&doHasProcessedEvent(r.processedEvents,marker(row))&&exact(kadocQuickDecision(s,d.context,d.id),d);
+ const row=rows[0];return rows.length===1&&!!row&&row.details?.decision===JSON.stringify(d)&&row.details?.locationId===quickOptions(s,d.controllerId)?.locationId&&doHasProcessedEvent(r.processedEvents,marker(row))&&exact(kadocQuickDecision(s,d.context,d.id),d);
 }
 export function chooseKadocQuick(s:GameState,d:PendingDecision,selected:readonly string[]):number|undefined{
  if(!validKadocQuickDecision(s,d)||selected.length!==1||!d.candidates.includes(selected[0]!))return;
  const r=s.abilityRuntime!,quote=quickOptions(s,d.controllerId)!;
  const source=quote.options.find(x=>x.token===selected[0])!;
  const moved=moveEventRuleCandidate(s,r.pack,source.token,'event_battlefield',{locationId:quote.locationId,visibility:'public'});
- if(!moved.ruleInstanceId)throw Error('Native Russia placement requires actual rule identity');
+ const placement=s.eventPlacements.find(p=>p.ruleInstanceId===moved.ruleInstanceId&&p.eventCardId===source.eventCardId);
+ if(!moved.ruleInstanceId||!placement)throw Error('Native Russia placement requires actual rule identity');
+ recordPublicEventPlacementChange(s,d.controllerId,'event_placed',placement,{sourceCardId:d.context.sourceCardId,abilityId:KADOC_QUICK,resultId:d.id});
  const e:SafeEvent={type:QUICK_DONE,sourceCardId:d.context.sourceCardId,abilityId:KADOC_QUICK,playerId:d.controllerId,roundNumber:s.round.roundNumber,
-   resultId:d.id,details:{eventCardId:source.eventCardId,placementId:moved.ruleInstanceId,selected:source.token}};
+   resultId:d.id,details:{eventCardId:source.eventCardId,placementId:moved.ruleInstanceId,selected:source.token,locationId:quote.locationId}};
  r.events.push(e);appendProcessedKey(r.processedEvents,marker(e));delete r.pendingDecision;
  return s.eventPlacements.length-1;
 }

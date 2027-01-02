@@ -63,6 +63,8 @@ it('native Quick Expansion from true Shakespeare grant and paid skill places a r
  expect(m.state.players.find(p=>p.id===actor)!.mana).toBe(mana);
  expect(m.state.players.find(p=>p.id===foe)!.mana).toBe(enemyMana-2);
  expect(kadocQuickPowerSource(m.state,actor,'miyama_town')?.instanceId).toBe(asc.instanceId);
+ const publicChange=m.getClientProjection(foe).logs.flatMap(log=>Array.isArray(log.payload?.tableJournal)?log.payload.tableJournal:[]).find(row=>row.kind==='public_board_change'&&row.eventName==='冻土');
+ expect(publicChange).toEqual({kind:'public_board_change',actor,change:'event_placed',locationId:'miyama_town',eventName:'冻土'});
  expect(validKadocHistory(m.state)).toBe(true);
 },20000);
 
@@ -86,7 +88,16 @@ it('real Survival placement blocks the opponent exit, not Kadoc, and a real batt
  expect(m.state.abilityRuntime!.events.some(e=>e.type==='victory_points_committed'&&e.abilityId===KADOC_SURVIVAL+'.battle-loss'&&e.playerId===foe&&e.delta===-3)).toBe(true);
  expect(validKadocHistory(m.state)).toBe(true);
  expect(m.state.eventDiscardPile?.some(e=>e.eventCardId===KADOC_SURVIVAL)).toBe(true);
- expect(restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession())))).toBeDefined();
+ const afterCleanup=restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession())));
+ // The existing physical discard→deck writer legally loses the transient placement id.
+ const oldPlacement=afterCleanup.state.eventDiscardPile!.find(e=>e.eventCardId===KADOC_SURVIVAL)!;
+ const restoredPack=afterCleanup.state.abilityRuntime!.pack;
+ const returnCandidate=listEventRuleCandidates(afterCleanup.state,restoredPack,['event_discard']).find(e=>e.ruleInstanceId===oldPlacement.ruleInstanceId)!;
+ moveEventRuleCandidates(afterCleanup.state,restoredPack,[returnCandidate.token],'event_deck');
+ expect(afterCleanup.state.eventDeck).toContain(KADOC_SURVIVAL);
+ expect([...afterCleanup.state.eventPlacements,...afterCleanup.state.eventDiscardPile!].some(e=>e.ruleInstanceId===oldPlacement.ruleInstanceId)).toBe(false);
+ expect(validKadocHistory(afterCleanup.state)).toBe(true);
+ expect(restoreMatchSession(JSON.parse(JSON.stringify(afterCleanup.serializeSession())))).toBeDefined();
  // A bounded end-of-pile setup performed through the same physical event mover;
  // the actual ordinary draw path must recycle the sole remaining discard occurrence.
  const state=m.state,pack=state.abilityRuntime!.pack;
@@ -200,6 +211,13 @@ it('historical exact selection cannot name a different actual Russian physical p
  fact.details!.eventCardId=KADOC_SURVIVAL;
  r.processedEvents=r.processedEvents.map(k=>k===old?'kadoc-expansion-proof:'+JSON.stringify(fact):k);
  expect(validKadocHistory(forged)).toBe(false);
+ const missingPlacement=structuredClone(m.state),missingRuntime=missingPlacement.abilityRuntime!;
+ const missingFact=missingRuntime.events.find(e=>e.type==='kadoc_quick_settled')!;
+ const genuineProof='kadoc-expansion-proof:'+JSON.stringify(missingFact);
+ expect(missingPlacement.eventPlacements.some(e=>e.ruleInstanceId===missingFact.details!.placementId&&e.eventCardId===KADOC_FROZEN)).toBe(true);
+ missingFact.details!.placementId='event-rule-999999';
+ missingRuntime.processedEvents=missingRuntime.processedEvents.map(k=>k===genuineProof?'kadoc-expansion-proof:'+JSON.stringify(missingFact):k);
+ expect(validKadocHistory(missingPlacement)).toBe(false);
  const openedMatch=opened(),pending=openedMatch.state.abilityRuntime!.pendingDecision!;
  choose(openedMatch,pending.controllerId,[pending.candidates[0]!]);choose(openedMatch,pending.controllerId,[]);
  const tampered=structuredClone(openedMatch.state),history=tampered.abilityRuntime!;
