@@ -1768,22 +1768,6 @@
     "baselineLine": 334
   },
   {
-    "file": "packages/rules/tests/match-room-hub.test.ts",
-    "scope": "MatchRoomHub local multiplayer transport layer / rejects missing, invalid and stale revisions for both mutation commands without any side effects / roomId",
-    "category": "unfixed-roster",
-    "expression": "hub . createRoom ( { roomId : 'required-revision' , hostClientId : 'host' } )",
-    "count": 1,
-    "baselineLine": 55
-  },
-  {
-    "file": "packages/rules/tests/match-room-hub.test.ts",
-    "scope": "MatchRoomHub local multiplayer transport layer / rotates deferred authority when a fresh room lifecycle reuses the same public room id",
-    "category": "unfixed-roster",
-    "expression": "hub . createRoom ( { roomId , seed : 111 , hostClientId : 'host-old' } )",
-    "count": 1,
-    "baselineLine": 180
-  },
-  {
     "file": "packages/rules/tests/match-room.test.ts",
     "scope": "MatchRoom product session layer / keeps random credentials out of every public projection and rejects duplicate identities / room",
     "category": "unfixed-roster",
@@ -2944,14 +2928,6 @@
     "baselineLine": 76
   },
   {
-    "file": "packages/rules/tests/regression/runtime-a-bil-s1.test.ts",
-    "scope": "setup / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { restorePackKind : 'trusted_authoring_fixture' , seed : 20261125 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] } )",
-    "count": 1,
-    "baselineLine": 169
-  },
-  {
     "file": "packages/rules/tests/regression/runtime-a-dar-s3.test.ts",
     "scope": "A-DAR-S3-01: named residual temporary attacks (不死兵) and half_ceil close_cards / dissolves non-residual temporary attacks at round_end and rejects forged residual flag in validTemporaryAttackState / session",
     "category": "unfixed-roster",
@@ -3176,14 +3152,6 @@
     "baselineLine": 10
   },
   {
-    "file": "packages/rules/tests/regression/runtime-a-hok-deck.test.ts",
-    "scope": "A-HOK-DECK-01: strict deck mapping for card.x-foreigner (领域外生命) / strictly compiles a 12-card deck with 2x card.x-foreigner by synthesizing a per-servant outer_god_life servant_deck_card and executes it in MatchSession / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { restorePackKind : 'trusted_authoring_fixture' , seed : 20261125 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] } )",
-    "count": 1,
-    "baselineLine": 83
-  },
-  {
     "file": "packages/rules/tests/regression/runtime-a-ibaraki-b75-s3.test.ts",
     "scope": "records an actual deployment encounter before either player moves away / session",
     "category": "partial-opening",
@@ -3198,30 +3166,6 @@
     "expression": "afterKiritsuguSetup ( createMatchSession ( { seed : 751 , startingMasterIds : referenceSevenMasters , startingServantIds : referenceSevenServants , humanPlayerIds : [ 'p1' , 'p2' , 'p3' ] } ) )",
     "count": 1,
     "baselineLine": 17
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-a-jeanne-s2.test.ts",
-    "scope": "setup / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { restorePackKind : 'trusted_authoring_fixture' , seed : 20261125 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] } )",
-    "count": 1,
-    "baselineLine": 60
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-a-life-next-round.test.ts",
-    "scope": "A-LIFE-NEXT-ROUND: cross-next-round residual and next_round modifiers / preserves dormant next_round ongoing across round_end cleanup, restores cleanly via restoreMatchSession, and honors starts: next_round + duration: round_count expiry math / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { restorePackKind : 'trusted_authoring_fixture' , seed : 20261125 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] } )",
-    "count": 1,
-    "baselineLine": 239
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-a-life-next-round.test.ts",
-    "scope": "setup / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { restorePackKind : 'trusted_authoring_fixture' , seed : 20261125 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] } )",
-    "count": 1,
-    "baselineLine": 128
   },
   {
     "file": "packages/rules/tests/regression/runtime-a-melusine-s2.test.ts",
@@ -3262,14 +3206,6 @@
     "expression": "rules . createMatchSession ( { seed : 20261201 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] , restorePackKind : 'trusted_authoring_fixture' } )",
     "count": 1,
     "baselineLine": 216
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-a-sasaki-s1.test.ts",
-    "scope": "setup / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { restorePackKind : 'trusted_authoring_fixture' , seed : 20261125 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] } )",
-    "count": 1,
-    "baselineLine": 83
   },
   {
     "file": "packages/rules/tests/regression/runtime-albion-calamity.test.ts",
@@ -4390,14 +4326,6 @@
     "expression": "new MatchRoom ( { roomId : 'ROOM-UNDO-SPEC' , hostClientId : 'host' , hostName : '房主' , seed : 20261230 , } )",
     "count": 1,
     "baselineLine": 237
-  },
-  {
-    "file": "packages/rules/tests/regression/safe-undo-and-cancel-decision.test.ts",
-    "scope": "createActionPhaseSession / session",
-    "category": "unfixed-roster",
-    "expression": "new MatchSession ( { seed , humanPlayerIds : [ 'p1' , 'p2' , 'p3' , 'p4' , 'p5' , 'p6' , 'p7' ] , manualAiSteps : true , } )",
-    "count": 1,
-    "baselineLine": 6
   },
   {
     "file": "packages/rules/tests/regression/saint-quartz-3x-draft-and-elimination.test.ts",

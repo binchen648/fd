@@ -253,7 +253,7 @@ describe('Rider Batch 1: Ivan the Terrible & Mandricardo (revised)', () => {
     const stackSession = createMatchSession({
       seed: 109,
       preserveRosterOrder: true,
-      startingMasterIds: ['master.akiha', ...referenceSevenMasters.slice(1)],
+      startingMasterIds: ['master.akiha', 'master.shinji', 'master.kiritsugu', 'master.maiya', 'master.gatou', 'master.irisviel', 'master.olga-marie'],
       startingServantIds: ['servant.drake', 'servant.ivan', 'servant.achilles', 'servant.artoria-alt', 'servant.ereshkigal', 'servant.tomoe', 'servant.mandricardo'],
       humanPlayerId: 'p1',
       humanPlayerIds: ['p1', 'p2'],

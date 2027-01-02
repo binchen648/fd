@@ -7,6 +7,13 @@ import MatchTable from './MatchTable';
 import type { PlaytestClientFixture } from '../state/playtest-fixture-loader';
 import { createSevenAuthoringMatchSession, projectSevenAuthoringSessionFixture } from '../state/seven-authoring-smoke-fixture';
 
+// The three projection fixtures below depend on the original completed opening.
+function createHistoricalProjectionSession() {
+  const session = createMatchSession({ humanPlayerId: 'p1', seed:20260904,preserveRosterOrder:true,startingMasterIds:['master.kuzuki','master.irisviel','master.ryuunosuke','master.tokiomi','master.shishigou','master.leonardo','master.rin'],startingServantIds:['servant.carmilla','servant.meltryllis','servant.gawain','servant.hijikata','servant.donquixote','servant.passionlip','servant.romulus'] });
+  session.runUntilHumanInputOrRoundEnd();
+  return session;
+}
+
 it('shows the ruler seal guide only for a public live seal, without granting a command', async () => {
   const projected = structuredClone(fixture);
   projected.availableActions = [];
@@ -39,7 +46,7 @@ it('shows public hand-reveal history without granting a fresh play action', () =
 });
 
 it('projects a controlled attack in the local adapter while retaining its owner label', () => {
-  const session = createSevenAuthoringMatchSession();
+  const session = createHistoricalProjectionSession();
   const borrowed = session.state.cards.find(c => c.ownerPlayerId === 'p2' && c.zone === 'hand')!;
   borrowed.controllerPlayerId = 'p1'; borrowed.zone = 'attack_area'; borrowed.visibility = { scope: 'public' };
   const controller = projectSevenAuthoringSessionFixture(session, 'p1');
@@ -983,7 +990,7 @@ describe('MatchTable', () => {
 
 
 it('shows the authoritative standard outcome through the actual local Session projection, including overflow', () => {
- const session=createSevenAuthoringMatchSession(); session.state.round={roundNumber:11,activePhase:'round_end',prioritySeat:1};
+ const session=createHistoricalProjectionSession(); session.state.round={roundNumber:11,activePhase:'round_end',prioritySeat:1};
  session.state.players.forEach(p=>p.vp=10); session.runUntilHumanInputOrRoundEnd();
  const projected=projectSevenAuthoringSessionFixture(session);
  expect(projected.outcome?.kind).toBe('grail_overflow');
@@ -1031,7 +1038,7 @@ it('refreshes an open temporary attack inspection and closes it on server remova
 });
 
 it('uses projected true-name permission for a public physical card owner label', () => {
-  const session = createSevenAuthoringMatchSession();
+  const session = createHistoricalProjectionSession();
   const card = session.state.cards.find(c => c.ownerPlayerId === 'p2' && c.zone === 'hand')!;
   const trueName = session.pairings.find(p => p.playerId === 'p2')!.servant.name;
   card.zone = 'attack_area';

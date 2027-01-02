@@ -1,4 +1,5 @@
 import { isFaceUpActualAttackPlayFact } from './attack-entry-facts';
+import { SHIKI_DIVISION,validShikiDivisionDefeat } from './shiki-nanaya-native';
 import { PARVATI_DEFEAT,validCopiedParvatiDefeat } from './parvati-trishula';
 import { MORIARTY_S3,provenMoriartyProphecyResolution,validMoriartyJudgmentDefeat } from './moriarty-abilities';
 import { publicImpact } from '../projection/public-impact';
@@ -204,6 +205,8 @@ export function validEffectDefeatState(state: GameState): boolean {
         result.battlePhaseResolutionId==='battle-phase:'+fact.round&&result.battlefieldId===fact.battlefieldId&&
         result.battleParticipantIds.includes(fact.controllerId)&&fact.targetPlayerIds.every(id=>result.battleParticipantIds.includes(id))));
     const arjunaProphecyDefeat = fact.abilityId === ARJUNA_PROPHECY_ABILITY && fact.sourceDefinitionId === ARJUNA_S2;
+    if(fact.abilityId===SHIKI_DIVISION)return state.map.locations.some(l=>l.id===fact.battlefieldId)&&
+      doHasProcessedEvent(runtime?.processedEvents,settledDefeatWitness(fact))&&validShikiDivisionDefeat(state,fact);
     if(fact.abilityId===PARVATI_DEFEAT&&fact.sourceDefinitionId===MORIARTY_S3)
       return state.map.locations.some(l=>l.id===fact.battlefieldId&&l.tags.includes('battlefield'))&&validCopiedParvatiDefeat(state,fact);
     if(fact.abilityId===ARJUNA_JUDGMENT_ABILITY&&fact.sourceDefinitionId===MORIARTY_S3)
