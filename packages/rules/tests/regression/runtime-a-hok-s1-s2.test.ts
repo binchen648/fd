@@ -180,7 +180,9 @@ function makeHokusaiArchive() {
 function setup(p1Mana = 5, withHandForeigner = true) {
   const session = rules.createMatchSession({
     restorePackKind: 'trusted_authoring_fixture',
-    seed: 20261127,
+    seed: 20261127, preserveRosterOrder:true, randomizeInitialSeats:false,
+    startingMasterIds:['master.roche','master.caules-yggdmillennia','master.fujino','master.zouken','master.amakusa','master.caules','master.kiritsugu'],
+    startingServantIds:['servant.shakespeare','servant.kotarou','servant.nero','servant.billy','servant.lionking','servant.lishuwen','servant.izou'],
     humanPlayerId: 'p1',
     humanPlayerIds: ['p1', 'p2'],
   });

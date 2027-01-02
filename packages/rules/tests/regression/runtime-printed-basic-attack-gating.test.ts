@@ -143,8 +143,9 @@ it.each([
 it('quotes original high attack stats to no-key AI but does not expose Basic eligibility or another seat’s concealed card',()=>{
  let seen:AiDecisionInput|undefined;
  const session=createMatchSession({
-  eventPoolId:'event-set.midsummer',humanPlayerIds:['p2','p3','p4','p5','p6','p7'],manualAiSteps:true,preserveRosterOrder:true,
-  startingServantIds:['servant.ibaraki',...referenceSevenServants.slice(1)],
+  eventPoolId:'event-set.midsummer',seed:20260904,humanPlayerIds:['p2','p3','p4','p5','p6','p7'],manualAiSteps:true,preserveRosterOrder:true,randomizeInitialSeats:false,
+  startingMasterIds:['master.shirou-emiya','master.goredolf','master.fiore','master.irisviel','master.sion','master.celenike','master.caules'],
+  startingServantIds:['servant.ibaraki','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki'],
   aiPolicy:{decide(input){
    seen=input;
    return {command:input.view.legalActions.find(a=>a.type==='stage_attack_card'&&a.cardInstanceId==='ai-high'&&!a.faceDown)!,reasonCode:'test'};
