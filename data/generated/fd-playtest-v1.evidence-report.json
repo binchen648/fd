@@ -2,7 +2,7 @@
   "schemaVersion": "fd-playtest-evidence-report-v1",
   "packId": "fd-playtest-v1",
   "summary": {
-    "masters": 48,
+    "masters": 49,
     "servants": 121,
     "events": 80,
     "blockingIssues": 0
@@ -4076,6 +4076,94 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "master.reines",
+      "displayName": "莱妮丝·阿奇佐尔缇",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/莱妮丝·阿奇佐尔缇.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-reines/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.reines.command-spell",
+      "displayName": "令咒",
+      "entityKind": "command_spell",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/莱妮丝·阿奇佐尔缇.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-reines/05.png",
+      "imageIndex": 5,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.reines.overview",
+      "displayName": "莱妮丝·阿奇佐尔缇",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/莱妮丝·阿奇佐尔缇.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-reines/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.reines.skill.ascension",
+      "displayName": "特里姆玛乌",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/莱妮丝·阿奇佐尔缇.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-reines/00.png",
+      "imageIndex": 6,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.reines.skill.s1",
+      "displayName": "莱妮丝·阿奇佐尔缇",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/莱妮丝·阿奇佐尔缇.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-reines/01.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.reines.skill.trimmau-confession",
+      "displayName": "特里姆玛乌",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/莱妮丝·阿奇佐尔缇.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-reines/03.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.reines.skill.trimmau-slash",
+      "displayName": "特里姆玛乌",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/莱妮丝·阿奇佐尔缇.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-reines/02.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.reines.skill.trimmau-wings",
+      "displayName": "特里姆玛乌",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/莱妮丝·阿奇佐尔缇.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-reines/04.png",
+      "imageIndex": 4,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "master.rin",

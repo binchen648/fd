@@ -1,3 +1,4 @@
+import {isReinesNamedPhysical,reinesAscensionSource} from './reines-abilities';
 import {rocheBetrayalUpgrade} from './master-deck-draw-bonus';
 import {activeJinakoAscension} from './jinako-basic-conversion';
 import { brynMultiplier } from './brynhildr-bond';
@@ -71,6 +72,8 @@ export function getEffectiveCardAttributes(state: GameState, cardInstanceId: str
     : [];
   const isTextSuppressed = (st: GameState, id: string) => Boolean(cardTextSuppressionSource(st, id, battleLocation));
   const penCopyActive = Boolean(isEffectiveMoriartyPenCopy(state, cardInstanceId, isTextSuppressed));
+  const reinesAsc=reinesAscensionSource(state,card.controllerPlayerId);
+  if(reinesAsc&&isReinesNamedPhysical(state,card)&&!state.abilityRuntime?.preventEffects&&!isTextSuppressed(state,reinesAsc.instanceId))passiveGranted.push('\u529b\u91cf');
   const effective=[...(penCopyActive ? [] : base),...gained,...passiveGranted,...borrowedAttributes,...conditionalRevealedSourceAttributes(state, cardInstanceId),...(rocheBetrayalUpgrade(state,card)!==undefined?['魔术']:[]),...(activeSource && runtime?.cardState[cardInstanceId]?.garethOverloadStrengthRound===state.round.roundNumber?['力量']:[]),...moriartyAmplifyGrantedAttributes(state, cardInstanceId, isTextSuppressed)];
   const transformed=brynMultiplier(state,card)===2
     ? (colorToken

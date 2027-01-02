@@ -4,6 +4,8 @@ type Source = { sourceCardId: string; sourceDefinitionId?: string; abilityId: st
 
 /** Resolve the exact ability only while its real face is public at this adjudication. */
 export function publicImpact(state: GameState, fact: Source): PublicImpactSource | undefined {
+  // A later reveal cannot make a hand-stage activation public retroactively.
+  if (fact.abilityId === 'reines.hand-power') return;
   const runtime = state.abilityRuntime;
   const card = state.cards.find(c => c.instanceId === fact.sourceCardId);
   if (!runtime || !card || card.visibility.scope !== 'public' ||
