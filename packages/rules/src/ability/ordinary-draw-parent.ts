@@ -1,3 +1,4 @@
+import {arcueidDrawParent} from './arcueid-abilities';
 import {JULIUS_AGING} from './julius-aging-contract';
 import {juliusAgingDrawParent} from './julius-aging';
 import {PARVATI_DRAW,validParvatiDrawParent} from './parvati-draw';
@@ -70,6 +71,7 @@ function retiredMelusineDrawSource(s:GameState,owner:string,sourceId:string,befo
 export function ordinaryDisputeParent(s:GameState,ctx:EffectContext,suffix:RuleNode[],claim:OrdinaryDrawChain,round:number,historical=false,phaseAtUse?:string,historicalSettledIndex?:number):boolean{
  const r=s.abilityRuntime,p=s.players.find(p=>p.id===ctx.controllerId),src=s.cards.find(c=>c.instanceId===ctx.sourceCardId),defs=r?.pack.cards as Record<string,ExecutableCardDefinition>|undefined;
  if(ctx.abilityId===SHIKI_DRAW)return claim.baseRequested===1&&claim.operation===undefined&&claim.drawingPlayerId===undefined&&claim.parentTransactionId===undefined&&validShikiDrawParent(s,ctx,suffix,round,historical,phaseAtUse);
+ if(claim.operation==='arcueid_fantasy_draw')return claim.baseRequested===1&&!suffix.length&&!ctx.event&&!ctx.branchTrace&&!ctx.bindings&&!Object.keys(ctx.variables).length&&!Object.keys(ctx.selections).length&&(historical?phaseAtUse:s.round.activePhase)==='battle'&&arcueidDrawParent(s,ctx.controllerId,ctx.sourceCardId,ctx.abilityId,claim.drawingPlayerId,claim.parentTransactionId,historical?round:undefined);
  if(ctx.abilityId===PARVATI_DRAW)return claim.baseRequested===1&&claim.operation===undefined&&claim.drawingPlayerId===undefined&&claim.parentTransactionId===undefined&&validParvatiDrawParent(s,ctx,suffix,round,historical,phaseAtUse);
   if(ctx.eventSource){
    if(!r||!p||(historical?phaseAtUse:s.round.activePhase)!=='action'||claim.operation!==undefined||claim.drawingPlayerId!==undefined||claim.parentTransactionId!==undefined||claim.baseRequested!==1||ctx.eventSource.definitionId!==TURNING_FORTUNE_EVENT||ctx.eventSource.ruleInstanceId!==ctx.sourceCardId||ctx.abilityId!==TURNING_FORTUNE_ACTION||ctx.event?.type!=='controller_action_window'||ctx.event.playerId!==p.id||!/^event-action-\d+$/.test(ctx.event.id)||ctx.branchTrace||ctx.bindings||Object.keys(ctx.variables).length||Object.keys(ctx.selections).length)return false;

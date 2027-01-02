@@ -2,7 +2,7 @@
   "schemaVersion": "fd-playtest-evidence-report-v1",
   "packId": "fd-playtest-v1",
   "summary": {
-    "masters": 52,
+    "masters": 53,
     "servants": 123,
     "events": 80,
     "blockingIssues": 0
@@ -1628,6 +1628,94 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "master.arcueid",
+      "displayName": "爱尔奎特·布伦史塔德",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/爱尔奎特·布伦史塔德.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-arcueid/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.arcueid.command-spell",
+      "displayName": "令咒",
+      "entityKind": "command_spell",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/爱尔奎特·布伦史塔德.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-arcueid/04.png",
+      "imageIndex": 5,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.arcueid.overview",
+      "displayName": "爱尔奎特·布伦史塔德",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/爱尔奎特·布伦史塔德.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-arcueid/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.arcueid.skill.ascension",
+      "displayName": "千年城",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/爱尔奎特·布伦史塔德.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-arcueid/04.png",
+      "imageIndex": 6,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.arcueid.skill.s1",
+      "displayName": "真祖",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/爱尔奎特·布伦史塔德.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-arcueid/00.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.arcueid.skill.s1a",
+      "displayName": "月姬",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/爱尔奎特·布伦史塔德.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-arcueid/01.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.arcueid.skill.s2",
+      "displayName": "空想具现化",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/爱尔奎特·布伦史塔德.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-arcueid/02.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.arcueid.skill.s3",
+      "displayName": "血之渴望",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/爱尔奎特·布伦史塔德.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-arcueid/03.png",
+      "imageIndex": 4,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "master.artoira",

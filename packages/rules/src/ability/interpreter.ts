@@ -9,6 +9,8 @@ import {originalNurseryBookSlots} from './nursery-restart-source';
 import { readRefundedTerminalReceipt, readPendingRefundedTerminalReceipt, readProcessedTerminalResults } from './battle-terminal-evidence';
 import { GARETH_PAYMENT, DISCARD_PAYMENT, SIEG_PAYMENT, LIONKING_PAYMENT, BABYLON_PAYMENT, SHIROU_MEAL_PAYMENT } from './pre-stage-payment-contract';
 import {isReinesCandidate,isReinesHandAbility} from './reines-contract';
+import {ARCUEID_MASTER,ARCUEID_FANTASY,ARCUEID_BLOOD,ARCUEID_CASTLE,ARCUEID_DECLARE,ARCUEID_RESPONSE,ARCUEID_CLOSE_TARGET,ARCUEID_STEAL_TARGET,ARCUEID_REQUIREMENT,isArcueidAbility,isArcueidCandidate} from './arcueid-contract';
+import {arcueidPhysical,arcueidSource,arcueidCurrentDeclaration,arcueidDeclarationWitness,arcueidBloodMultiplier,arcueidStepRows,arcueidCurrentStep,validArcueidHistory,ARCUEID_GRANTED,ARCUEID_MOON_USED,ARCUEID_DECLARED,ARCUEID_CLOSED,ARCUEID_DRAWN,ARCUEID_FINISHED,ARCUEID_DECLINED,ARCUEID_BLOOD_ENDED,ARCUEID_BLOOD_LOSS} from './arcueid-abilities';
 import {KARIYA_MASTER,KARIYA_NEMESIS,KARIYA_COLLAPSE,KARIYA_ASCENSION,isKariyaCandidate,isKariyaAbility} from './kariya-contract';
 import {KARIYA_ASSIGN_RECEIPT,KARIYA_SAMPLE_RECEIPT,KARIYA_ELIMINATION_RECEIPT,kariyaSource,kariyaRightSeat,kariyaNemesis,kariyaOwnTurnMovementLocked,kariyaRoundPower,kariyaRequiredAttack,validKariyaHistory,kariyaSampleWitness} from './kariya-abilities';
 import {isReinesNamedPhysical,reinesAbilitySource,reinesStockOptions,reinesAscensionSource,reinesPlayCount,reinesPermanentPower,validReinesHistory} from './reines-abilities';
@@ -63,7 +65,7 @@ import { commitSituationBenefitSuppression, expireSituationBenefitSuppressions }
 import {commitOwnedMasterSkillDefinitionReturn} from './master-skill-definition-return';
 import { CIEL_STRENGTH_TRAITS, cielAscensionStrengthSource } from './ciel-ascension-capability';
 import {disputeParent,disputeAttackReturnParent,ordinaryDisputeParent,disputeCohort,disputeFamily,disputeSuffix,disputeTarget,disputeOptions,openDisputeReceipt,validDisputePending,DISPUTE_DONE,DISPUTE_PARENT_MOVE,disputeHistoryKey} from './participant-dispute';
-import {planMasterDeckBonusDraw,requiresOrdinaryDrawContinuation,bonusDrawFact,DRAW_CALLBACK_FACT,nextOrdinaryDrawStep,ordinaryDrawStepFact,readOrdinaryDrawChain,provenMasterDeckDrawBonus,rocheBetrayalUpgrade,type OrdinaryDrawChain} from './master-deck-draw-bonus';
+import {planMasterDeckBonusDraw,requiresOrdinaryDrawContinuation,bonusDrawFact,DRAW_BONUS_FACT,DRAW_CALLBACK_FACT,nextOrdinaryDrawStep,ordinaryDrawStepFact,readOrdinaryDrawChain,provenMasterDeckDrawBonus,rocheBetrayalUpgrade,type OrdinaryDrawChain} from './master-deck-draw-bonus';
 import { hasNativeSkillSourceEligibility } from './native-skill-source-policy';
 import {liveShiftedRefillSource,hasShiftedRefillInProgress,activeShiftedRefillPending,validShiftedRefillState,shiftedRefillAwaitingEntry} from './deferred-refill';
 import { skillCurrentlyFaceUp as querySkillCurrentlyFaceUp, isSkillZoneFaceDown as queryIsSkillZoneFaceDown, isFaceUpOpponentSkillAtControllerLocation as queryIsFaceUpOpponentSkillAtControllerLocation, type VisibilityReads } from './visibility';
@@ -2594,7 +2596,8 @@ function cardManaCostIncludingAuras(s: GameState, instanceId: string, gilBabylon
     const permanentReplayCost = (runtime(s).cardPlayCountByInstance?.[instanceId] ?? 0) * replayCostStep;
     const lanceGrowth = donLanceHasGrowth(s, source) ? runtime(s).cardState[instanceId]?.permanentPowerBonus ?? 0 : 0;
     const kariyaCost=definition(s,instanceId)?.cardType==='basic_attack'&&kariyaSource(s,source.controllerPlayerId,KARIYA_ASCENSION,'kariya.reactor')?3:0;
-    const base = rawCost + kariyaCost + replayGrowth + cuGrowth + permanentReplayCost + lanceGrowth + 2 * arthurExcaliburRemovals(s,instanceId).length + (entersAttackArea(s,instanceId) && molayFridayActive(s,source.controllerPlayerId) ? 3 : 0);
+    const arcueidCost=definition(s,instanceId)?.cardType==='basic_attack'?arcueidBloodPower(s,source.controllerPlayerId):0;
+    const base = rawCost + kariyaCost + arcueidCost + replayGrowth + cuGrowth + permanentReplayCost + lanceGrowth + 2 * arthurExcaliburRemovals(s,instanceId).length + (entersAttackArea(s,instanceId) && molayFridayActive(s,source.controllerPlayerId) ? 3 : 0);
     const atalantaCount = isAtalantaBoostedAttack(s,source);
     const atalantaPrintedPower = atalantaCount ? atalantaCount * evaluateFormulaWithCopyPowerDefault(
       {formulaRef:'cardFace.basePower'},s,source.controllerPlayerId,instanceId,{},{},
@@ -4688,6 +4691,8 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
   if (laborsPower) { result.value += laborsPower; result.lines.push({ label: 'twelve_labors', value: result.value }); }
   const kariyaBonus=kariyaRoundPower(s,source)+(d?.cardType==='basic_attack'&&kariyaSource(s,source.controllerPlayerId,KARIYA_ASCENSION,'kariya.reactor')?4:0);
   if(kariyaBonus){result.value+=kariyaBonus;result.lines.push({label:'kariya.physical-growth-and-reactor',value:result.value});}
+  const arcueidBonus=d?.cardType==='basic_attack'?2*arcueidBloodPower(s,source.controllerPlayerId):0;
+  if(arcueidBonus){result.value+=arcueidBonus;result.lines.push({label:'arcueid.blood-aura',value:result.value});}
   const permBonus = runtime(s).cardState[sourceId]?.permanentPowerBonus;
   if (typeof permBonus === 'number' && permBonus > 0) {
     result.value += permBonus;
@@ -5567,6 +5572,99 @@ function settleKariyaOutcome(s:GameState,event:AbilityEvent){
    }
  }
 }
+function arcueidBloodPower(s:GameState,actor:string):number{
+ const source=arcueidSource(s,actor,ARCUEID_BLOOD);if(!source||cardTextSuppressionSource(s,source.instanceId))return 0;
+ const mult=arcueidBloodMultiplier(s,actor),castle=arcueidSource(s,actor,ARCUEID_CASTLE);
+ return mult===2&&castle&&cardTextSuppressionSource(s,castle.instanceId)?1:mult;
+}
+function arcueidFantasyTargets(s:GameState,ctx:EffectContext):string[]{
+ const actor=player(s,ctx.controllerId),r=runtime(s),location=actor.locationId,decl=arcueidCurrentDeclaration(s,actor.id);
+ if(!decl||r.events.some(e=>e.type===ARCUEID_DECLINED&&e.triggerEventId===decl.triggerEventId)||phase(s)!=='combat'||s.round.prioritySeat!==actor.seat||!location||!isBattlefield(s,location)||isClosedBattlefield(s,location)||arcueidCurrentStep(s,actor.id)||arcueidStepRows(s,actor.id).length>=2)return [];
+ return s.cards.filter(c=>c.zone==='attack_area'&&definition(s,c.instanceId)?.cardType==='basic_attack'&&isActiveCardSource(s,c.instanceId)&&physicalCardFaceStateMatches(s,c.instanceId,false)&&
+  s.players.some(p=>p.id===c.controllerPlayerId&&p.status==='active'&&presentInExactField(s,p.id,p.locationId,groupLocation(s,location)))&&
+  qualifiesAsBattleAttack(s,c,groupLocation(s,location),true)&&!protectedOpponentCard(s,c,actor.id)&&!isProtectedFromEffectContext(s,ctx,c.controllerPlayerId)&&!isCardCloseForbidden(s,c.instanceId,actor.id)).map(c=>c.instanceId);
+}
+function arcueidWinTargets(s:GameState,ctx:EffectContext):string[]{
+ const proof=trustedBattleOutcome(s,ctx.event,ctx.controllerId,'win'),p=player(s,ctx.controllerId);
+ if(!proof||!arcueidBloodPower(s,p.id))return [];
+ return proof.battleParticipantIds.filter(id=>id!==p.id&&s.players.some(q=>q.id===id&&q.status==='active'&&q.mana>0)&&canTransferManaUnderBalancePolicy(s,id,p.id)&&!isProtectedFromOpponentEffects(s,id,p.id));
+}
+function arcueidDrawnCard(s:GameState,ctx:EffectContext,step:SafeEvent,id:string):'retained'|'joined'|'skipped'{
+ const r=runtime(s),owner=step.details?.recipient,c=s.cards.find(q=>q.instanceId===id);
+ if(!owner||!step.triggerEventId||!c||c.zone!=='hand'||c.ownerPlayerId!==owner||c.controllerPlayerId!==owner)return 'skipped';
+ if(r.events.some(e=>e.type===ARCUEID_DRAWN&&e.triggerEventId===step.triggerEventId&&e.details?.outcome==='joined'))return 'retained';
+ const basic=definition(s,id)?.cardType==='basic_attack';
+ if(basic){joinAttackArea(s,c,{move:moveCard,origin:ctx});r.cardState[id]={active:true,faceDown:false,playedRound:s.round.roundNumber};recordFirstActivationRound(s,id);recordCardExposure(s,id,'public',[],true);}
+ r.events.push({type:ARCUEID_DRAWN,playerId:ctx.controllerId,controllerId:owner,visibility:basic?'public':owner,sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,cardInstanceId:id,roundNumber:s.round.roundNumber,triggerEventId:step.triggerEventId,details:{outcome:basic?'joined':'retained'}});
+ return basic?'joined':'retained';
+}
+function drainArcueidFantasy(s:GameState,actor:string):void{
+ const r=runtime(s),step=arcueidCurrentStep(s,actor);
+ if(!step||r.pendingDecision||r.responseWindows.length||r.hostRequests.length||!step.triggerEventId||!step.sourceCardId||!step.details?.recipient)return;
+ const recipient=step.details.recipient,sourceId=step.sourceCardId,ctx=context(s,sourceId,ARCUEID_RESPONSE),parent=step.triggerEventId;
+ const finish=()=>{r.events.push({type:ARCUEID_FINISHED,playerId:actor,sourceCardId:sourceId,abilityId:ARCUEID_RESPONSE,roundNumber:s.round.roundNumber,triggerEventId:parent});};
+ // Reuse the actual ordinary draw transaction; each base request is separately authenticated.
+ // A pending recycle/dispute must settle before another request.
+ for(let n=0;n<=s.cards.length;n++){
+   const completed=r.events.filter(e=>e.type===ARCUEID_DRAWN&&e.triggerEventId===parent);
+   if(completed.some(e=>e.details?.outcome==='joined')||!s.cards.some(c=>c.ownerPlayerId===recipient&&['deck','discard'].includes(c.zone))){finish();return;}
+   if(timedResourceSuppressed(s,'normal_card_draw',recipient)||hasActiveEmiyaUbw(s,recipient,(st,id)=>Boolean(cardTextSuppressionSource(st,id)))||protectedOpponentCardZone(s,recipient,actor,'deck')||protectedOpponentCardZone(s,recipient,actor,'hand')){finish();return;}
+   const prior=r.events.filter(e=>e.type===DRAW_BONUS_FACT&&e.details?.operation==='arcueid_fantasy_draw'&&e.details?.parentTransactionId===parent).slice(-1)[0];
+   if(prior?.triggerEventId){const claim:OrdinaryDrawChain={chain:prior.triggerEventId,baseRequested:1,drawingPlayerId:recipient,operation:'arcueid_fantasy_draw',parentTransactionId:parent};const h=readOrdinaryDrawChain(s,recipient,ctx.sourceCardId,ctx.abilityId,s.round.roundNumber,claim);
+     if(!h)reject('invalid_source','Invalid Arcueid draw history');if(h.base||h.bonus){if(continueOrdinaryParticipantDraw(s,ctx,claim,[]))return;const after=readOrdinaryDrawChain(s,recipient,ctx.sourceCardId,ctx.abilityId,s.round.roundNumber,claim);if(!after||after.base||after.bonus){finish();return;}continue;}}
+   const claim:OrdinaryDrawChain={chain:nextId(s,'ordinary-draw-chain'),baseRequested:1,drawingPlayerId:recipient,operation:'arcueid_fantasy_draw',parentTransactionId:parent};
+   const before=r.events.length;
+   if(continueOrdinaryParticipantDraw(s,ctx,claim,[]))return;
+   if(r.events.length===before){finish();return;}
+ }
+ finish();
+}
+function resolveArcueidEffect(s:GameState,ctx:EffectContext,effect:RuleNode):void{
+ const r=runtime(s),a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId),src=card(s,ctx.sourceCardId),actor=ctx.controllerId,p=player(s,actor),round=s.round.roundNumber,attempt=String(nativeRoundAttempt(s));
+ if(!isArcueidAbility(a,src.definitionId)||arcueidSource(s,actor,src.definitionId)?.instanceId!==src.instanceId||cardTextSuppressionSource(s,src.instanceId)||!exactRestoreValue(effect,a.effects[0]))reject('invalid_source','Invalid Arcueid ability authority');
+ const frame={playerId:actor,sourceCardId:src.instanceId,abilityId:a.id,roundNumber:round};
+ switch(a.id){
+ case 'arcueid.ancestor':{
+   const f=arcueidPhysical(s,actor,ARCUEID_FANTASY);
+   if(ctx.event?.id!=='match-session-game-start'||ctx.event.type!=='game_start'||!f||f.zone!=='outside_game'||r.events.some(e=>e.type===ARCUEID_GRANTED&&e.playerId===actor))reject('invalid_source','Invalid Arcueid opening inventory');
+   moveCard(s,f.instanceId,'skill',ctx);f.visibility={scope:'public'};r.cardState[f.instanceId]={active:false,faceDown:false,playedRound:0};
+   r.events.push({...frame,type:ARCUEID_GRANTED,cardInstanceId:f.instanceId,triggerEventId:ctx.event.id});return;
+ }
+ case 'arcueid.moon':{
+   const f=arcueidPhysical(s,actor,ARCUEID_FANTASY),b=arcueidPhysical(s,actor,ARCUEID_BLOOD);
+   if(phase(s)!=='advance'||s.round.prioritySeat!==p.seat||!f||!b||!['skill','outside_game','removed_from_game'].includes(f.zone)||!['skill','outside_game'].includes(b.zone))reject('invalid_source','Invalid Moon Princess source');
+   if(f.zone!=='skill')moveCard(s,f.instanceId,'skill',ctx);f.visibility={scope:'public'};r.cardState[f.instanceId]={active:false,faceDown:false,playedRound:0};
+   if(b.zone!=='skill')moveCard(s,b.instanceId,'skill',ctx);b.visibility={scope:'public'};r.cardState[b.instanceId]={active:false,faceDown:false,playedRound:0};
+   delete r.abilityUsage[abilityUsageKey(s,f.instanceId,abilityDefinition(s,f.instanceId,ARCUEID_DECLARE),'per_game')];
+   r.events.push({...frame,type:ARCUEID_MOON_USED,cardInstanceId:b.instanceId,details:{attempt}});return;
+ }
+ case ARCUEID_DECLARE:
+   if(phase(s)!=='action'||s.round.prioritySeat!==p.seat||arcueidBloodPower(s,actor)||arcueidCurrentDeclaration(s,actor))reject('illegal_action','Fantasy cannot be declared now');
+   {const receipt:SafeEvent={...frame,type:ARCUEID_DECLARED,triggerEventId:nextId(s,'arcueid-fantasy-declaration'),details:{attempt}};r.events.push(receipt);appendProcessedKey(r.processedEvents,arcueidDeclarationWitness(receipt));}return;
+ case ARCUEID_RESPONSE:{
+   const d=arcueidCurrentDeclaration(s,actor),chosen=ctx.selections[ARCUEID_CLOSE_TARGET]??[];
+   if(!d?.triggerEventId||chosen.length>1||arcueidStepRows(s,actor).length>=2||arcueidCurrentStep(s,actor)||chosen.some(id=>!arcueidFantasyTargets(s,ctx).includes(id)))reject('illegal_target','Invalid Fantasy battle target');
+   if(!chosen.length){r.events.push({...frame,type:ARCUEID_DECLINED,triggerEventId:d.triggerEventId});return;}
+   const target=card(s,chosen[0]!),recipient=target.controllerPlayerId,step=arcueidStepRows(s,actor).length+1;
+   closeOwnAttack(s,recipient,target.instanceId,false,ARCUEID_RESPONSE);
+   r.events.push({...frame,type:ARCUEID_CLOSED,cardInstanceId:target.instanceId,triggerEventId:nextId(s,'arcueid-fantasy-step'),details:{attempt,declaration:d.triggerEventId,recipient,step:String(step)}});
+   drainArcueidFantasy(s,actor);return;
+ }
+ case 'arcueid.blood-win':{
+   const proof=trustedBattleOutcome(s,ctx.event,actor,'win'),chosen=ctx.selections[ARCUEID_STEAL_TARGET]??[];
+   if(!proof||!ctx.event||!arcueidBloodPower(s,actor)||chosen.length>1||chosen.some(id=>!arcueidWinTargets(s,ctx).includes(id)))reject('invalid_source','Invalid Blood Thirst win');
+   const donor=chosen[0]?player(s,chosen[0]):undefined;
+   if(donor){const amount=Math.min(2,donor.mana);if(amount&&canTransferManaUnderBalancePolicy(s,donor.id,actor)){const receive=grantMana(s,actor,amount,{source:'generic'});if(receive.actualAmount>0){const debit=loseMana(s,donor.id,receive.actualAmount);notifyManaAdjusted(s,donor.id,debit.before,debit.after,{sourceCardId:src.instanceId,abilityId:a.id,requestedDelta:-receive.actualAmount});notifyManaAdjusted(s,actor,receive.before,receive.after,{sourceCardId:src.instanceId,abilityId:a.id,requestedDelta:amount});}}}
+   moveCard(s,src.instanceId,'outside_game',{...ctx,arcueidBloodWin:ctx.event});r.events.push({...frame,type:ARCUEID_BLOOD_ENDED,resultId:proof.resultId,triggerEventId:ctx.event.id,battleId:proof.battleId,battlePhaseResolutionId:proof.battlePhaseResolutionId,battlefieldId:proof.battlefieldId});return;
+ }
+ case 'arcueid.blood-loss':
+   if(ctx.event?.type!=='round_end'||!roundEndDispatchInProgress.has(s)||s.round.activePhase!=='round_end'||!arcueidBloodPower(s,actor)||r.events.some(e=>e.type===ARCUEID_BLOOD_LOSS&&e.playerId===actor&&e.roundNumber===round))return;
+   commitObservedAbilityVictoryPoints(s,{...frame,eventType:ARCUEID_BLOOD_LOSS,after:Math.max(0,p.vp-2),requestedDelta:-2,triggerEventId:ctx.event.id,emitZero:true});return;
+ case 'arcueid.blood-aura':case 'arcueid.castle':return;
+ default:reject('invalid_source','Unknown Arcueid ability');
+ }
+}
+
 function resolveKariyaEffect(s:GameState,ctx:EffectContext,effect:RuleNode):void{
  const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId),source=card(s,ctx.sourceCardId),actor=ctx.controllerId,r=runtime(s);
  if(!isKariyaAbility(a,source.definitionId)||kariyaSource(s,actor,source.definitionId,a.id)?.instanceId!==source.instanceId||
@@ -5642,6 +5740,8 @@ function resolveReinesEffect(s:GameState,ctx:EffectContext,effect:RuleNode):void
 }
 
 function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[] {
+  if(ctx.abilityId===ARCUEID_RESPONSE&&target.id===ARCUEID_CLOSE_TARGET)return arcueidFantasyTargets(s,ctx);
+  if(ctx.abilityId==='arcueid.blood-win'&&target.id===ARCUEID_STEAL_TARGET)return arcueidWinTargets(s,ctx);
   if(ctx.abilityId.startsWith('reines.'))return reinesTargets(s,ctx,target);
   if(ctx.abilityId===MEAL_MENU&&target.id==='food_selection')return mealSource(s,ctx.controllerId,MEAL_MENU)?.instanceId===ctx.sourceCardId?mealMenuChoices(s,ctx.controllerId):[];
   if(ctx.abilityId===RYOUGI_GRANTED_DISCARD&&target.id===RYOUGI_DISCARD_PLAYER)return ryougiBottomDiscardCandidates(s,ctx);
@@ -6411,6 +6511,7 @@ function checkAllSkillsFaceUpTrigger(s: GameState): void {
 }
 
 function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
+  if(c?.type===ARCUEID_REQUIREMENT)return Object.keys(c).length===1&&card(s,ctx.sourceCardId).definitionId===ARCUEID_CASTLE&&arcueidPhysical(s,ctx.controllerId,ARCUEID_CASTLE)?.instanceId===ctx.sourceCardId&&!!arcueidCurrentDeclaration(s,ctx.controllerId);
   if (c?.type === 'controller_all_attacks_face_down_this_round') return Object.keys(c).length === 1 && iliyaSmallGrailRewardReady(s, ctx);
   if (c?.type === 'round_is_climax') return Object.keys(c).length === 1 && isClimaxRound(s);
   if (c?.type === 'logical_day_is' || c?.type === 'logical_cycle_awake_is') return logicalDayConditionMatches(s, ctx.controllerId, c);
@@ -8771,6 +8872,15 @@ function shikiDrawPlayCandidate(s:GameState,ctx:EffectContext):string|undefined{
   return physical?.zone==='hand'&&physical.ownerPlayerId===ctx.controllerId&&physical.controllerPlayerId===ctx.controllerId&&canPlayEffectCardCandidate(s,ctx.controllerId,physical.instanceId,['hand'])?physical.instanceId:undefined;
 }
 function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if(isArcueidCandidate(a)){
+    const src=s.cards.find(c=>c.instanceId===sourceId);if(!src||!isArcueidAbility(a,src.definitionId)||arcueidSource(s,src.controllerPlayerId,src.definitionId)?.instanceId!==sourceId||cardTextSuppressionSource(s,sourceId))return false;
+    const actor=src.controllerPlayerId;
+    if(a.id===ARCUEID_DECLARE&&(arcueidBloodPower(s,actor)||arcueidCurrentDeclaration(s,actor)))return false;
+    if(a.id===ARCUEID_RESPONSE&&!arcueidFantasyTargets(s,context(s,sourceId,a.id,event)).length)return false;
+    if(a.id==='arcueid.blood-win'&&(!trustedBattleOutcome(s,event,actor,'win')||!arcueidBloodPower(s,actor)))return false;
+    if(a.id==='arcueid.blood-loss'&&!arcueidBloodPower(s,actor))return false;
+    if(a.id==='arcueid.ancestor'&&event?.id!=='match-session-game-start')return false;
+  }
   if(isKariyaCandidate(a)){
     const source=s.cards.find(c=>c.instanceId===sourceId);if(!source||!isKariyaAbility(a,source.definitionId)||kariyaSource(s,source.controllerPlayerId,source.definitionId,a.id)?.instanceId!==sourceId||cardTextSuppressionSource(s,sourceId))return false;
     if(a.id==='kariya.assign'&&(!event||event.type!=='game_start'||event.id!=='match-session-game-start'||kariyaNemesis(s,source.controllerPlayerId)))return false;
@@ -13165,7 +13275,7 @@ export function settleMoriartyPhysicalDeparture(s:GameState,id:string,fromZone:s
   recordMoriartyAmplifyExit(s,att,id,fromZone,toZone);delete amps[id];
   if(attached){moveCard(s,attached.instanceId,'discard');attached.visibility={scope:'public'};}
 }
-function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardId: string; abilityId: string; coldStorage?: true; preservePrivateExile?: true; preserveHiddenGravityPayment?: true; ordinaryDraw?: {claim:OrdinaryDrawChain;context:EffectContext;suffix:RuleNode[]} }): number {
+function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardId: string; abilityId: string; coldStorage?: true; preservePrivateExile?: true; preserveHiddenGravityPayment?: true; ordinaryDraw?: {claim:OrdinaryDrawChain;context:EffectContext;suffix:RuleNode[]}; arcueidBloodWin?:AbilityEvent }): number {
   const physical=card(s,id);
   const coldStorage=origin?.coldStorage===true;
   if(coldStorage&&(zone!=='removed_from_game'||origin?.abilityId!==COLD_STORE||!coldStorageTargets(s,origin.sourceCardId,physical.controllerPlayerId).some(c=>c.instanceId===id)))reject('invalid_source','Unauthorized hidden cold storage move');
@@ -13191,7 +13301,8 @@ function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardI
     removeCommanderRoundEffectsOnSourceExit(s, id);
   if (!['field', 'attack_area'].includes(zone) && runtime(s).logicalDayCounterArms)
     delete runtime(s).logicalDayCounterArms![id];
-  if (!['hand', 'deck', 'discard', 'field', 'skill', 'attack_area', 'removed_from_game', 'looked_cards', 'attached'].includes(zone)) reject('unsupported', 'Unmapped destination zone');
+  const arcueidStockReturn=zone==='outside_game'&&physical.definitionId===ARCUEID_BLOOD&&physical.zone==='skill'&&origin?.sourceCardId===id&&origin.abilityId==='arcueid.blood-win'&&arcueidSource(s,physical.controllerPlayerId,ARCUEID_BLOOD)?.instanceId===id&&!!trustedBattleOutcome(s,origin.arcueidBloodWin,physical.controllerPlayerId,'win');
+  if (!arcueidStockReturn&&!['hand', 'deck', 'discard', 'field', 'skill', 'attack_area', 'removed_from_game', 'looked_cards', 'attached'].includes(zone)) reject('unsupported', 'Unmapped destination zone');
   const c = card(s, id); const fromZone = c.zone; const prevVisibility = c.visibility; const moved = fromZone === zone ? 0 : 1; const enteredSkillZone = moved === 1 && zone === 'skill'; c.zone = zone;
   const privateGravityPayment = origin?.preserveHiddenGravityPayment===true && origin.abilityId==='uolga.gravity-circle.unlock' &&
     zone==='removed_from_game' && (prevVisibility.scope!=='public' || runtime(s).cardState[id]?.faceDown===true);
@@ -14984,6 +15095,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     return;
   }
 
+  if(effect.type==='arcueid_native'){resolveArcueidEffect(s,ctx,effect);return;}
   if(String(effect.type).startsWith('kariya_')){resolveKariyaEffect(s,ctx,effect);return;}
   if(effect.type==='shiki_stock'){
     const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId),actor=ctx.controllerId,r=runtime(s),e=ctx.event;
@@ -20325,6 +20437,11 @@ function findPendingTargetRestoreSpec(
   a: AuthoringAbility,
   effects: RuleNode[],
 ): PendingTargetRestoreSpec | undefined {
+  if((a.id===ARCUEID_RESPONSE||a.id==='arcueid.blood-win')&&effects[0]?.type==='arcueid_native'){
+    const src=s.cards.find(c=>c.instanceId===ctx.sourceCardId),t=a.targets[0];
+    if(!src||!t||!isArcueidAbility(a,src.definitionId)||arcueidSource(s,ctx.controllerId,src.definitionId)?.instanceId!==src.instanceId||Object.prototype.hasOwnProperty.call(ctx.selections,String(t.id)))return;
+    const ids=candidates(s,ctx,t);return ids.length?{target:t,candidates:ids,min:0,max:1,remainingEffects:effects}:undefined;
+  }
   if(a.id===JULIUS_AGING&&effects[0]?.type===JULIUS_AGING_EFFECT){
     if(!validJuliusAgingSource(s,ctx,a))return;
     const {modes,discard}=juliusAgingInventory(s,ctx.controllerId);
@@ -20821,7 +20938,7 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
   // Reject malformed nested decision records before any reader dereferences them.
   const paymentParent=s.abilityRuntime?.pendingDecision?.sharedAttackPayment?.previousDecision;
   if(paymentParent!==undefined&&!hasPendingDecisionReadShape(paymentParent))return false;
-  if(!validMealHistory(s)||!validReinesHistory(s)||!validKariyaHistory(s)||!validShikiOpeningHistory(s)||!validShikiCaptureHistory(s)||!validShikiAdditionalHistory(s))return false;
+  if(!validMealHistory(s)||!validReinesHistory(s)||!validKariyaHistory(s)||!validArcueidHistory(s)||!validShikiOpeningHistory(s)||!validShikiCaptureHistory(s)||!validShikiAdditionalHistory(s))return false;
   if(!validColdStorageForRestore(s,d=>d.target.id===AMAKUSA_ENTRY_TARGET&&validBitenPaymentDecision(s,d)))return false;
   if(!validParvatiTrishulaHistory(s,d=>validBitenPaymentDecision(s,d))||!validParvatiDrawHistory(s)||!validParvatiAroundHistory(s))return false;
   if(!validLionKingRemovalHistory(s)||!validLionKingBlessingHistory(s))return false;
@@ -22020,7 +22137,7 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
     const source = s.cards.find(card => card.instanceId === interaction.sourceCardInstanceId);
     const ability = source && definition(s, source.instanceId)?.abilities.find(ability => ability.id === interaction.abilityId);
     if (!source || !ability || source.controllerPlayerId !== interaction.controllerId ||
-        decision.controllerId !== interaction.controllerId || (decision.context.controllerId !== interaction.controllerId && !isSionAetherRecycle(s,decision)) ||
+        decision.controllerId !== interaction.controllerId || (decision.context.controllerId !== interaction.controllerId && !isSionAetherRecycle(s,decision) && !(interaction.kind==='automatic_recycle_keep_v1'&&interaction.drawChain?.operation==='arcueid_fantasy_draw'&&validOrdinaryDrawRecycle(s,decision))) ||
         interaction.createdRevision !== runtime(s).revision || interaction.continuationRef !== `${decision.id}:continuation` ||
         ability.effects[0]?.counterKey !== interaction.counterKey) return false;
     if (interaction.kind === 'automatic_recycle_keep_v1') {
@@ -25508,7 +25625,8 @@ function settleOrdinaryDrawOperation(s:GameState,ctx:EffectContext,claim:Ordinar
  const owner=claim.drawingPlayerId??ctx.controllerId,r=runtime(s);
  if(r.events.some(e=>e.type===DRAW_CALLBACK_FACT&&e.triggerEventId===claim.chain&&e.details?.ordinal===String(ordinal)))reject('resolution_failed','Duplicate ordinary draw operation');
  let outcome:string='skipped';
- if(claim.operation==='battle_close_draw'){const tx=r.pendingBattleCloseDrawPlayTransaction,reward=tx?.rewards.find(x=>x.playerId===owner);if(!tx||tx.transactionId!==claim.parentTransactionId||!reward||reward.drawnCardId!==undefined||!battleCloseDrawPlayTransactionLiveValid(s,tx))reject('resolution_failed','Lost original battle-close draw reward');if(card(s,entryId).zone==='hand'){recordBattleCloseDrawPlayCard(s,tx,reward,entryId);outcome='recorded';}}
+ if(claim.operation==='arcueid_fantasy_draw'){const step=arcueidCurrentStep(s,ctx.controllerId);if(!step||step.triggerEventId!==claim.parentTransactionId||step.details?.recipient!==owner)reject('resolution_failed','Lost Arcueid draw authority');outcome=arcueidDrawnCard(s,ctx,step,entryId);}
+ else if(claim.operation==='battle_close_draw'){const tx=r.pendingBattleCloseDrawPlayTransaction,reward=tx?.rewards.find(x=>x.playerId===owner);if(!tx||tx.transactionId!==claim.parentTransactionId||!reward||reward.drawnCardId!==undefined||!battleCloseDrawPlayTransactionLiveValid(s,tx))reject('resolution_failed','Lost original battle-close draw reward');if(card(s,entryId).zone==='hand'){recordBattleCloseDrawPlayCard(s,tx,reward,entryId);outcome='recorded';}}
  else if(claim.operation==='hidden_attack_join'){if(applyHiddenDrawJoin(s,ctx,entryId))outcome='joined';}
  else if(claim.operation==='restricted_pool'&&card(s,entryId).zone==='hand'){if(!appendRestrictedDrawEntity(s,ctx,entryId))reject('resolution_failed','Lost restricted draw pool authority');outcome='admitted';}
  else if(claim.operation==='repeat_matching_basic'&&card(s,entryId).zone==='hand'){
@@ -25710,6 +25828,7 @@ function continueOrdinaryParticipantDraw(s:GameState,ctx:EffectContext,claim:Ord
   const cohort=step.entry.grantsBonus?disputeCohort(s,owner):[];
   if(cohort.length>=3){beginDrawParticipantDispute(s,ctx,step.entry.id,cohort,suffix,claim);return true;}
   settleOrdinaryDrawOperation(s,ctx,claim,step.entry.id,step.index,step.entry.kind);
+  if(claim.operation==='arcueid_fantasy_draw'){offerKaynethVolumenDraw(s,owner,step.entry.id);if(r.pendingDecision||r.responseWindows.length||r.hostRequests.length)return true;}
  }
 }
 /** Native shifted refill calls the same continuation as an authored owner draw. */
@@ -26554,6 +26673,7 @@ function settleParticipantDispute(s:GameState,d:PendingDecision,choice:string,ch
   if(m.drawChain.operation){const h=readOrdinaryDrawChain(s,owner.id,d.context.sourceCardId,d.context.abilityId,s.round.roundNumber,m.drawChain),last=h?.draws[h.draws.length-1]?.value;if(!last||last.cardInstanceId!==m.sourceCardInstanceId)reject('resolution_failed','Missing suspended ordinary draw operation');settleOrdinaryDrawOperation(s,d.context,m.drawChain,m.sourceCardInstanceId,Number(last.details?.ordinal),last.details?.kind??'');}
   if(!continueOrdinaryParticipantDraw(s,d.context,m.drawChain,d.remainingEffects))finishOrdinaryDrawRemainder(s,d.context,d.remainingEffects);
   if(m.drawChain.operation==='battle_close_draw')syncBattleCloseOrdinaryDraw(s,m.drawChain.parentTransactionId!);
+  else if(m.drawChain.operation==='arcueid_fantasy_draw')drainArcueidFantasy(s,d.context.controllerId);
   return;
  }
  executeEffects(s,d.context,d.remainingEffects);
@@ -33967,6 +34087,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           if(meta.drawChain){
             if(!continueOrdinaryParticipantDraw(s,d.context,meta.drawChain,d.remainingEffects))finishOrdinaryDrawRemainder(s,d.context,d.remainingEffects);
             if(meta.drawChain.operation==='battle_close_draw')syncBattleCloseOrdinaryDraw(s,meta.drawChain.parentTransactionId!);
+            else if(meta.drawChain.operation==='arcueid_fantasy_draw')drainArcueidFantasy(s,d.context.controllerId);
             break;
           }
           if (battleTx && battleReward) {
@@ -34823,6 +34944,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
   cleanupOngoing(s); checkFormulaTriggers(s); checkAllSkillsFaceUpTrigger(s);
   resumeBattlefieldAttackOfferAfterNestedWork(s); resumeBattleCloseDrawPlayAfterNestedWork(s); resumeSionAether(s);
   resumeSeiInheritance(s);
+  for(const p of s.players)if(p.masterCardId===ARCUEID_MASTER)drainArcueidFantasy(s,p.id);
   if(drainPostScoringWinObligations(s)){cleanupOngoing(s); checkFormulaTriggers(s); checkAllSkillsFaceUpTrigger(s);}
 }
 function resumeSeiInheritance(s:GameState):void {
