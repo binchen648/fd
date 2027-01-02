@@ -70,6 +70,8 @@ import { recordPublicEventPlacementChange } from '../projection/committed-public
 import { isPresenceConcealmentDeclaration } from './presence-concealment-declaration';
 import { committedGoredolfResolve, GOREDOLF_ASCENSION, GOREDOLF_RESOLVE, goredolfOwnTurnMovementLocked } from './goredolf-round-commitment';
 import { goredolfOpeningPlan, GOREDOLF_OPENING, GOREDOLF_OPENING_TARGET, isGoredolfOpeningEffect } from './goredolf-opening';
+import { SHIKI_MASTER, SHIKI_OPENING_SOURCE, SHIKI_OPENING, shikiOpeningPlan, validShikiOpeningSelection, validShikiOpeningHistory, SHIKI_CAPTURE, liveShikiEye, shikiCaptureTargets, shikiTopCards, shikiDamage, shikiCaptureProof, validShikiCaptureHistory } from './shiki-nanaya-native';
+import { isShikiAbility } from './shiki-nanaya-contract';
 import {gravityUse,gravityAwardKey,acceptsGravityNp,npId,npAction} from './uolga-gravity-np';
 import {doumanTerrainActivated} from './uolga-apostle-terrain';
 import { recordHokusaiTemporaryRemoval } from './hokusai-temporary-removal';
@@ -619,7 +621,7 @@ import {
   isGameStartPlayerStatusAssignmentCandidate,
   isGameStartPlayerStatusAssignmentSemantic,
 } from './game-start-player-status-assignment';
-import { shuffleOwnedDeckDeterministically } from './deterministic-deck-order';
+import { shuffleOwnedDeckDeterministically, reorderOwnedDeckPrefix } from './deterministic-deck-order';
 import {
   applyDueExactDeckRebuilds, canExecuteDefinitionDeclarationDeckEffect, commitDeclaredAttributePlay,
   containsDefinitionDeclarationDeckPrivilegedNode, declarationPlayRule, definitionDeclarationDeckRuntimeValidForRestore,
@@ -3018,6 +3020,7 @@ const mandatoryOpeningSources: Readonly<Record<string,readonly [string,string]>>
   'magus-killer.setup':['master.kiritsugu.skill.magus-killer','master.kiritsugu'],
   'sion.s1.training':['master.sion.skill.s1','master.sion'],
   [GOREDOLF_OPENING]:['master.goredolf.skill.s1','master.goredolf'],
+  [SHIKI_OPENING]:[SHIKI_OPENING_SOURCE,SHIKI_MASTER],
 };
 
 function isMandatoryOpeningSource(s:GameState,t:TriggeredAbility):boolean {
@@ -5556,6 +5559,8 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
     ).map(c => c.instanceId).sort();
   }
   if (target.id===GOREDOLF_OPENING_TARGET && ctx.abilityId===GOREDOLF_OPENING) return goredolfOpeningPlan(s,ctx)?.candidates ?? [];
+  if(ctx.abilityId===SHIKI_OPENING){const plan=shikiOpeningPlan(s,ctx);if(target.id==='shiki_stock_selection')return plan?.stock??[];if(target.id==='shiki_old_deck_selection')return plan?.deck??[];}
+  if(ctx.abilityId===SHIKI_CAPTURE){const plan=shikiCapturePlan(s,ctx);if(target.id==='shiki_capture_player')return plan?.players??[];if(target.id==='shiki_capture_discard')return plan?.top??[];if(target.id==='shiki_capture_order')return plan?.remaining??[];}
   if (target.id === ANGRA_DISCARD || target.id === ANGRA_WINNER) {
     const pending = s.abilityRuntime?.pendingDecision;
     return pending && pending.target === target && pending.context === ctx && validAngraVergState(s)
@@ -14723,6 +14728,41 @@ function activateTemporaryAttack(s: GameState, ctx: EffectContext, definitionId:
 }
 
 function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode): void {
+  if(effect.type==='shiki_capture'){
+    const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId),plan=shikiCapturePlan(s,ctx),discard=ctx.selections.shiki_capture_discard,ordered=ctx.selections.shiki_capture_order??[];
+    if(!plan?.target||!isShikiAbility(a,card(s,ctx.sourceCardId).definitionId)||discard===undefined||ordered.length!==plan.remaining.length||
+      new Set(ordered).size!==ordered.length||ordered.some(id=>!plan.remaining.includes(id)))reject('illegal_target','Invalid Shiki capture selection');
+    const resultId=nextId(s,'shiki-capture'),round=s.round.roundNumber,attempt=String(nativeRoundAttempt(s));
+    for(const id of discard)if(!moveCard(s,id,'discard',ctx)||card(s,id).zone!=='discard')reject('illegal_target','Capture discard failed');
+    if(!reorderOwnedDeckPrefix(s,plan.target,plan.remaining,ordered))reject('illegal_target','Capture deck order changed');
+    runtime(s).events.push({type:'shiki_damage_received',playerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,abilityId:a.id,delta:1,roundNumber:round,resultId,details:{attempt}});
+    appendProcessedKey(runtime(s).processedEvents,shikiCaptureProof(ctx.controllerId,ctx.sourceCardId,plan.target,round,Number(attempt),resultId,plan.top,discard,ordered));
+    runtime(s).events.push({type:'shiki_capture_committed',playerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,abilityId:a.id,roundNumber:round,resultId,
+      visibility:ctx.controllerId,details:{attempt,targetPlayerId:plan.target,top:JSON.stringify(plan.top),discard:JSON.stringify(discard),ordered:JSON.stringify(ordered)}});
+    return;
+  }
+  if(effect.type==='shiki_death'){
+    const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId),r=runtime(s),round=s.round.roundNumber;
+    if(!isShikiAbility(a,card(s,ctx.sourceCardId).definitionId)||!liveShikiEye(s,ctx.controllerId,ctx.sourceCardId)||cardTextSuppressionSource(s,ctx.sourceCardId)||
+      ![9,11].includes(round)||ctx.event?.type!=='round_start'||ctx.event.id!=='round-start:'+round||!doHasProcessedEvent(r.processedEvents,ctx.event.id)||
+      r.events.some(e=>e.type==='shiki_death_settled'&&e.playerId===ctx.controllerId&&e.roundNumber===round))return;
+    const p=player(s,ctx.controllerId),damage=shikiDamage(s,p.id);
+    commitVictoryPoints(s,{eventType:'shiki_death_vp_loss',playerId:p.id,after:Math.max(0,p.vp-damage),semantic:'rule',sourceCardId:ctx.sourceCardId,abilityId:a.id,controllerId:p.id,roundNumber:round,triggerEventId:ctx.event.id,emitZero:true},r.events);
+    r.events.push({type:'shiki_death_settled',playerId:p.id,sourceCardId:ctx.sourceCardId,abilityId:a.id,roundNumber:round,triggerEventId:ctx.event.id,details:{damage:String(damage)}});
+    return;
+  }
+  if(effect.type==='shiki_opening'){
+    const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId),plan=shikiOpeningPlan(s,ctx);
+    const selected=ctx.selections.shiki_stock_selection,old=ctx.selections.shiki_old_deck_selection??[];
+    if(!plan||!isShikiAbility(a,card(s,ctx.sourceCardId).definitionId)||selected===undefined||!validShikiOpeningSelection(plan,selected,old))
+      reject('invalid_source','Invalid Shiki opening selection');
+    for(const id of old)if(!moveCard(s,id,'removed_from_game',{sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,preservePrivateExile:true})||card(s,id).zone!=='removed_from_game')reject('invalid_source','Opening replacement failed');
+    for(const id of selected)if(!moveCard(s,id,'deck',ctx)||card(s,id).zone!=='deck')reject('invalid_source','Opening stock transfer failed');
+    if(selected.length)shuffle(s,ctx.controllerId);
+    runtime(s).events.push({type:'shiki_opening_committed',playerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,abilityId:a.id,visibility:ctx.controllerId,
+      triggerEventId:'match-session-game-start',roundNumber:1,details:{selected:JSON.stringify(selected),replaced:JSON.stringify(old)}});
+    return;
+  }
   if(String(effect.type).startsWith('reines_')){resolveReinesEffect(s,ctx,effect);return;}
   if(String(effect.type).startsWith('shirou_meal_')){
     const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId),src=mealSource(s,ctx.controllerId,a.id);
@@ -19796,6 +19836,19 @@ function gillesWaterSelection(s:GameState,ctx:EffectContext,a:AuthoringAbility,e
   return undefined;
 }
 
+function shikiCapturePlan(s:GameState,ctx:EffectContext){
+  if(phase(s)!=='advance'||ctx.abilityId!==SHIKI_CAPTURE||!liveShikiEye(s,ctx.controllerId,ctx.sourceCardId)||cardTextSuppressionSource(s,ctx.sourceCardId))return;
+  const players=shikiCaptureTargets(s,ctx.controllerId).filter(id=>shikiTopCards(s,id).length&&!isProtectedFromEffectContext(s,ctx,id)&&
+    !protectedOpponentCardZone(s,id,ctx.controllerId,'deck')&&shikiTopCards(s,id).every(cid=>!protectedOpponentCard(s,card(s,cid),ctx.controllerId)));
+  const selected=ctx.selections.shiki_capture_player;
+  if(selected===undefined)return {players,top:[] as string[],remaining:[] as string[],target:undefined};
+  const target=selected[0];if(selected.length!==1||!target||!players.includes(target))return;
+  const top=shikiTopCards(s,target),discard=ctx.selections.shiki_capture_discard??[];
+  if(new Set(discard).size!==discard.length||discard.some(id=>!top.includes(id)))return;
+  const remaining=top.filter(id=>!discard.includes(id));
+  return {players,top,remaining,target};
+}
+
 function findPendingTargetRestoreSpec(
   s: GameState,
   ctx: EffectContext,
@@ -19824,6 +19877,24 @@ function findPendingTargetRestoreSpec(
     const move=parts.find(p=>p.id==='command-spell.free-move');
     if(move)return findPendingTargetRestoreSpec(s,ctx,move,effects);
     return undefined;
+  }
+  if(a.id===SHIKI_OPENING&&effects[0]?.type==='shiki_opening'){
+    if(!isShikiAbility(a,card(s,ctx.sourceCardId).definitionId))return;
+    const plan=shikiOpeningPlan(s,ctx);if(!plan)return;
+    const selected=ctx.selections.shiki_stock_selection;
+    if(selected===undefined)return {target:a.targets[0]!,candidates:plan.stock,min:0,max:plan.maximum,remainingEffects:effects};
+    if(selected.length>plan.maximum||new Set(selected).size!==selected.length||selected.some(id=>!plan.stock.includes(id)))return;
+    if(selected.length&&ctx.selections.shiki_old_deck_selection===undefined)
+      return {target:a.targets[1]!,candidates:plan.deck,min:selected.length,max:selected.length,remainingEffects:effects};
+    return;
+  }
+  if(a.id===SHIKI_CAPTURE&&effects[0]?.type==='shiki_capture'){
+    if(!isShikiAbility(a,card(s,ctx.sourceCardId).definitionId))return;
+    const plan=shikiCapturePlan(s,ctx);if(!plan)return;
+    if(ctx.selections.shiki_capture_player===undefined){if(!plan.players.length)return;return {target:a.targets[0]!,candidates:plan.players,min:1,max:1,remainingEffects:effects};}
+    if(ctx.selections.shiki_capture_discard===undefined)return {target:a.targets[1]!,candidates:plan.top,min:0,max:plan.top.length,remainingEffects:effects};
+    if(plan.remaining.length&&ctx.selections.shiki_capture_order===undefined)return {target:a.targets[2]!,candidates:plan.remaining,min:plan.remaining.length,max:plan.remaining.length,remainingEffects:effects};
+    return;
   }
   if (a.id === SION_GYM_TRAIN) return gymPendingSpec(s,ctx,a,effects);
   if (a.id===GILLES_SEA_ANCHOR) {
@@ -20250,7 +20321,7 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
   // Reject malformed nested decision records before any reader dereferences them.
   const paymentParent=s.abilityRuntime?.pendingDecision?.sharedAttackPayment?.previousDecision;
   if(paymentParent!==undefined&&!hasPendingDecisionReadShape(paymentParent))return false;
-  if(!validMealHistory(s)||!validReinesHistory(s))return false;
+  if(!validMealHistory(s)||!validReinesHistory(s)||!validShikiOpeningHistory(s)||!validShikiCaptureHistory(s))return false;
   if(!validColdStorageForRestore(s,d=>d.target.id===AMAKUSA_ENTRY_TARGET&&validBitenPaymentDecision(s,d)))return false;
   if(!validParvatiTrishulaHistory(s,d=>validBitenPaymentDecision(s,d))||!validParvatiDrawHistory(s)||!validParvatiAroundHistory(s))return false;
   if(!validLionKingRemovalHistory(s)||!validLionKingBlessingHistory(s))return false;
@@ -31254,6 +31325,9 @@ function currentCardAudience(s: GameState, viewerId: string, ongoing = liveOngoi
   const sameLocationSkillChoices = new Set(d && d.controllerId === viewerId &&
     node(d.target.scope).controller === 'opponents_same_location' && node(d.target.scope).zone === 'skill'
     ? candidates(s, d.context, d.target).filter(id => d.candidates.includes(id)) : []);
+  const shikiCapturePrivate= d&&d.controllerId===viewerId&&d.context.abilityId===SHIKI_CAPTURE&&['shiki_capture_discard','shiki_capture_order'].includes(str(d.target.id))
+    ? shikiCapturePlan(s,d.context):undefined;
+  const shikiCaptureCardIds=new Set(shikiCapturePrivate&&d?(d.target.id==='shiki_capture_order'?shikiCapturePrivate.remaining:shikiCapturePrivate.top).filter(id=>d.candidates.includes(id)):[]);
   const privatelyInspectedCardIds = new Set(
     d?.interaction?.kind === 'same_battlefield_private_hand_return_v1' && d.controllerId === viewerId ? d.candidates : [],
   );
@@ -31289,7 +31363,7 @@ function currentCardAudience(s: GameState, viewerId: string, ongoing = liveOngoi
     if (c.zone === 'independent_deck' || (isBeastDeckZone(c.zone) && (c.ownerPlayerId!==viewerId || c.zone==='definition_side_deck'))) return undefined;
     const privateDeckBottom=c.zone==='deck'&&privateBottomIds.has(c.instanceId)&&
       !crownDeckCandidates.has(c.instanceId)&&!ownDeckDecisionCandidates.has(c.instanceId);
-    if ((c.zone === 'deck' && !crownDeckCandidates.has(c.instanceId) && !ownDeckDecisionCandidates.has(c.instanceId) && !privateDeckBottom) || isFaceDownRemovedCard(c) || isClosedTemporarySource(s, c.instanceId)) return undefined;
+    if ((c.zone === 'deck' && !crownDeckCandidates.has(c.instanceId) && !ownDeckDecisionCandidates.has(c.instanceId) && !shikiCaptureCardIds.has(c.instanceId) && !privateDeckBottom) || isFaceDownRemovedCard(c) || isClosedTemporarySource(s, c.instanceId)) return undefined;
     const privateZone = ['hand', 'skill', 'looked_cards', 'deck'].includes(c.zone);
     const aetherRevealed=['hand','attack_area'].includes(c.zone) && c.visibility.revealReason==='sion-aether:'+s.round.roundNumber;
     const handRevealed = c.zone === 'hand' && (c.ownerPlayerId===c.controllerPlayerId&&shiftedPublicHands.has(c.ownerPlayerId) || ongoing.some(effect =>
@@ -31314,7 +31388,7 @@ function currentCardAudience(s: GameState, viewerId: string, ongoing = liveOngoi
     const isPublic = nativeGriefInSkill || aetherRevealed || handRevealed || shownSkillInZone || trueNamePublic || publishedWitherSource || publishedBitenSource || currentRevealIds.has(c.instanceId) || Boolean(activeCardColorToken(s, c.instanceId)) || !privateZone &&
       (c.visibility.scope === 'public' || ongoing.some(o => o.controllerId === c.ownerPlayerId && o.publicZones.includes(c.zone)));
     const own = c.ownerPlayerId === viewerId;
-    const privatelyInspected = privateDeckBottom || (privatelyInspectedCardIds.has(c.instanceId) && c.zone === 'hand') ||
+    const privatelyInspected = shikiCaptureCardIds.has(c.instanceId) || privateDeckBottom || (privatelyInspectedCardIds.has(c.instanceId) && c.zone === 'hand') ||
       sameLocationSkillChoices.has(c.instanceId) || (mayInspectOpponentDiscard && !own && c.zone === 'discard');
     if (!own && !privatelyInspected && !isPublic && !['field', 'attack_area'].includes(c.zone)) return undefined;
     const physicalState = runtime(s).cardState[c.instanceId];

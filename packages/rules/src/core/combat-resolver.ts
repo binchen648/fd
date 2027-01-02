@@ -5,6 +5,7 @@ import { hasAshwatthamaAngerDouble } from '../ability/ashwatthama-abilities';
 import {artoiraRevisedClimaxSource} from '../ability/interpreter';
 import { tokiomiBurnPower } from '../ability/interpreter';
 import { TOKIOMI_BURN_KEY } from '../ability/tokiomi-burn-contracts';
+import {shikiAnemiaSource} from '../ability/shiki-nanaya-native';
 import { situationBenefitsSuppressed } from '../ability/situation-benefit-suppression';
 import {rewardBlockSources} from '../ability/uolga-gravity-np';
 import { blankEarthIsCurrent, eventAffectsPlayer } from '../ability/alien-blank-earth';
@@ -759,6 +760,9 @@ export function getTotalPowerBreakdowns(
   const artoira=artoiraRevisedClimaxSource(state,participant.playerId);
   if(artoira)out.push({source:'skill',label:`${artoira.instanceId}.total_power`,value:4,
     payload:{kind:'modifier',sourceType:'skill',sourceId:`${artoira.instanceId}.total_power`,targetTag:'total_power'}});
+  const anemia=shikiAnemiaSource(state,participant.playerId);
+  if(anemia)out.push({source:'skill',label:`${anemia.instanceId}.total_power`,value:-2,
+    payload:{kind:'modifier',sourceType:'skill',sourceId:`${anemia.instanceId}.total_power`,targetTag:'total_power'}});
   const burn=tokiomiBurnPower(state,participant.playerId);
   if(burn)out.push({source:'skill',label:'燃烧',value:burn,payload:{kind:'modifier',sourceType:'skill',sourceId:TOKIOMI_BURN_KEY,targetTag:'total_power'}});
   let currentPower = out.reduce((total, modifier) => total + modifier.value, powerBeforeTotalModifiers);
