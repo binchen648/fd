@@ -176,6 +176,7 @@ export function buildTacticalProfile(character:ExecutableCharacterDefinition,
           if(id==='kariya.nemesis')mark('scoring',id);
           if(id==='kariya.collapse'||id==='kariya.reactor'||id==='kariya.reactor-join')mark('power',id);
           if(id==='kariya.reactor-move')mark('mobility',id);
+        }
         if(character.id==='master.shiki-nanaya'&&isShikiAbility(ability,key)){
           if(id==='shiki.demon-hunter.opening')mark('deckSetup',id);
           if(id==='shiki.mystic-eyes.capture')mark('control',id);

@@ -3,6 +3,7 @@ import {createMatchSession,restoreMatchSession} from '../../src/match-session';
 import {activate,choose,dispatch,finishOpening,humans,playPair} from '../acceptance/seven-roster-test-helpers';
 import {advanceAbilityPhase,initializeActionTurns} from '../../src/ability/interpreter';
 import {projectCurrentPlayerPowerBreakdowns} from '../../src/core/combat-resolver';
+import {buildTacticalProfile} from '../../src/ai/tactical-profile';
 import {createAiPublicMemory,HeuristicPolicy} from '../../src/ai';
 import {refreshDerivedCardPlayForbids} from '../../src/ability/color-token';
 import {getMasterSaintQuartz} from '../../src/core/saint-quartz';
@@ -301,4 +302,16 @@ it('Division compares the actual printed white power of admitted X cards and sep
  }
  expect(pack.cards['servant.gil.skill.sc-gil-np']!.cardFace.cost).toBe(9);
  expect(pack.cards['servant.altera.skill.sc-altera-2']!.cardFace.cost).toBe(12);
+},20000);
+
+
+it('merged native Kariya and Shiki have independent actual AI tactical profile sources',()=>{
+ const {s}=begin(),pack=s.abilityRuntime!.pack;
+ const a=buildTacticalProfile(pack.characters!['master.kariya']!,pack.cards);
+ const b=buildTacticalProfile(pack.characters!['master.shiki-nanaya']!,pack.cards);
+ // Static draft profile deliberately describes initial, not later granted cards.
+ expect(a.sources.mana).toContain('kariya.worm');
+ expect(a.sources.specialDeck).toEqual(expect.arrayContaining(['master.kariya.skill.s3','master.kariya.skill.s4']));
+ expect(b.sources.deckSetup).toContain('shiki.demon-hunter.opening');
+ expect(b.sources.specialDeck).toContain('master.shiki-nanaya.skill.s2');
 },20000);
