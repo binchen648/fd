@@ -3,7 +3,7 @@
   "packId": "fd-playtest-v1",
   "summary": {
     "masters": 51,
-    "servants": 121,
+    "servants": 123,
     "events": 80,
     "blockingIssues": 0
   },
@@ -9796,6 +9796,61 @@
       "issueCodes": []
     },
     {
+      "entityId": "servant.ivan",
+      "displayName": "伊凡雷帝",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "伊凡雷帝.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.ivan.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.ivan.overview",
+      "displayName": "伊凡雷帝",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "伊凡雷帝.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.ivan.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.ivan.skill.sc-ivan-1",
+      "displayName": "于吾梦路 潜行而出之黑犬",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "伊凡雷帝.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.ivan.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.ivan.skill.sc-ivan-2",
+      "displayName": "魔兽外形",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "伊凡雷帝.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.ivan.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.ivan.skill.sc-ivan-3",
+      "displayName": "骑乘（Rider Class）",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "伊凡雷帝.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.ivan.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
       "entityId": "servant.izou",
       "displayName": "冈田以藏",
       "entityKind": "servant",
@@ -10547,6 +10602,61 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "servant.mandricardo",
+      "displayName": "曼迪卡尔多",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "曼迪卡尔多.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.mandricardo.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.mandricardo.overview",
+      "displayName": "曼迪卡尔多",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "曼迪卡尔多.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.mandricardo.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.mandricardo.skill.sc-mandricardo-1",
+      "displayName": "绝世的幻剑",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "曼迪卡尔多.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.mandricardo.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.mandricardo.skill.sc-mandricardo-2",
+      "displayName": "木剑",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "曼迪卡尔多.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.mandricardo.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.mandricardo.skill.sc-mandricardo-3",
+      "displayName": "骑乘",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "曼迪卡尔多.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.mandricardo.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "servant.mechaeli",

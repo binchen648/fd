@@ -130,7 +130,9 @@
     "data/authoring/servants/servant.chloe.playtest.json",
     "data/authoring/servants/servant.arash.playtest.json",
     "data/authoring/servants/servant.sei-shonagon.playtest.json",
-    "data/authoring/servants/servant.moriarty.playtest.json"
+    "data/authoring/servants/servant.moriarty.playtest.json",
+    "data/authoring/servants/servant.ivan.json",
+    "data/authoring/servants/servant.mandricardo.json"
   ],
   "authoringMasterFiles": [
     "data/authoring/masters/master.kayneth.json",
