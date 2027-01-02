@@ -168,6 +168,10 @@ it('自动计分按显式替代关联战场，逐人净到账，不串场也不�
   const rows=automaticJournalRows(paid,{cardsById:new Map(),playerLabelById:players,locationLabelById:locations});
   const all=[bas,winner,old,other,paid];
   const beats=readBeats(snap(all,2),[winner,old,other,paid],ctx,rows);
+  const awardFor=(viewerPlayerId:string)=>readBeats(snap(all,2),[winner,old,other,paid],
+    {...ctx,viewerPlayerId},rows).find(b=>b.kind==='award' && b.place==='shinto');
+  expect(awardFor('p1')).toMatchObject({personalImpact:true,text:'甲 战果 +3　/　乙 战果 +2'});
+  expect(awardFor('p3')?.personalImpact).toBeFalsy();
   expect(beats.filter(b=>b.kind==='award' && b.place==='shinto')).toEqual([
     expect.objectContaining({title:'新都 · 战果结算',text:'甲 战果 +3　/　乙 战果 +2'}),
   ]);

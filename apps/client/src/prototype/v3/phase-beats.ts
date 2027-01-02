@@ -4,6 +4,7 @@ import type {F06ATraceableLogEntry as Row} from './f06a/f06a-types';
 import {journalAwardRows,journalBattle,journalSpeech,publicBoardEvent,replacedAutomaticReceipts,situationEffects} from './f06a/journal-receipts';
 
 export interface Labels {
+  viewerPlayerId?:string;
   players:ReadonlyMap<string,string>;
   locations:ReadonlyMap<string,string>;
 }
@@ -35,6 +36,7 @@ export interface Beat {
   winnerPlayers?:string[];
   activation?:boolean;
   mergeable?:boolean;
+  personalImpact?:boolean;
   ms:number;
   receiptId?:string;
   sourceCardId?:string;
@@ -111,23 +113,45 @@ export function readBeats(match:MatchClientState, logs:readonly Receipt[], label
       if (net.size) add('award',labels.locations.get(field!)+' · 战果结算',[...net.values()].map(entry=>
         entry.label+' '+(entry.sources.size ? [...entry.sources].join('、')+' · ' : '')+
         (entry.amount===0 ? '战果净变动 0' : '战果 '+(entry.amount>0?'+':'')+entry.amount)).join('　/　'),
-        {place:field,flows:awarded.flatMap(row=>resourceFlows(row,field)),player:net.size===1 ? awarded[0].actorPlayerId : undefined});
+        {place:field,personalImpact:!!labels.viewerPlayerId && net.has(labels.viewerPlayerId),
+          flows:awarded.flatMap(row=>resourceFlows(row,field)),player:net.size===1 ? awarded[0].actorPlayerId : undefined});
       for(const row of entries){
         if (field && row.award!==undefined && row.actorPlayerId && row.actorLabel) continue;
-        add(row.award!==undefined?'award':row.type==='automatic_deployment'?'deploy':'action',row.award!==undefined?'战果结算':'自动结算',journalSpeech([row]),{
+        const personal=!!labels.viewerPlayerId && !!row.effectControllerId && row.effectControllerId!==labels.viewerPlayerId &&
+          !!row.impactIds?.includes(labels.viewerPlayerId);
+        add(row.award!==undefined?'award':row.type==='automatic_deployment'?'deploy':'action',
+          personal?'你受到影响':row.award!==undefined?'战果结算':'自动结算',journalSpeech([row]),{
+          personalImpact:personal,
           id:row.id+':automatic',flows:resourceFlows(row),player:row.actorPlayerId,place:row.locationId,
         });
       }
-      continue;
+      if(log.type!=='dispatch_ok')continue;
     }
     if(log.type==='player_deployed' && loc && who){
       add('deploy','部署',who+' 进驻 '+loc,{place:String(p.locationId),player:String(p.playerId)});
     }
     if(log.type==='dispatch_ok'||log.type==='deployment_bid_paid'||log.type==='nitocris_event_buried'||log.type==='public_board_change'){
       // The journal has already checked authority, source privacy and recipients.
-      const committed=rows.filter(r=>r.receiptId===log.id&&!r.privateOnly&&!r.silent);
-      for(const row of committed) add('action',row.type==='player_moved'?'移动':row.type==='deployment_bid_paid'?'竞价':row.type.startsWith('play_')?'出牌':row.type==='ability_resolution'?'结算':'能力',
-        journalSpeech([row]),{id:row.id+':action',flows:row.abilityChanges,player:row.actorPlayerId,activation:['ability_activation','ability_event','passive_triggered'].includes(row.type),mergeable:row.presentationOnly || ['play_public','play_hidden'].includes(row.type),sourceCardId:row.sourceCardId??row.sourceCard?.instanceId,nodes:row.settledNodes});
+      for(const row of rows){
+        if(row.receiptId!==log.id || row.silent || row.type.startsWith('automatic_'))continue;
+        if(row.privateOnly){
+          // Only purpose-built safe copies reach this seat. Never narrate private journal text.
+          if(labels.viewerPlayerId && row.personalNotice?.recipient===labels.viewerPlayerId)
+            add('action','仅你可见',row.personalNotice.text,{id:row.id+':personal',personalImpact:true,
+              player:labels.viewerPlayerId,mergeable:false,ms:3000});
+          continue;
+        }
+        const personal=!!labels.viewerPlayerId && row.actorPlayerId!==labels.viewerPlayerId &&
+          !!row.impactIds?.includes(labels.viewerPlayerId);
+        const title=personal?'你受到影响':row.type==='player_moved'?'移动':row.type==='deployment_bid_paid'?'竞价':
+          row.type.startsWith('play_')?'出牌':row.type==='ability_resolution'?'结算':'能力';
+        const summary=personal && labels.viewerPlayerId
+          ? row.impactBySeat?.[labels.viewerPlayerId] ?? row.impactSummary : undefined;
+        add('action',title,summary ?? journalSpeech([row]),{id:row.id+':action',flows:row.abilityChanges,player:row.actorPlayerId,
+          activation:['ability_activation','ability_event','passive_triggered'].includes(row.type),
+          personalImpact:personal,mergeable:!personal && (row.presentationOnly || ['play_public','play_hidden'].includes(row.type)),
+          sourceCardId:row.sourceCardId??row.sourceCard?.instanceId,nodes:row.settledNodes});
+      }
     }
     if(log.type==='phase_started' && log.phase==='battle')
       add('phase','行动阶段结束','进入战斗阶段 · 依次决定是否发动能力');
@@ -138,6 +162,14 @@ export function readBeats(match:MatchClientState, logs:readonly Receipt[], label
       if(!battle)continue;
       const {place,winners}=battle;
       if(battle.powers)add('power',place.label+' · 战力对比',battle.powers,{place:place.id,comparisons:battle.comparisons});
+      const special=battle.explanations.filter(row=>row.reason);
+      const own=special.find(row=>row.player.id===labels.viewerPlayerId);
+      if(own) add('phase',place.label+' · 你的判定',own.reason,{
+        id:log.id+':own-verdict',place:place.id,personalImpact:true,ms:3400,
+      });
+      const others=special.filter(row=>row!==own);
+      if(others.length)add('phase',place.label+' · 判定说明',
+        others.map(row=>row.player.label+' · '+row.reason).join('　/　'),{place:place.id,ms:3400});
       const verdict=battle.winning??(Array.isArray(p.winnerPlayerIds)&&!p.winnerPlayerIds.length&&battle.participantIds.length?'无人获胜':undefined);
       if(verdict)add('winner',place.label+' · 胜者',verdict,
         {place:place.id,winnerPlayers:winners.map(w=>w.id),player:winners.length===1?winners[0].id:undefined});

@@ -94,9 +94,13 @@ function sourceHasAcceptedAbility(state: GameState, instanceId: string, predicat
 }
 
 export function isManaGainForbiddenByActiveSourceLocationAura(state: GameState, playerId: string): boolean {
+  return !!manaGainForbidSource(state, playerId);
+}
+
+export function manaGainForbidSource(state: GameState, playerId: string) {
   const target = state.players.find((candidate) => candidate.id === playerId && candidate.status === 'active');
-  if (!target?.locationId || !state.abilityRuntime) return false;
-  return state.cards.some((source) => {
+  if (!target?.locationId || !state.abilityRuntime) return undefined;
+  return state.cards.find((source) => {
     if (source.controllerPlayerId === playerId || !liveActiveSource(state, source.instanceId) ||
         !sourceHasAcceptedAbility(state, source.instanceId, isAcceptedSourceLocationManaGainForbidAbility)) return false;
     const controller = state.players.find((candidate) => candidate.id === source.controllerPlayerId && candidate.status === 'active');

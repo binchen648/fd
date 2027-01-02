@@ -180,13 +180,18 @@ export function settleRoundStartPlayerDefeats(s:GameState):void {
   }
 }
 export function hasRoundStartPlayerDefeatAssignment(s:GameState,playerId:string):boolean {
+  return roundStartDefeatSources(s,playerId).length>0;
+}
+export function roundStartDefeatSources(s:GameState,playerId:string) {
   // Old signed snapshots may contain an assigned receipt for a target already
   // eliminated at the prior cutoff. Retain that history, but never make the
   // eliminated player an effective defeat recipient or growth witness again.
-  if(!liveRoundStartTarget(s,playerId))return false;
-  const frank = s.abilityRuntime?.roundStartDefeatObligations?.some(f=>f.dueRound===s.round.roundNumber&&f.controllerId===playerId&&countReceipts(s,f,settleType)===1)===true;
-  const karna = s.abilityRuntime?.karnaNextRoundDefeats?.some(f=>f.dueRound===s.round.roundNumber&&f.targetPlayerId===playerId&&countKarnaReceipts(s,f,karnaSettleType)===1)===true;
-  return frank || karna;
+  if(!liveRoundStartTarget(s,playerId))return [];
+  const r=s.abilityRuntime;
+  return [
+    ...(r?.roundStartDefeatObligations??[]).filter(f=>f.dueRound===s.round.roundNumber&&f.controllerId===playerId&&countReceipts(s,f,settleType)===1),
+    ...(r?.karnaNextRoundDefeats??[]).filter(f=>f.dueRound===s.round.roundNumber&&f.targetPlayerId===playerId&&countKarnaReceipts(s,f,karnaSettleType)===1),
+  ];
 }
 export function validRoundStartPlayerDefeats(s:GameState):boolean {
   if(s.abilityRuntime&&!validFrankFormalPlayReceiptInventory(s))return false;

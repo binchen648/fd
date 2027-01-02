@@ -923,6 +923,8 @@ export type TokenIconKey =
   | 'default';
 export type PendingDecisionTargetPurpose = 'card_token_attachment' | 'general_target';
 export interface ProjectedToken {
+  /** Effective defeat assignments on one status token. Omitted for legacy snapshots. */
+  defeatLayers?: number;
   /** Public numbers on Peperoncino's India token, with no deck or reserve data. */
   indiaEra?: { age: number; size: number; currentX: number };
   id: string;
@@ -952,10 +954,12 @@ export interface ProjectedResidualMeta {
   hasActivePhaseAbility: boolean;
 }
 export interface BattlePowerBreakdownProjection extends BattlePowerSubtotals {
+  terrainOmittedBy?: import('../schema/game').PublicImpactSource;
   basePower: number;
   totalModifier: number;
   effectivePower: number;
-  modifiers: Array<{ source: string; label: string; displayLabel?: string; value: number }>;
+  modifiers: Array<{ source: string; label: string; displayLabel?: string; value: number;
+    origin?: import('../schema/game').PublicImpactSource; setTo?: number }>;
 }
 export interface DerivedReferenceCardView {
   ownerPlayerId: PlayerId;

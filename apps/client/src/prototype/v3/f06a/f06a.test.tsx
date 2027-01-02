@@ -424,3 +424,15 @@ it('live battlefield itemizes authoritative zero, negative and absent subtotal f
   rerender(detail(legacy));
   for(const text of ['地利 —','能力 —','其他 —','总修正 +1']) expect(screen.getByText(text)).toBeTruthy();
 });
+
+it('never applies current defeat to a previous battle and distinguishes an exclusion from defeat',()=>{
+  const rows=adaptBattleHistoryRecords({
+    rawBattleHistory:[{round:1,battlefieldId:'shinto',winnerPlayerIds:['p2'],excludedPlayerIds:['p1'],
+      verdicts:[{playerId:'p1',kind:'cannot_win'}],participantBreakdowns:[{playerId:'p1',effectivePower:19}]}],
+    playerLabelById:new Map([['p1','甲'],['p2','乙']]),locationLabelById:new Map([['shinto','新都']]),
+    cardsById:new Map(),playersById:new Map([['p1',{effectDefeated:true} as never]])
+  });
+  const seat=rows[0].participants[0];
+  expect(seat.outcomeKind).toBe('non_winner');
+  expect(seat.ineligibleReasonZh).toContain('本回合不能获胜');
+});

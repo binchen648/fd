@@ -1,3 +1,4 @@
+import { projectAbilityState } from '../../src/ability/interpreter';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { compileLoadedPlaytestPack, loadPlaytestContentPack } from '@fd/content';
@@ -63,6 +64,11 @@ function setup() {
 
 it('blocks only same-location opponents through the canonical mana grant', () => {
   const state = setup();
+  const blocked = (id: string) => projectAbilityState(state, id).players.find(p => p.id === id)?.tokens
+    ?.find(t => t.id === 'aura.skadi.forbid_mana');
+  expect(blocked('p2')?.summaryZh).toContain('P1《通往死亡满溢的魔境之门》');
+  expect(blocked('p1')).toBeUndefined();
+  expect(blocked('p3')).toBeUndefined();
   expect(rules.grantMana(state, 'p1', 2).actualAmount).toBe(2);
   expect(rules.grantMana(state, 'p2', 2).actualAmount).toBe(0);
   expect(rules.grantMana(state, 'p3', 2).actualAmount).toBe(2);
@@ -70,7 +76,10 @@ it('blocks only same-location opponents through the canonical mana grant', () =>
   state.players[0]!.locationId = 'shinto';
   expect(rules.grantMana(state, 'p2', 2).actualAmount).toBe(2);
   expect(rules.grantMana(state, 'p3', 2).actualAmount).toBe(0);
+  expect(blocked('p2')).toBeUndefined();
+  expect(blocked('p3')).toBeDefined();
   state.abilityRuntime!.cardState.castle!.faceDown = true;
+  expect(blocked('p3')).toBeUndefined();
   expect(rules.grantMana(state, 'p3', 2).actualAmount).toBe(2);
 });
 

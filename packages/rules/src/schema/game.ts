@@ -85,7 +85,22 @@ export interface VpAdjustment {
   label: string;
 }
 
+/** Display-only snapshot. No instance, definition or private selection keys. */
+export interface PublicImpactSource {
+  name: string;
+  controllerSeat?: number;
+  clause?: string;
+}
+export interface BattleVerdict {
+  playerId: string;
+  kind: 'cannot_win' | 'mountain' | 'defeat' | 'presence' | 'highest_tie' |
+    'co_victory' | 'challenge' | 'displaced' | 'return_silence';
+  sources?: PublicImpactSource[];
+}
+
 export interface BattleModifierBreakdown {
+  origin?: PublicImpactSource;
+  setTo?: number;
   source: "situation" | "event" | "location" | "skill" | "rule";
   label: string;
   value: number;
@@ -113,6 +128,7 @@ export interface BattlePowerSubtotals {
   otherModifier?: number;
 }
 export interface BattleParticipantBreakdown extends BattlePowerSubtotals {
+  terrainOmittedBy?: PublicImpactSource;
   playerId: string;
   basePower: number;
   totalModifier: number;
@@ -148,6 +164,7 @@ export interface BattleDeclarationState {
 }
 
 export interface BattleResultState {
+  verdicts?: BattleVerdict[];
   battlefieldId: LocationId;
   winnerPlayerIds: string[];
   tied: boolean;

@@ -1,3 +1,5 @@
+import type { BattleVerdict, PublicImpactSource } from '../schema/game';
+import { publicImpact } from '../projection/public-impact';
 import { qualifiesAsBattleAttack } from '../ability/battle-attack-eligibility';
 import { hasAshwatthamaAngerDouble } from '../ability/ashwatthama-abilities';
 import {artoiraRevisedClimaxSource} from '../ability/interpreter';
@@ -43,7 +45,7 @@ import { ishtarClaims, ishtarClaimSource, ISHTAR_NP, ISHTAR_CLAIM, ishtarMarker 
 import { capturePowerEchoes, isSuppressedSealPowerContribution } from '../ability/interpreter';
 import { effectiveCardDefinition } from '../ability/temporary-attacks';
 import { isUninitializedCardValue } from '../ability/interpreter';
-import { GRIEF_CARD, returnSilenceSeatKey, commitDelayedDefeatFact, effectDefeatedPlayerIds, immuneToEffectDefeat } from '../ability/effect-defeat';
+import { activeDefeatSources, GRIEF_CARD, returnSilenceSeatKey, commitDelayedDefeatFact, effectDefeatedPlayerIds, immuneToEffectDefeat } from '../ability/effect-defeat';
 import { matchesCarmillaPresenceAttackPayment, matchesFrozenPresencePower } from '../ability/carmilla-native-bloodbath';
 import starterPack from "../data/cards/starter-pack.json";
 import type {
@@ -250,6 +252,10 @@ function getEventBreakdowns(
     if (!eventAffectsPlayer(state, placement, participant.playerId)) continue;
     // Disclosure belongs to the physical placement that produced the modifier, never to a global definition ID.
     const append=(...rows:AttackBoundBreakdown[])=>{
+      if (includeTotalModifiers && rows.length) {
+        const source=publicEventSource(state,placement);
+        if(source?.name) for(const row of rows) row.origin={name:source.name};
+      }
       if (!includeTotalModifiers && rows.length) {
         const disclosure = publicEventSource(state, placement) ?? false;
         for (const row of rows) row.eventDisclosure=disclosure;
@@ -427,16 +433,22 @@ function getTerrainBreakdowns(
   state: GameState,
   battlefieldId: CombatResolutionInput["battlefieldId"],
   participant: CombatParticipantInput,
+  trace: Pick<BattleParticipantBreakdown,"terrainOmittedBy">,
 ): BattleModifierBreakdown[] {
   const disabled = modeState(state).closedLocations;
   const closed = Array.isArray(disabled) ? disabled : [];
   const player = state.players.find(entry => entry.id === participant.playerId && entry.status === 'active');
-  if (player && !closed.includes(battlefieldId) &&
+  const omission = player && !closed.includes(battlefieldId) &&
       state.map.locations.some(location => groupedAt(state,location.id,battlefieldId) &&
         presentInExactField(state,player.id,player.locationId,location.id)) &&
-      state.eventPlacements.some(placement => !closed.includes(placement.locationId) &&
+      state.eventPlacements.find(placement => !closed.includes(placement.locationId) &&
         groupedAt(state,moonEventEffectLocation(state,placement.locationId),battlefieldId) &&
-        eventAffectsPlayer(state,placement,participant.playerId) && neutralEventOmitsTerrainPower(state,placement))) return [];
+        eventAffectsPlayer(state,placement,participant.playerId) && neutralEventOmitsTerrainPower(state,placement));
+  if (omission) {
+    const event=publicEventSource(state,omission);
+    if(event?.name) trace.terrainOmittedBy={name:event.name};
+    return [];
+  }
   const terrainField = participant.aliceTerrainField ?? participant.physicalTerrainField ?? battlefieldId;
   // A grouped Alice candidate uses one physical token but still receives the native
   // shared terrain authority. The final grouped participant selection counts it once.
@@ -694,7 +706,7 @@ export function getTotalPowerBreakdowns(
 ): BattleModifierBreakdown[] {
   const out: BattleModifierBreakdown[] = [];
   out.push(...paidBattleAdditions);
-  const settings: Array<{ value: number; sourceId: string; controllerId: string; order: number }> = [];
+  const settings: Array<{ value: number; sourceId: string; controllerId: string; order: number; origin: PublicImpactSource|undefined }> = [];
   if (!state.abilityRuntime) return out;
   const starter = state.round.startingSeat ?? 1;
   for (const ongoing of liveOngoing(state)) {
@@ -717,7 +729,7 @@ export function getTotalPowerBreakdowns(
         const order = modifier.controllerId === participant.playerId
           ? 0
           : seat === undefined ? Infinity : seat < starter ? seat + state.players.length : seat;
-        settings.push({ value: raw, sourceId: ongoing.sourceCardId, controllerId: modifier.controllerId, order });
+        settings.push({ value: raw, sourceId: ongoing.sourceCardId, controllerId: modifier.controllerId, order, origin:publicImpact(state,ongoing) });
         continue;
       }
       if (blocksOpponentPowerReduction(state,participant.playerId,modifier.controllerId,0,raw)) continue;
@@ -729,8 +741,10 @@ export function getTotalPowerBreakdowns(
         ongoing.sourceCardId===modifier.sourceCardId&&
         state.cards.some(c=>c.instanceId===ongoing.sourceCardId&&c.definitionId==='master.reines.skill.trimmau-slash'&&c.ownerPlayerId===ongoing.controllerId);
       const publicLabel=privateReinesHandPower?'total_power.self_buff':`${ongoing.sourceCardId}.total_power`;
+      const origin=publicImpact(state,ongoing);
       out.push({
         source: "skill",
+        ...(origin?{origin}:{}),
         label: publicLabel,
         value: raw,
         payload: {
@@ -753,6 +767,7 @@ export function getTotalPowerBreakdowns(
     out.push({
       source: "skill",
       label: `${setting.sourceId}.total_power`,
+      ...(setting.origin?{origin:setting.origin}:{}), setTo: setting.value,
       value: setting.value - currentPower,
       payload: { kind: "modifier", sourceType: "skill", sourceId: `${setting.sourceId}.total_power`, targetTag: "total_power" },
     });
@@ -768,10 +783,12 @@ function buildParticipantBreakdown(
   oceanRankFacts?:OceanRankRewardFact[],
 ): BattleParticipantBreakdown {
   const blasphemer = ryuunosukeBlasphemerBattleEffects(state,battlefieldId,participant.playerId);
+  const trace:Pick<BattleParticipantBreakdown,'terrainOmittedBy'>={};
+  if(blasphemer[0]) trace.terrainOmittedBy=publicImpact(state,blasphemer[0].o)??{name:'玩家能力'};
   const resolvedModifiers = environmentPowerBreakdowns(state,battlefieldId,participant,true,oceanRankFacts)
     .concat(getLocationBreakdowns(state, battlefieldId, participant))
     .concat(getExternalSkillBreakdowns(participant))
-    .concat(blasphemer.length ? [] : getTerrainBreakdowns(state, battlefieldId, participant));
+    .concat(blasphemer.length ? [] : getTerrainBreakdowns(state, battlefieldId, participant, trace));
   // Separate the rule correction from both action base and the unmodified environment rows.
   // No card identifiers are necessary in the public subtotal or its historical record.
   if (participant.cardFloorAdjustments) for (const value of participant.cardFloorAdjustments) {
@@ -787,14 +804,19 @@ function buildParticipantBreakdown(
   const powerBeforeTotalModifiers = resolvedModifiers.reduce((total, modifier) => total + modifier.value, participant.totalPower);
   const paidAdditions: BattleModifierBreakdown[]=[];
   for (const {o,value} of blasphemer) if (value && !blocksOpponentPowerReduction(state,participant.playerId,o.controllerId,0,-2*value))
-    paidAdditions.push({source:'skill',label:'渎神者',value:-2*value,payload:{kind:'modifier',
+    paidAdditions.push({source:'skill',origin:publicImpact(state,o)??{name:'渎神者'},label:'渎神者',value:-2*value,payload:{kind:'modifier',
       sourceType:'skill',sourceId:o.sourceCardId,targetTag:'total_power'}});
   const {terrainSlotIndex:_suppressedTerrain,...withoutTerrain}=participant;
   resolvedModifiers.push(...getTotalPowerBreakdowns(state, blasphemer.length ? withoutTerrain : participant, powerBeforeTotalModifiers,paidAdditions));
+  const situation=situationById.get(state.currentSituationCardId??'');
+  if(situation) for(const row of resolvedModifiers) {
+    if(row.source==='situation' && row.payload.sourceId===situation.id) row.origin={name:situation.name};
+  }
   const totalModifier = resolvedModifiers.reduce((sum, modifier) => sum + modifier.value, 0);
 
   return {
     playerId: participant.playerId,
+    ...trace,
     basePower: participant.totalPower,
     totalModifier,
     // Keep signed modifiers for the breakdown; only the final participant total has a floor.
@@ -924,11 +946,14 @@ export function projectCurrentPlayerPowerBreakdowns(
       if (participant) {
         const b = buildParticipantBreakdown(state, field, participant);
         breakdowns[player.id] = {
+          ...(b.terrainOmittedBy?{terrainOmittedBy:b.terrainOmittedBy}:{}),
           basePower: b.basePower,
           ...modifierSubtotals(b.modifiers),
           totalModifier: b.totalModifier,
           effectivePower: b.effectivePower,
           modifiers: b.modifiers.map(m => ({
+            ...(m.origin?{origin:m.origin}:{}),
+            ...(m.setTo!==undefined?{setTo:m.setTo}:{}),
             source: m.source,
             label: m.label,
             ...(m.payload?.targetTag === 'total_power' && m.label.endsWith('.total_power')
@@ -1071,7 +1096,7 @@ function hasWinningFullRewardEachModifier(state: GameState, winnerPlayerIds: str
 }
 
 function paidCoVictoryParticipants(state: GameState, battlefieldId: CombatResolutionInput['battlefieldId'],
-  ranked: BattleParticipantBreakdown[]): string[] {
+  ranked: BattleParticipantBreakdown[], origins:Map<string,PublicImpactSource[]>): string[] {
   const runtime = state.abilityRuntime;
   if (!runtime || state.round.activePhase !== 'battle') return [];
   const participants = new Set(ranked.map(p => p.playerId));
@@ -1089,6 +1114,8 @@ function paidCoVictoryParticipants(state: GameState, battlefieldId: CombatResolu
         runtime.usedAbilities[entry.sourceCardId + ':' + entry.abilityId] !== entry.startRound ||
         !state.cards.some(c => c.instanceId === scope.paidCardId && c.zone === 'removed_from_game' &&
           c.controllerPlayerId === controller && c.ownerPlayerId === controller)) return [];
+    const origin=publicImpact(state,entry);
+    if(origin) origins.set(controller,[...(origins.get(controller)??[]),origin]);
     return [controller];
   }))];
 }
@@ -1102,6 +1129,28 @@ function strongerMatchingAttackOutcome(participants: CombatParticipantInput[], w
           attack.tags.some(tag => tags.includes(tag)))));
   });
   return ids.length > 0 ? { strongerMatchingAttackWinnerIds: ids } : {};
+}
+
+function exclusionVerdicts(state:GameState, field:string, excluded:string[], assigned:string[],
+  presence:string[]=[], mountain:string[]=[]):BattleVerdict[] {
+  const reasons:BattleVerdict[]=[];
+  for (const playerId of new Set(excluded)) {
+    if (cannotWinBattleThisRound(state,playerId)) {
+      const attachments=(state as GameState & {modeState?:{supportShotAttachments?:Array<{
+        sourceOwnerId:string;sourceCardId:string;abilityId:string
+      }>}}).modeState?.supportShotAttachments;
+      const fact=attachments?.find(a=>a.sourceOwnerId===playerId);
+      const source=fact && publicImpact(state,{...fact,controllerId:playerId});
+      reasons.push({playerId,kind:'cannot_win',...(source?{sources:[source]}:{})});
+    }
+    if (mountain.includes(playerId)) reasons.push({playerId,kind:'mountain'});
+    if (presence.includes(playerId) || assigned.includes(playerId)) {
+      const sources=activeDefeatSources(state,playerId,field);
+      reasons.push({playerId,kind:presence.includes(playerId)?'presence':'defeat',
+        ...(sources.length?{sources}:{})});
+    }
+  }
+  return reasons;
 }
 
 function buildBattleResultFromRanked(
@@ -1141,11 +1190,13 @@ function buildBattleResultFromRanked(
       const [participant]=deriveBattleParticipantsFromState(sourceView,c.origin,[id]);
       if (!participant) return [];
       const breakdown=buildParticipantBreakdown(sourceView,c.origin,participant);
-      return breakdown.effectivePower>highestEligiblePower?[{participant,breakdown}]:[];
+      return breakdown.effectivePower>highestEligiblePower?[{participant,breakdown,
+        origin:publicImpact(state,{sourceCardId:c.sourceId,sourceDefinitionId:ISHTAR_NP,abilityId:ISHTAR_CLAIM,controllerId:id})}]:[];
     }).sort((a,b)=>b.breakdown.effectivePower-a.breakdown.effectivePower)[0]
     : undefined;
   const normalWinnerIds = challenger ? [challenger.breakdown.playerId] : originalWinners.map(participant=>participant.playerId);
-  const paidCoWinners = normalWinnerIds.length ? paidCoVictoryParticipants(state, battlefieldId, ranked).filter(id=>!mountainDefeats.includes(id)) : [];
+  const origins=new Map<string,PublicImpactSource[]>();
+  const paidCoWinners = normalWinnerIds.length ? paidCoVictoryParticipants(state, battlefieldId, ranked, origins).filter(id=>!mountainDefeats.includes(id)) : [];
   const winnerPlayerIds = [...new Set([...normalWinnerIds, ...paidCoWinners])];
   const tied = winnerPlayerIds.length > 1;
   const runnerUp = eligible.find((participant) => participant.effectivePower < highestEligiblePower);
@@ -1179,6 +1230,18 @@ function buildBattleResultFromRanked(
   const locationVpPool = hasLocationReward ? location!.vpRewardRules!.location! : 0;
   const fullRewardEach = paidCoWinners.length > 0 || hasWinningFullRewardEachModifier(state, winnerPlayerIds);
   const excludedLoserIds = excludedPlayerIds.filter(id => !winnerPlayerIds.includes(id));
+  const verdicts=exclusionVerdicts(state,battlefieldId,excludedLoserIds,preBattleDefeatedPlayerIds,
+    presenceConcealmentDefeatedPlayerIds,mountainDefeats);
+  if(challenger) {
+    const origin=challenger.origin?{sources:[challenger.origin]}:{};
+    verdicts.push({playerId:challenger.breakdown.playerId,kind:'challenge',...origin});
+    for(const row of originalWinners) if(!winnerPlayerIds.includes(row.playerId))
+      verdicts.push({playerId:row.playerId,kind:'displaced',...origin});
+  } else if(originalWinners.length>1) {
+    for(const row of originalWinners) verdicts.push({playerId:row.playerId,kind:'highest_tie'});
+  }
+  for(const playerId of paidCoWinners) if(!normalWinnerIds.includes(playerId))
+    verdicts.push({playerId,kind:'co_victory',...(origins.has(playerId)?{sources:origins.get(playerId)!}:{})});
   const originalBaseVp = fullRewardEach
     ? eventVpPool + competitionVpPool
     : splitVpPoolPerWinner(eventVpPool + competitionVpPool, winnerPlayerIds.length);
@@ -1241,6 +1304,7 @@ function buildBattleResultFromRanked(
 
   return {
     battlefieldId, winnerPlayerIds, tied,
+    ...(verdicts.length?{verdicts}:{}),
     ...(excludedLoserIds.length ? { excludedPlayerIds: excludedLoserIds } : {}),
     ...(presenceConcealmentDefeatedPlayerIds.some(id=>!winnerPlayerIds.includes(id)) ? { presenceConcealmentDefeatedPlayerIds: [...new Set(presenceConcealmentDefeatedPlayerIds.filter(id=>!winnerPlayerIds.includes(id)))] } : {}),
     winnerPlayerId: winnerPlayerIds.length === 1 ? winnerPlayerIds[0]! : null,
@@ -1486,7 +1550,9 @@ export function resolveBattlefield(
     const best=eligible[0]?.effectivePower;
     const winnerPlayerIds=eligible.filter(row=>row.effectivePower===best).map(row=>row.playerId);
     const tied = winnerPlayerIds.length > 1;
-    const excludedLoserIds = [...defeated];
+    const excludedLoserIds = ranked.filter(row=>!eligible.includes(row)).map(row=>row.playerId);
+    const verdicts=exclusionVerdicts(state,input.battlefieldId,excludedLoserIds,defeatedPreBattleTargets);
+    for(const playerId of winnerPlayerIds) verdicts.push({playerId,kind:'return_silence'});
     const allAssignedDefeated = participants.every(({ playerId }) => defeated.has(playerId));
     const loserIds = participants.map((participant) => participant.playerId)
       .filter((playerId) => !winnerPlayerIds.includes(playerId));
@@ -1504,6 +1570,7 @@ export function resolveBattlefield(
       competitionVpPool: 0,
       ...strongerMatchingAttackOutcome(participants, winnerPlayerIds),
       participantBreakdowns: ranked,
+      ...(verdicts.length?{verdicts}:{}),
     };
     if (offerBattleLossWaivers(state, battleResult)) return { nextState: state, appliedLogEntries: [] };
     state=capturePowerEchoes(state,input.battlefieldId,powers,defeatedPreBattleTargets);
@@ -1632,6 +1699,7 @@ export function resolveBattlefield(
         payload: {
           winnerPlayerIds: battleResult.winnerPlayerIds,
           tied: battleResult.tied,
+          ...(battleResult.verdicts?{verdicts:battleResult.verdicts}:{}),
           excludedPlayerIds: battleResult.excludedPlayerIds,
           presenceConcealmentDefeatedPlayerIds: battleResult.presenceConcealmentDefeatedPlayerIds,
           winnerPlayerId: battleResult.winnerPlayerId,

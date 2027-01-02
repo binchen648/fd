@@ -1,3 +1,4 @@
+import {normalizeProjectedTokens} from '../f05b/f05b-types';
 import {SettlementScene} from '../SettlementScene';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {createPortal} from 'react-dom';
@@ -18,7 +19,25 @@ type Props = {match:MatchClientState;recentEffects?:readonly Row[];rows:readonly
 
 // Only this journal announces the receipts. The visual copy never takes focus,
 // delays a command, sends an acknowledgement or advances the rules.
-export function JournalTicker({match,rows,recentEffects=[],turn,players,locations,speed=1,reduceMotion,opening,inline,statusTarget,frame,aiPlayers=[],onPlay,onStop,onPriorityPresented,onFinalPresentation}:Props) {
+
+const restrictionIds = new Set([
+  'aura.benkei.forbid_np', 'aura.benkei.forbid_copy', 'aura.benkei.forbid_seal',
+  'aura.forbid_skill_card', 'aura.forbid_true_name_release', 'aura.forbid_facedown_skill',
+  'aura.skadi.forbid_mana', 'aura.hassanser.workshop_forbid', 'aura.sasaki.silence',
+  'aura.sitonai.forbid_draw', 'aura.sitonai.forbid_mana', 'aura.leonidas.face_up_limit',
+  'aura.achilles.duel_lock', 'aura.ozymandias.temple_lock', 'aura.anastasia.suppress_special',
+  'guard.movement_locked',
+]);
+
+// Only describe current projected constraints. A missing token is not a receipt for removal.
+function restrictions(match:MatchClientState, viewer?:string) {
+  const player = viewer && match.view.players?.find(p => p.id === viewer);
+  if (!player) return;
+  return (normalizeProjectedTokens(player.tokens) ?? []).filter(t => t.visibility === 'public' &&
+    (restrictionIds.has(t.id) || t.id.startsWith('aura.forbid_attr.')));
+}
+
+export function JournalTicker({match,rows,recentEffects=[],turn,players,locations,viewerPlayerId,speed=1,reduceMotion,opening,inline,statusTarget,frame,aiPlayers=[],onPlay,onStop,onPriorityPresented,onFinalPresentation}:Props) {
   const cursor=useRef<{id?:string;revision:number;seq?:number;round:number;situation:MatchClientState['currentSituation']}>();
   const [queue,setQueue]=useState<PresentationBeat[]>([]);
   const [stagedTurn,setStagedTurn]=useState(turn);
@@ -44,6 +63,7 @@ export function JournalTicker({match,rows,recentEffects=[],turn,players,location
     // Live mode processes each projection only once, after its visual frame is ready.
     if(frame!==undefined && frame?.match!==match)return;
     if(previousMatch.current===match)return;
+    const prior=previousMatch.current;
     const justEnded=previousMatch.current && !previousMatch.current.outcome && !!match.outcome;
     previousMatch.current=match;
     if(!match.outcome)pendingFinal.current=false;
@@ -67,11 +87,30 @@ export function JournalTicker({match,rows,recentEffects=[],turn,players,location
     // to an arbitrary command or count a resource delta as a second ability.
     const visual=recentEffects.filter(r=>r.visualSpeech && r.visualSeq!==undefined &&
       prev?.seq!==undefined && seq!==undefined && r.visualSeq>prev.seq && r.visualSeq<=seq).reverse();
-    if(!fresh.length && !resolved.length && !visual.length && !frame?.effects.length)return;
+    const before = prior && prior.matchId === match.matchId && prior.view.revision < match.view.revision
+      ? restrictions(prior,viewerPlayerId) : undefined;
+    const active = restrictions(match,viewerPlayerId) ?? [];
+    // A private receipt carries the actual occurrence and takes priority over its state hint.
+    const announced = new Set(rows.flatMap(row => {
+      const notice = row.personalNotice;
+      return notice?.restrictionId && notice.recipient === viewerPlayerId && fresh.some(log => log.id === row.receiptId)
+        ? [notice.restrictionId] : [];
+    }));
+    const added = before && !match.outcome
+      ? active.filter(t => !announced.has(t.id) && !before.some(old => old.id === t.id && old.summaryZh === t.summaryZh)) : [];
+    if (before?.length) {
+      setQueue(q => q.filter(beat => !beat.id.startsWith('constraint:') || (!match.outcome &&
+        active.some(t => !announced.has(t.id) && beat.id === 'constraint:'+t.id && beat.text === (t.summaryZh ?? '')))));
+    }
+    if(!added.length && !fresh.length && !resolved.length && !visual.length && !frame?.effects.length)return;
     const ids=fresh.map(log=>log.id);
     setBatch(ids);
     if(!players||!locations||!speed)return;
-    const next=readBeats(match,fresh,{players,locations},rows);
+    const next=readBeats(match,fresh,{players,locations,viewerPlayerId},rows);
+    for (const token of added) next.push({
+      kind:'action', id:'constraint:'+token.id, personalImpact:true,
+      title:'你受到限制 · '+token.labelZh, text:token.summaryZh ?? '', ms:3000,
+    });
     if(resolved.length && match.currentSituation) next.push({kind:'effects',id:'situation:'+match.round+':resolved',
       title:'局势结算 · '+match.currentSituation.name,text:resolved.join(' · '),ms:1500});
     for(const row of visual) next.push({kind:'action',id:row.id,title:'能力结算',text:row.visualSpeech!,
@@ -120,7 +159,7 @@ export function JournalTicker({match,rows,recentEffects=[],turn,players,location
     if(!head)return;
     if(speed<=0){skip();return}
     // Catch up to a live battle without skipping accounts or shortening verdicts.
-    const busy=inline && queue.length>5 && (head.kind==='action'||head.kind==='deploy');
+    const busy=inline && !head.personalImpact && queue.length>5 && (head.kind==='action'||head.kind==='deploy');
     const resources=head.flows?.length||head.effects.some(e=>e.event?.kind==='resource_delta');
     const duration=busy && !split && !resources ? 340 : head.ms;
     const timer=window.setTimeout(()=>setQueue(q=>q[0]===head?q.slice(1):q),duration/speed);
@@ -140,7 +179,7 @@ export function JournalTicker({match,rows,recentEffects=[],turn,players,location
       title={[stagedTurn,text].filter(Boolean).join(' ｜ ')}>
       {stagedTurn}<span className={players&&speed?'fd-beat-reader':undefined}>{text}</span>
     </span>;
-  const cue=head&&speed>0&&(text||head.art)&&<aside data-table-beat={head.kind} data-static={!!reduceMotion}
+  const cue=head&&speed>0&&(text||head.art)&&<aside data-impact={head.personalImpact || undefined} data-table-beat={head.kind} data-static={!!reduceMotion}
       className="fd-beat" aria-label="结算演出">
       <div key={head.id} className="fd-beat-content" aria-hidden="true">
         {head.art&&<img src={head.art} alt=""/>}
