@@ -82,7 +82,7 @@ export function V3InlineSettlementCard({
                 : p.outcomeKind === 'effect_defeated'
                   ? '效果败北'
                   : p.outcomeKind === 'suppressed'
-                    ? '未胜出（败北免疫）'
+                    ? '未胜出（战败后效果被抑制）'
                     : '未胜出';
 
             return (
@@ -225,7 +225,7 @@ export function V3InlineSettlementCard({
                       </div>
                     )}
                     {p.ineligibleReasonZh && (
-                      <div className="v3-f06a-note-line">资格说明：{p.ineligibleReasonZh}</div>
+                      <div className="v3-f06a-note-line">判定依据　{p.ineligibleReasonZh}</div>
                     )}
                     {(p.notes ?? []).map((n, i) => (
                       <div key={i} className="v3-f06a-note-line">

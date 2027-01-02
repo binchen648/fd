@@ -37,7 +37,7 @@ export interface PresentationBeat extends Beat {
 const ordinary = (beat: Beat) => beat.kind === 'action';
 const compressible = (beat: Beat) => ordinary(beat) && beat.mergeable===true;
 const priority = (beat: Beat) => ['winner','award','phase','power','event','flip','situation'].includes(beat.kind);
-const length = (beat: Beat) => beat.kind === 'winner' ? 2800 : beat.kind === 'award' ? 2500
+const length = (beat: Beat) => beat.personalImpact ? 3000 : beat.kind === 'winner' ? 2800 : beat.kind === 'award' ? 2500
   : ordinary(beat) ? 1500 : beat.ms;
 
 function playerOf(effect: PresentationEffect) {
@@ -71,7 +71,7 @@ export function composePresentation(beats: readonly Beat[], effects: readonly Pr
   // effects. A repeated numeric value or neighboring position is not proof.
   for(const beat of beats){
     const prior=rows[rows.length-1];
-    if(prior && beat.receiptId && prior.receiptId===beat.receiptId && ordinary(prior) && ordinary(beat)){
+    if(prior && !prior.personalImpact && !beat.personalImpact && beat.receiptId && prior.receiptId===beat.receiptId && ordinary(prior) && ordinary(beat)){
       rows[rows.length-1]={...prior,text:[prior.text,beat.text].filter(Boolean).join(' · '),
         flows:[...(prior.flows??[]),...(beat.flows??[])],
         mergeable:prior.mergeable===true&&beat.mergeable===true,

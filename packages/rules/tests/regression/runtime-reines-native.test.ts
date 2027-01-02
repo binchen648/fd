@@ -1,3 +1,4 @@
+import {projectCurrentPlayerPowerBreakdowns} from '../../src/core/combat-resolver';
 import {validReinesHistory,isReinesNamedPhysical} from '../../src/ability/reines-abilities';
 import {getEffectiveCardAttributes} from '../../src/ability/card-instance-state';
 import {expect,it} from 'vitest';
@@ -53,6 +54,14 @@ it('actual Trimmau hand-stage power is optional, independently usable and is not
  expect(s.abilityRuntime!.ongoingEffects.some(e=>e.sourceCardId===slash.instanceId&&e.abilityId==='reines.hand-power'&&e.ruleModifiers[0]?.definition.value===2)).toBe(true);
  for(const viewer of ['p2','spectator:test'])expect(JSON.stringify(m.projectToClientState(viewer))).not.toContain(slash.instanceId);
  expect(m.dispatchPlayerAction(p.id,{type:'activate_ability',cardInstanceId:slash.instanceId,abilityId:'reines.hand-power'}).ok).toBe(false);
+ // Later public visibility must not identify an earlier private hand-stage buff.
+ const revealed=s.cards.find(c=>c.instanceId===slash.instanceId)!;
+ revealed.zone='discard';
+ revealed.visibility={scope:'public'};
+ const power=projectCurrentPlayerPowerBreakdowns(s,[p.id])[p.id]!;
+ const buff=power.modifiers.find(row=>row.label==='total_power.self_buff');
+ expect(buff?.value).toBe(2);
+ expect(buff).not.toHaveProperty('origin');
 },20000);
 it('actual Trimmau slash plays one more legal attack, with normal payment and committed play facts',()=>{
  const {m,s,p}=prepare();const slash=obtain(m,ids[0]!);

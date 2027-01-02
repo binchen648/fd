@@ -1,4 +1,4 @@
-import { modifierLabel } from '../effect-labels';
+import {explainBattle,originText,powerReason} from '../battle-explanation';
 import {isOpeningHandRefill, automaticJournalRows, replacedAutomaticReceipts, journalRows, situationEffects, publicBoardEvent } from './journal-receipts';
 import { describeLog, knownRefs, publicFace, type JournalCategory } from './battle-journal';
 import { isHiddenSecretCard } from '../f05d/f05d-card-meta';
@@ -127,6 +127,11 @@ export interface F06ARoundSummaryRecord {
 }
 
 export interface F06ATraceableLogEntry {
+  impactIds?: readonly string[];
+  impactSummary?: string;
+  impactBySeat?: Record<string,string>;
+  effectControllerId?: string;
+  personalNotice?: {recipient:string;text:string;restrictionId?:string};
   receiptId?: string;
   privateOnly?: boolean;
   /** Remains in history and authoritative data, but does not enter the ticker. */
@@ -262,16 +267,6 @@ export function adaptBattleHistoryRecords(params: {
           ? [raw.winnerPlayerId]
           : [],
     );
-    const excludedIds = new Set<string>(
-      Array.isArray(raw.excludedPlayerIds)
-        ? raw.excludedPlayerIds.filter((v): v is string => typeof v === 'string')
-        : [],
-    );
-    const defeatedIds = new Set<string>(
-      Array.isArray(raw.presenceConcealmentDefeatedPlayerIds)
-        ? raw.presenceConcealmentDefeatedPlayerIds.filter((v): v is string => typeof v === 'string')
-        : [],
-    );
     const suppressedIds = new Set<string>(
       Array.isArray(raw.lossEffectSuppressedPlayerIds)
         ? raw.lossEffectSuppressedPlayerIds.filter((v): v is string => typeof v === 'string')
@@ -286,8 +281,8 @@ export function adaptBattleHistoryRecords(params: {
       const pid = typeof entry.playerId === 'string' ? entry.playerId : 'unknown';
       const player = params.playersById.get(pid);
       const isWinner = winnerIds.has(pid);
-      const isExcluded = excludedIds.has(pid);
-      const isDefeated = defeatedIds.has(pid) || Boolean(player?.effectDefeated);
+      const explanation=explainBattle(raw,pid);
+      const {excluded:isExcluded,defeated:isDefeated,reason}=explanation;
       const isSuppressed = suppressedIds.has(pid);
 
       const outcomeKind: F06ABattleOutcomeKind = isWinner
@@ -302,8 +297,8 @@ export function adaptBattleHistoryRecords(params: {
         ? (entry.modifiers as Array<Record<string, unknown>>)
             .filter((m) => typeof m.value === 'number')
             .map((m) => ({
-              label: modifierLabel(typeof m.label === 'string' ? m.label : '',
-                typeof m.source === 'string' ? m.source : undefined),
+              label: powerReason({...m,label:typeof m.label==='string'?m.label:'',
+                source:typeof m.source==='string'?m.source:undefined}),
               value: m.value as number,
               sourceCardId: typeof m.sourceCardId === 'string' ? m.sourceCardId : undefined,
             }))
@@ -319,8 +314,11 @@ export function adaptBattleHistoryRecords(params: {
       if (paid?.place) vpSources.push({kind:'contest',label:'地点',value:paid.place});
       for (const part of paid?.special??[]) vpSources.push({kind:'other',...part});
       const statusTags: string[] = [];
-      if (isSuppressed) statusTags.push('败北效果免疫');
-      if (isExcluded) statusTags.push('规则失去胜出资格');
+      if (isSuppressed && isDefeated) statusTags.push('战败后效果被抑制');
+      const notes=[...explanation.notes];
+      if (!isExcluded && reason) notes.unshift(reason);
+      const omission=originText(entry.terrainOmittedBy);
+      if (omission) notes.push(omission+' · 地利不计入合计威力');
 
       return {
         playerId: pid,
@@ -336,7 +334,8 @@ export function adaptBattleHistoryRecords(params: {
         effectivePower: typeof entry.effectivePower === 'number' ? entry.effectivePower : undefined,
         modifiers,
         eligibleToWin: !isExcluded && !isDefeated,
-        ineligibleReasonZh: isExcluded ? '受规则/效果影响失去本场胜出资格' : undefined,
+        ineligibleReasonZh: isExcluded ? reason : undefined,
+        notes,
         outcomeKind,
         statusTags,
         vpGained: vpSources.reduce((sum,r)=>sum+r.value,0),
@@ -393,7 +392,9 @@ export function adaptTraceableLogs(params: {
           return [{id:entry.id,round:entry.round,phase:entry.phase,type:entry.type,category:'action',
             message:'局势生效 · 《'+entry.payload.name+'》'},...auto];
         }
-        return auto;
+        // A dispatch can carry both automatic settlement and a separate table journal.
+        return entry.type==='dispatch_ok' && Array.isArray(entry.payload.tableJournal)
+          ? [...auto,...journalRows(entry,params)] : auto;
       }
       const rows=journalRows(entry,params);
       if (rows.length) return rows;

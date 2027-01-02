@@ -167,9 +167,12 @@ export function recentJournalEffects(events: readonly ProjectedVisualEvent[], ct
     } else continue;
     const actor = knownRefs([ev.actorPlayerId],ctx.playerLabelById)[0];
     const involved=[...targets,...locations].map(ref=>ref.label).concat(affectedCards.map(c=>'《'+c.name+'》'));
+    // A missing ordinal cannot identify an ability. Announce only the confirmed outcome.
+    const resistance=isTerminal(ev) && ev.visibility!=='owner_only' && sourceCard && actor &&
+      ['blocked','partial'].includes(confirmedEffect(ev) ?? '') ? message : undefined;
     const visualSpeech=sourceCard && actor && (abilityNumber || ev.kind==='skill_effect_feedback')
       ? [abilityNumber ? actor.label+' · 《'+sourceCard.name+'》（第'+abilityNumber+'项）' : '《'+sourceCard.name+'》',
-          message,involved.length ? '涉及 '+involved.join('、') : ''].filter(Boolean).join(' · ') : undefined;
+          message,involved.length ? '涉及 '+involved.join('、') : ''].filter(Boolean).join(' · ') : resistance;
     rows.push({id:'recent:' + ev.seq, visualSeq:ev.seq, visualSpeech, type:ev.kind, category, message, actorPlayerId:actor?.id, actorLabel:actor?.label,
       sourceCard, affectedCards, locations, targets});
   }

@@ -1,6 +1,8 @@
 import { isFaceUpActualAttackPlayFact } from './attack-entry-facts';
 import { PARVATI_DEFEAT,validCopiedParvatiDefeat } from './parvati-trishula';
 import { MORIARTY_S3,provenMoriartyProphecyResolution,validMoriartyJudgmentDefeat } from './moriarty-abilities';
+import { publicImpact } from '../projection/public-impact';
+import type { PublicImpactSource } from '../schema/game';
 import {KIREI_ASCENSION,KIREI_ASCENSION_DEFEAT,KIREI_DEFEAT_COMMITTED,isHistoricalKireiAscension,isKireiSupervisorDefeat} from './kirei-role';
 import {validParticipantEffectDefeatState} from './participant-defeat-history';
 export {validParticipantEffectDefeatState,validatedParticipantDefeatAssignmentHistory,appendParticipantEffectDefeat,closeParticipantEffectDefeatEpoch,closeParticipantEffectDefeatAfterNativeRestart,hasUnsupportedParticipantRestart,PARTICIPANT_DEFEAT_AUTHORIZED,PARTICIPANT_DEFEAT_ASSIGNED,PARTICIPANT_DEFEAT_EPOCH_CLOSED,type ParticipantEffectDefeat} from './participant-defeat-history';
@@ -25,7 +27,7 @@ import { isBeastPoolCard, BEAST_SHARK, validBeastEnvelope } from './chaos-beast-
 import { isLogicalDayCounterAbility } from './logical-day-cycle';
 import { INDIA_MILK_ABILITY,currentIndiaCycle,indiaEventDefinition,isIndiaEventMarker } from './peperoncino-era-cycle';
 
-import { hasRoundStartPlayerDefeatAssignment, validRoundStartPlayerDefeats } from './round-start-player-defeat';
+import { roundStartDefeatSources, hasRoundStartPlayerDefeatAssignment, validRoundStartPlayerDefeats } from './round-start-player-defeat';
 import {
   ARJUNA_JUDGMENT_ABILITY,
   ARJUNA_JUDGMENT_DEFEAT_EVENT,
@@ -74,6 +76,34 @@ function hasBattlefieldRecordedEffectDefeat(state: GameState, playerId: string):
     fact.round === state.round.roundNumber && fact.targetPlayerIds.includes(playerId) &&
     !immuneToEffectDefeat(state, playerId, alicePhantom(state,playerId) ? fact.battlefieldId :
       state.players.find(player => player.id === playerId)?.locationId ?? fact.battlefieldId));
+}
+
+/** One entry per effective assignment. Keep duplicates and mask non-public faces. */
+export function activeDefeatSources(s:GameState, id:string, field?:string): PublicImpactSource[] {
+  const r=s.abilityRuntime, round=s.round.roundNumber;
+  if (!r) return [];
+  const out:PublicImpactSource[]=[];
+  const anonymous={name:'玩家能力'};
+  if (hasRoundStartEffectDefeat(s,id)) {
+    for (const fact of roundStartDefeatSources(s,id)) out.push(publicImpact(s,fact)??anonymous);
+  }
+  const location=alicePhantom(s,id) ? undefined : s.players.find(p=>p.id===id)?.locationId;
+  for (const fact of r.effectDefeats??[]) {
+    if (fact.round===round && fact.targetPlayerIds.includes(id) &&
+        !immuneToEffectDefeat(s,id,location??fact.battlefieldId)) {
+      out.push(fact.abilityId===RETURN_SILENCE && fact.sourceDefinitionId===GRIEF_CARD
+        ? {name:'特里斯墨吉斯忒斯之殇·归寂'} : publicImpact(s,fact)??anonymous);
+    }
+  }
+  const creation=r.creationDestructionOutcome;
+  if (creation?.round===round && creation.targetPlayerIds.includes(id) &&
+      !immuneToEffectDefeat(s,id,location??creation.battlefieldId)) out.push({name:'创世灭亡轮回'});
+  if (hasParticipantEffectDefeat(s,id,field)) {
+    for (const fact of r.participantEffectDefeats??[]) {
+      if (fact.round===round && fact.targetPlayerId===id) out.push(publicImpact(s,fact)??anonymous);
+    }
+  }
+  return out;
 }
 
 export function hasEffectDefeat(state:GameState,playerId:string):boolean {

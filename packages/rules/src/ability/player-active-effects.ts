@@ -1,3 +1,5 @@
+import {manaGainForbidSource, isAcceptedSourceLocationManaGainForbidAbility} from './source-location-castle';
+import {publicImpact} from '../projection/public-impact';
 import { ROMULUS_DISARM, ROMULUS_ROME, disarmedByRomulus, hasRome } from './romulus-state';
 import { getLocationById } from '../core/map-engine';
 import {
@@ -11,7 +13,7 @@ type LocationId = Parameters<typeof getLocationById>[2];
 import { alicePhantom, presentInExactField } from './alice-play-and-loss';
 import { currentAmakusaRole, isCurrentAmakusaVassal } from './amakusa-linked-copy';
 import { brynBond } from './brynhildr-bond';
-import { GRIEF_CARD, RETURN_SILENCE, hasEffectDefeat, immuneToEffectDefeat } from './effect-defeat';
+import { activeDefeatSources, GRIEF_CARD, RETURN_SILENCE, hasEffectDefeat, immuneToEffectDefeat } from './effect-defeat';
 import { hasRoundStartPlayerDefeatAssignment } from './round-start-player-defeat';
 import { CREATION_DESTRUCTION } from './event-creation-destruction';
 import { hasLiveFaceUpCardsPerRoundLimit } from './face-up-cards-per-round';
@@ -295,6 +297,7 @@ export function projectPlayerActiveEffects(
     });
   }
 
+  const powerSources:string[]=[];
   let soulDragContribution = 0;
   let roundPowerBonus = liveRoundTotalPowerAdjustment(s, playerId);
   for (const o of ongoing) {
@@ -309,6 +312,9 @@ export function projectPlayerActiveEffects(
         (!def.scope || def.scope.subject === 'controller')
       ) {
         roundPowerBonus += def.value;
+        const origin=publicImpact(s,o);
+        if (origin && def.value && o.abilityId!=='trismegistus.soul-drag')
+          powerSources.push('《'+origin.name+'》'+(def.value>0?'+':'')+def.value);
         if (o.abilityId === 'trismegistus.soul-drag' && mod.definition.id === 'soul_drag_power_bonus' &&
             s.cards.some(c => c.instanceId === o.sourceCardId && c.definitionId === GRIEF_CARD &&
               c.visibility.scope === 'public' && c.zone === 'field')) soulDragContribution += def.value;
@@ -325,7 +331,7 @@ export function projectPlayerActiveEffects(
       visibility: 'public',
       cleanup: 'expire_at_round_end',
       expiresAtRound: currentRound,
-      summaryZh: `本回合合计威力 ${sign}` + (soulDragContribution ? `；《特里斯墨吉斯忒斯之殇》·魂离神引 +${soulDragContribution}` : ''),
+      summaryZh: `本回合合计威力 ${sign}` + (powerSources.length?'；'+powerSources.join('、'):'') + (soulDragContribution ? `；《特里斯墨吉斯忒斯之殇》·魂离神引 +${soulDragContribution}` : ''),
       iconKey: 'power',
     });
   }
@@ -337,7 +343,10 @@ export function projectPlayerActiveEffects(
   const playerAbilityDefeat = hasRoundStartPlayerDefeatAssignment(s,playerId) || assignedDefeats?.some(f => f.abilityId !== RETURN_SILENCE || f.sourceDefinitionId !== GRIEF_CARD);
   const creation = r.creationDestructionOutcome;
   const creationDefeat = creation?.round === currentRound && creation.targetPlayerIds.includes(playerId);
-  if (effectDefeated && (playerAbilityDefeat || creationDefeat)) {
+  const layers=effectDefeated ? activeDefeatSources(s,playerId) : [];
+  const detail=layers.map(source=>(source.controllerSeat!==undefined?'玩家能力 P'+source.controllerSeat+' · ':'')+
+    (source.name==='玩家能力'?source.name:'《'+source.name+'》')).join('、');
+  if (effectDefeated && (playerAbilityDefeat || creationDefeat || (!griefDefeat && layers.length))) {
     // These are assigned-source categories, not new result receipts. The event
     // producer requires a public placement; generic ability facts do not prove
     // historical public disclosure of the source card. Keep those anonymous.
@@ -346,17 +355,17 @@ export function projectPlayerActiveEffects(
       ...(creationDefeat ? [`《${CREATION_DESTRUCTION.name}》`] : []),
       ...(griefDefeat ? ['《特里斯墨吉斯忒斯之殇》·归寂'] : []),
     ];
-    push({ id: 'status.effect_defeat', labelZh: '败北', stacks: 1, tone: 'debuff', visibility: 'public',
+    push({ id: 'status.effect_defeat', ...(layers.length>1?{defeatLayers:layers.length}:{}), labelZh: '败北', stacks: 1, tone: 'debuff', visibility: 'public',
       cleanup: 'expire_at_round_end', expiresAtRound: currentRound, iconKey: 'curse',
-      summaryZh: `本回合赋予来源：${sources.join('、')}；当前处于【败北】状态，持续至本回合结束。` });
+      summaryZh: `本回合赋予来源：${detail||sources.join('、')}；当前处于【败北】状态${layers.length>1?'（'+layers.length+' 层）':''}，持续至本回合结束。` });
   } else if (griefDefeat) {
     // Keep the existing special neutral display for Return Silence only. A
     // simultaneous effective general assignment uses the single red token above.
     const ignored = immuneToEffectDefeat(s, playerId, alicePhantom(s, playerId) ? griefDefeat.battlefieldId : targetLoc ?? griefDefeat.battlefieldId);
-    push({ id: 'olga.return_silence_defeat', labelZh: ignored ? '归寂·败北（已无视）' : '归寂·败北',
+    push({ id: 'olga.return_silence_defeat', ...(!ignored && layers.length>1?{defeatLayers:layers.length}:{}), labelZh: ignored ? '归寂·败北（已无视）' : '归寂·败北',
       stacks: 1, tone: ignored ? 'neutral' : 'debuff', visibility: 'public', cleanup: 'expire_at_round_end',
       expiresAtRound: currentRound, iconKey: 'curse',
-      summaryZh: '《特里斯墨吉斯忒斯之殇》·归寂赋予败北，持续至本回合结束。' + (ignored ? '当前无视败北。' : '') });
+      summaryZh: (!ignored && layers.length>1?'败北 '+layers.length+' 层 · ':'')+'《特里斯墨吉斯忒斯之殇》·归寂赋予败北，持续至本回合结束。' + (ignored ? '当前无视败北。' : '') });
   }
 
   // ---------------------------------------------------------------------------
@@ -669,7 +678,10 @@ export function projectPlayerActiveEffects(
     }
 
     // A9. Ongoing & static card/skill/NP prohibitions (Achilles S2, Artoria Alt S2, Enkidu S2, Nursery S2, Helena S3)
-    const emitPlayForbid = (controllerId: PlayerId, m: RuleNode, cleanup: ProjectedToken['cleanup']) => {
+    const originLabel = (origin: ReturnType<typeof publicImpact>) => origin
+      ? (origin.controllerSeat !== undefined ? 'P' + origin.controllerSeat : '') + '《' + origin.name + '》 · '
+      : '';
+    const emitPlayForbid = (controllerId: PlayerId, m: RuleNode, cleanup: ProjectedToken['cleanup'], origin: ReturnType<typeof publicImpact>) => {
       if (m.operation !== 'forbid') return;
       const controller = s.players.find((p) => p.id === controllerId);
       if (!controller || controller.status !== 'active') return;
@@ -690,7 +702,7 @@ export function projectPlayerActiveEffects(
           visibility: 'public',
           cleanup,
           ...(cleanup === 'expire_at_round_end' ? { expiresAtRound: currentRound } : {}),
-          summaryZh: '本回合无法使用技能牌',
+          summaryZh: originLabel(origin) + '本回合无法使用技能牌',
           iconKey: 'seal',
         });
       } else if (m.rule === 'play_card_attribute') {
@@ -704,7 +716,7 @@ export function projectPlayerActiveEffects(
             visibility: 'public',
             cleanup,
             ...(cleanup === 'expire_at_round_end' ? { expiresAtRound: currentRound } : {}),
-            summaryZh: `禁止使用具有【${attr}】属性的牌`,
+            summaryZh: originLabel(origin) + `禁止使用具有【${attr}】属性的牌`,
             iconKey: 'seal',
           });
         }
@@ -718,7 +730,7 @@ export function projectPlayerActiveEffects(
             visibility: 'public',
             cleanup,
             ...(cleanup === 'expire_at_round_end' ? { expiresAtRound: currentRound } : {}),
-            summaryZh: '无名森林：同地点非攻击区且含【真名解放】的牌无法使用',
+            summaryZh: originLabel(origin) + '同地点非攻击区且含【真名解放】的牌无法使用',
             iconKey: 'seal',
           });
         } else if (selector === 'same_location_opponent_facedown_skill') {
@@ -730,7 +742,7 @@ export function projectPlayerActiveEffects(
             visibility: 'public',
             cleanup,
             ...(cleanup === 'expire_at_round_end' ? { expiresAtRound: currentRound } : {}),
-            summaryZh: '金星神·火炎天主：同地点对手技能区内的暗置技能无法使用',
+            summaryZh: originLabel(origin) + '同地点对手技能区内的暗置技能无法使用',
             iconKey: 'seal',
           });
         }
@@ -743,6 +755,7 @@ export function projectPlayerActiveEffects(
           mod.controllerId,
           mod.definition,
           o.duration === 'this_round' ? 'expire_at_round_end' : 'while_source_active',
+          mod.sourceCardId === o.sourceCardId && mod.controllerId === o.controllerId ? publicImpact(s,o) : undefined,
         );
       }
     }
@@ -756,7 +769,8 @@ export function projectPlayerActiveEffects(
       for (const ability of def?.abilities ?? []) {
         if ((ability.kind !== 'passive' && ability.kind !== 'residual') || ability.activation.trigger !== 'while_active') continue;
         for (const mod of ability.ruleModifiers ?? []) {
-          emitPlayForbid(source.controllerPlayerId, mod, 'while_source_active');
+          emitPlayForbid(source.controllerPlayerId, mod, 'while_source_active',
+            publicImpact(s,{sourceCardId:source.instanceId,controllerId:source.controllerPlayerId,abilityId:ability.id}));
         }
       }
     }
@@ -776,18 +790,24 @@ export function projectPlayerActiveEffects(
           summaryZh: '静谧之舞：本回合位于魔术工房时无法获得战果或魔力',
           iconKey: 'curse',
         });
-      } else {
-        push({
-          id: 'aura.skadi.forbid_mana',
-          labelZh: '禁止获得魔力',
-          stacks: 1,
-          tone: 'debuff',
-          visibility: 'public',
-          cleanup: 'while_source_active',
-          summaryZh: '影之国：位于此地点的对手无法获得魔力',
-          iconKey: 'mana',
-        });
       }
+    }
+    const castle = manaGainForbidSource(s, playerId);
+    if (castle) {
+      const ability = r.pack.cards[castle.definitionId]?.abilities.find(isAcceptedSourceLocationManaGainForbidAbility);
+      const origin = ability && publicImpact(s, {
+        sourceCardId: castle.instanceId, controllerId: castle.controllerPlayerId, abilityId: ability.id,
+      });
+      push({
+        id: 'aura.skadi.forbid_mana',
+        labelZh: '禁止获得魔力',
+        stacks: 1,
+        tone: 'debuff',
+        visibility: 'public',
+        cleanup: 'while_source_active',
+        summaryZh: originLabel(origin) + '与施放者同地点时无法获得魔力',
+        iconKey: 'mana',
+      });
     }
 
     // A11. Anastasia 《血之城塞》 (when Territory Creation is active, same-location opponents lose non-skill Special text)
