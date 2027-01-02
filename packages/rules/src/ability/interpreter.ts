@@ -1,3 +1,5 @@
+import {TOHNO_MASTER,TOHNO_SOURCE,TOHNO_INVASION,TOHNO_DEMON,TOHNO_SERPENT,TOHNO_ASCENSION,TOHNO_CONTROL,TOHNO_SURGE,TOHNO_COMMUNION,TOHNO_REGRET,TOHNO_EFFECT,isTohnoCandidate,isTohnoAbility} from './shiki-tohno-contract';
+import {tohnoSource,tohnoForm,tohnoRights,tohnoInvasion,tohnoBloodCost,tohnoSerpent,validTohnoHistory} from './shiki-tohno-native';
 import { RANI_SITUATION_TARGET, validRaniSituationDecision, chooseRaniSituation, RANI_PREDICTION_TARGET, validRaniPredictionDecision, chooseRaniPrediction, beginRaniPredictions, RANI_MARKER, RANI_RESEARCH, isRaniNativeMarker, RANI_EVENT_TARGET, validRaniEventDecision, chooseRaniEvent } from './rani-native';
 import {resolveStandardRoundEnd} from '../core/elimination-resolver';
 import {withStartingAlienElimination} from './starting-alien-god';
@@ -5617,6 +5619,12 @@ function resolveReinesEffect(s:GameState,ctx:EffectContext,effect:RuleNode):void
 }
 
 function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[] {
+  if(ctx.abilityId===TOHNO_COMMUNION){
+    if(target.id==='tohno_opponent')return tohnoOpponents(s,ctx);
+    if(target.id==='tohno_discard')return tohnoShownExchange(s,ctx);
+    if(target.id==='tohno_exchange')return tohnoOwnExchange(s,ctx);
+  }
+
   if(ctx.abilityId.startsWith('reines.'))return reinesTargets(s,ctx,target);
   if(ctx.abilityId===MEAL_MENU&&target.id==='food_selection')return mealSource(s,ctx.controllerId,MEAL_MENU)?.instanceId===ctx.sourceCardId?mealMenuChoices(s,ctx.controllerId):[];
   if(ctx.abilityId===RYOUGI_GRANTED_DISCARD&&target.id===RYOUGI_DISCARD_PLAYER)return ryougiBottomDiscardCandidates(s,ctx);
@@ -6874,7 +6882,7 @@ function satisfiesSkillZoneManaGate(
   if (c.zone !== 'skill' || holdsAtLeastMana(s, playerId, threshold)) return true;
   const cardDef = definition(s, sourceId);
   if (threshold === 8 && req.negated !== true) {
-    if (waiveEightManaGate || akashaLowManaSource(s, c) || bazettSwordPrivileges(s, sourceId).dayTwo) return true;
+    if (waiveEightManaGate || tohnoInvasion(s,playerId,c)&&tohnoSerpent(s,playerId) || akashaLowManaSource(s, c) || bazettSwordPrivileges(s, sourceId).dayTwo) return true;
     if (cardDef && ['master_skill', 'servant_skill'].includes(cardDef.cardType) && akihaThresholdApplies(s, playerId, 10)) return true;
     if (Object.keys(req).every(k => k === 'type' || k === 'value' || k === 'source' || (k === 'negated' && req.negated === undefined)) &&
         hasActivatedOrtlindeMana(s, c)) return true;
@@ -8719,7 +8727,58 @@ function shikiDrawPlayCandidate(s:GameState,ctx:EffectContext):string|undefined{
   const start=shikiDrawStart(s,ctx),draw=start&&shikiActualBaseDraw(s,start),physical=draw&&s.cards.find(c=>c.instanceId===draw.cardInstanceId);
   return physical?.zone==='hand'&&physical.ownerPlayerId===ctx.controllerId&&physical.controllerPlayerId===ctx.controllerId&&canPlayEffectCardCandidate(s,ctx.controllerId,physical.instanceId,['hand'])?physical.instanceId:undefined;
 }
+function tohnoCommunionSource(s:GameState,ctx:EffectContext):boolean {
+  const c=s.cards.find(c=>c.instanceId===ctx.sourceCardId),p=player(s,ctx.controllerId);
+  return !!c&&tohnoInvasion(s,p.id,c)&&c.zone==='attack_area'&&isActiveCardSource(s,c.instanceId)&&physicalCardFaceStateMatches(s,c.instanceId,false)&&
+    phase(s)==='combat'&&p.status==='active'&&p.seat===s.round.prioritySeat&&!runtime(s).preventEffects&&!tohnoSerpent(s,p.id)&&!cardTextSuppressionSource(s,c.instanceId);
+}
+function tohnoOpponents(s:GameState,ctx:EffectContext):string[]{
+ return tohnoCommunionSource(s,ctx)?battleCloseDrawPlayOpponentIds(s,ctx.controllerId).filter(id=>!isProtectedFromEffectContext(s,ctx,id)&&
+  !protectedOpponentCardZone(s,id,ctx.controllerId,'discard')&&s.cards.some(c=>c.ownerPlayerId===id&&c.zone==='discard'&&!protectedOpponentCard(s,c,ctx.controllerId))):[];
+}
+function tohnoSample(s:GameState,ctx:EffectContext):SafeEvent|undefined{
+ const r=runtime(s);
+ for(let i=r.events.length-1;i>=0;i--){const e=r.events[i]!;
+   if(e.sourceCardId===ctx.sourceCardId&&e.playerId===ctx.controllerId&&e.roundNumber===s.round.roundNumber&&e.details?.attempt===String(nativeRoundAttempt(s))){
+     if(e.type==='tohno_communion_finished')return;
+     if(e.type==='tohno_communion_sample'&&e.details?.opponent===ctx.selections.tohno_opponent?.[0])return e;
+   }
+ }
+ return;
+}
+function tohnoOwnExchange(s:GameState,ctx:EffectContext):string[]{
+  if(!tohnoCommunionSource(s,ctx))return [];
+  return s.cards.filter(c=>c.controllerPlayerId===ctx.controllerId&&
+    ((c.zone==='hand'&&c.ownerPlayerId===ctx.controllerId)||c.zone==='attack_area')&&
+    definition(s,c.instanceId)?.cardType==='basic_attack').map(c=>c.instanceId);
+}
+function tohnoShownExchange(s:GameState,ctx:EffectContext):string[]{
+  const sample=tohnoSample(s,ctx);
+  if(!sample||!tohnoOwnExchange(s,ctx).length)return [];
+  return (sample.revealedCards??[]).filter(shown=>s.cards.some(c=>c.instanceId===shown.instanceId&&
+    c.definitionId===shown.definitionId&&c.ownerPlayerId===sample.details?.opponent&&c.zone==='discard'&&
+    definition(s,c.instanceId)?.cardType==='basic_attack'&&!protectedOpponentCard(s,c,ctx.controllerId))).map(c=>c.instanceId);
+}
+function beginTohnoCommunion(s:GameState,ctx:EffectContext):SafeEvent{
+ const actor=ctx.controllerId,op=ctx.selections.tohno_opponent?.[0];
+ if(!op||ctx.selections.tohno_opponent?.length!==1||!tohnoOpponents(s,ctx).includes(op))reject('illegal_target','Invalid Communion opponent');
+ const prior=tohnoSample(s,ctx);if(prior)return prior;
+ const pool=s.cards.filter(c=>c.ownerPlayerId===op&&c.zone==='discard'&&!protectedOpponentCard(s,c,actor));
+ const shown=pickRandom(s,pool,Math.min(3,pool.length));if(!shown.length)reject('illegal_target','No physical discard to reveal');
+ const r=runtime(s),id=nextId(s,'tohno-communion'),p=player(s,actor),q=player(s,op);
+ for(const c of shown)recordCardExposure(s,c.instanceId,'public',[],true);
+ const sample:SafeEvent={type:'tohno_communion_sample',sourceCardId:ctx.sourceCardId,abilityId:TOHNO_COMMUNION,playerId:actor,roundNumber:s.round.roundNumber,resultId:id,
+   revealedCards:shown.map(c=>({instanceId:c.instanceId,definitionId:c.definitionId})),details:{opponent:op,attempt:String(nativeRoundAttempt(s)),pool:JSON.stringify(pool.map(c=>c.instanceId)),ownVp:String(p.vp),opVp:String(q.vp)}};
+ r.events.push(sample);
+ appendProcessedKey(r.processedEvents,'tohno-communion:'+JSON.stringify(sample));
+ return sample;
+}
 function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if(isTohnoCandidate(a)){
+    const c=s.cards.find(c=>c.instanceId===sourceId);if(!c||!isTohnoAbility(a,c.definitionId))return false;
+    if(a.id===TOHNO_COMMUNION)return tohnoOpponents(s,context(s,sourceId,a.id,event)).length>0;
+  }
+
   if(isKariyaCandidate(a)){
     const source=s.cards.find(c=>c.instanceId===sourceId);if(!source||!isKariyaAbility(a,source.definitionId)||kariyaSource(s,source.controllerPlayerId,source.definitionId,a.id)?.instanceId!==sourceId||cardTextSuppressionSource(s,sourceId))return false;
     if(a.id==='kariya.assign'&&(!event||event.type!=='game_start'||event.id!=='match-session-game-start'||kariyaNemesis(s,source.controllerPlayerId)))return false;
@@ -10642,6 +10701,7 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   const restricted = !ignoreRestrictedDrawLock ? runtime(s).restrictedActionTurnPlayByPlayer?.[p] : undefined;
   if (restricted && restricted.round === s.round.roundNumber && !restricted.allowedCardIds.includes(sourceId)) return 'restricted_to_drawn_cards';
   const c = card(s, sourceId); const d = definition(s, sourceId); if (!d) return 'unsupported';
+  if(tohnoInvasion(s,p,c)&&player(s,p).vp<tohnoBloodCost(s,p,c))return 'play_requirement';
   // Training covers stay in the skill area; this also governs matches restored with older packs.
   if (SION_TRAINING_CARDS.includes(c.definitionId)) return 'activation_only';
   if (isNurseryGriefSource(s, sourceId) && (faceDown || phase(s) !== 'action' ||
@@ -14917,6 +14977,45 @@ function activateTemporaryAttack(s: GameState, ctx: EffectContext, definitionId:
 }
 
 function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode): void {
+  if(effect.type===TOHNO_EFFECT){
+    const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId),src=card(s,ctx.sourceCardId),r=runtime(s),actor=ctx.controllerId;
+    if(!isTohnoAbility(a,src.definitionId)||!exactRestoreValue(effect,a.effects[0]))reject('invalid_source','Invalid native Tohno effect');
+    if(a.id===TOHNO_COMMUNION){
+      const sample=tohnoSample(s,ctx),op=sample?.details?.opponent;
+      if(!sample||!op||!tohnoCommunionSource(s,ctx))reject('invalid_source','Missing real Communion sample');
+      const incomingIds=ctx.selections.tohno_discard??[],ownIds=ctx.selections.tohno_exchange??[];
+      if(incomingIds.length>1||ownIds.length!==incomingIds.length||
+        (incomingIds.length===1&&(!tohnoShownExchange(s,ctx).includes(incomingIds[0]!)||!tohnoOwnExchange(s,ctx).includes(ownIds[0]!))))reject('illegal_target','Invalid Communion exchange');
+      let exchangeDetails:Record<string,string>={};
+      if(incomingIds.length){
+        const incoming=card(s,incomingIds[0]!),outgoing=card(s,ownIds[0]!),zone=outgoing.zone;
+        const originalOwner=outgoing.ownerPlayerId,active=isActiveCardSource(s,outgoing.instanceId),
+          down=physicalCardFaceStateMatches(s,outgoing.instanceId,true);
+        const i=s.cards.indexOf(incoming),j=s.cards.indexOf(outgoing);
+        if(moveCard(s,outgoing.instanceId,'discard',ctx)!==1)reject('resolution_failed','Communion departure failed');
+        outgoing.ownerPlayerId=op;outgoing.controllerPlayerId=op;outgoing.visibility={scope:'owner_only',ownerPlayerId:op};
+        incoming.ownerPlayerId=actor;incoming.controllerPlayerId=actor;
+        if(zone==='hand'){
+          if(moveCard(s,incoming.instanceId,'hand',ctx)!==1)reject('resolution_failed','Communion hand return failed');
+        }else{
+          const ownState=r.cardState[incoming.instanceId]??{active:false,faceDown:false,playedRound:s.round.roundNumber};
+          ownState.active=active;ownState.faceDown=down;ownState.playedRound=s.round.roundNumber;
+          r.cardState[incoming.instanceId]=ownState;
+          if(joinAttackArea(s,incoming,{move:moveCard,controllerId:actor,origin:ctx})!==1)reject('resolution_failed','Communion attack replacement failed');
+          if(down)incoming.visibility={scope:'owner_only',ownerPlayerId:actor};
+          else if(active)recordFirstActivationRound(s,incoming.instanceId);
+          // The incoming physical entity takes the outgoing attack's exact table order.
+          s.cards[i]=outgoing;s.cards[j]=incoming;
+        }
+        exchangeDetails={incoming:incoming.instanceId,outgoing:outgoing.instanceId,originalOwner,zone,active:String(active),faceDown:String(down)};
+      }
+      const done:SafeEvent={type:'tohno_communion_finished',playerId:actor,sourceCardId:src.instanceId,abilityId:a.id,resultId:sample.resultId!,roundNumber:s.round.roundNumber,
+        details:{attempt:String(nativeRoundAttempt(s)),opponent:op,exchanged:String(incomingIds.length===1),...exchangeDetails}};
+      r.events.push(done);appendProcessedKey(r.processedEvents,'tohno-communion:'+JSON.stringify(done));
+    }
+    return;
+  }
+
   if(effect.type===RANI_MARKER){
     if(effect.operation!=='research')return;
     const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId);
@@ -20151,6 +20250,16 @@ function findPendingTargetRestoreSpec(
     if(move)return findPendingTargetRestoreSpec(s,ctx,move,effects);
     return undefined;
   }
+  if(a.id===TOHNO_COMMUNION&&effects[0]?.type===TOHNO_EFFECT){
+    if(!tohnoCommunionSource(s,ctx)||!isTohnoAbility(a,card(s,ctx.sourceCardId).definitionId))return;
+    if(ctx.selections.tohno_opponent===undefined){const ids=tohnoOpponents(s,ctx);return ids.length?{target:a.targets[0]!,candidates:ids,min:1,max:1,remainingEffects:effects}:undefined;}
+    const ids=tohnoShownExchange(s,ctx);
+    if(ctx.selections.tohno_discard===undefined&&ids.length)return {target:a.targets[1]!,candidates:ids,min:0,max:1,remainingEffects:effects};
+    if(ctx.selections.tohno_discard?.length===1&&ctx.selections.tohno_exchange===undefined){
+      const own=tohnoOwnExchange(s,ctx);if(own.length)return {target:a.targets[2]!,candidates:own,min:1,max:1,remainingEffects:effects};
+    }
+    return;
+  }
   if(a.id===SHIKI_OPENING&&effects[0]?.type==='shiki_opening'){
     if(!isShikiAbility(a,card(s,ctx.sourceCardId).definitionId))return;
     const plan=shikiOpeningPlan(s,ctx);if(!plan)return;
@@ -20621,7 +20730,7 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
   // Reject malformed nested decision records before any reader dereferences them.
   const paymentParent=s.abilityRuntime?.pendingDecision?.sharedAttackPayment?.previousDecision;
   if(paymentParent!==undefined&&!hasPendingDecisionReadShape(paymentParent))return false;
-  if(!validMealHistory(s)||!validReinesHistory(s)||!validKariyaHistory(s)||!validShikiOpeningHistory(s)||!validShikiCaptureHistory(s)||!validShikiAdditionalHistory(s))return false;
+  if(!validMealHistory(s)||!validReinesHistory(s)||!validKariyaHistory(s)||!validShikiOpeningHistory(s)||!validShikiCaptureHistory(s)||!validShikiAdditionalHistory(s)||!validTohnoHistory(s))return false;
   if(!validColdStorageForRestore(s,d=>d.target.id===AMAKUSA_ENTRY_TARGET&&validBitenPaymentDecision(s,d)))return false;
   if(!validParvatiTrishulaHistory(s,d=>validBitenPaymentDecision(s,d))||!validParvatiDrawHistory(s)||!validParvatiAroundHistory(s))return false;
   if(!validLionKingRemovalHistory(s)||!validLionKingBlessingHistory(s))return false;
@@ -26385,6 +26494,10 @@ function beginParticipantDispute(s:GameState,ctx:EffectContext,chosen:string,coh
 }
 function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+  if(a.id===TOHNO_COMMUNION&&ctx.selections.tohno_opponent!==undefined&&!tohnoSample(s,ctx)){
+    if(!tohnoCommunionSource(s,ctx)||!isTohnoAbility(a,card(s,ctx.sourceCardId).definitionId)||!exactRestoreValue(effects,a.effects))reject('invalid_source','Invalid Communion reveal');
+    beginTohnoCommunion(s,ctx);
+  }
   if(a.id===JULIUS_AGING&&!beginJuliusAging(s,ctx,a))reject('invalid_source','Invalid or already settled Julius aging');
   if(isTokiomiBurnCandidate(a)){
     if(!exactRestoreValue(effects,a.effects)||!validTokiomiBurnAbility(a,card(s,ctx.sourceCardId).definitionId))reject('illegal_action','Invalid Tokiomi Burn ability');
@@ -35111,6 +35224,9 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
     cost--;
   }
   if (cost > player(s, playerId).mana) reject('insufficient_mana', 'Cannot pay aggregate batch cost');
+  const tohnoCosts=choices.map(c=>({id:c.cardInstanceId,amount:tohnoBloodCost(s,playerId,card(s,c.cardInstanceId))})).filter(c=>c.amount>0);
+  if(tohnoCosts.reduce((sum,c)=>sum+c.amount,0)>player(s,playerId).vp)reject('invalid_cost','Cannot pay Blood Surge VP');
+
   const griefSources = choices.filter(choice => isNurseryGriefSource(s, choice.cardInstanceId));
   let griefDefinitionId: string | undefined;
   if (griefSources.length || griefPayment) {
@@ -35134,6 +35250,8 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
   if (!closures) reject('play_requirement', 'Required active controlled card is unavailable');
   for (const instanceId of closures) closeOwnAttack(s, playerId, instanceId);
   for(const [id,f] of mealPayments)spendMealFood(s,playerId,[f],id,'play');
+  for(const payment of tohnoCosts)commitVictoryPoints(s,{playerId,after:player(s,playerId).vp-payment.amount,semantic:'cost',sourceCardId:payment.id,abilityId:TOHNO_SURGE,controllerId:playerId});
+
   for (const payment of discardCosts.values()) for (const id of payment.ids)
     if (moveCard(s,id,'removed_from_game')!==1) reject('play_requirement','A discard payment card did not move');
   if (turn && quota === 'regular' && regularAttackChoices > 0) {

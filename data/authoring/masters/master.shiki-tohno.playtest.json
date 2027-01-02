@@ -47,7 +47,8 @@
             }
           ],
           "execution": {
-            "mode": "automatic"
+            "mode": "automatic",
+            "allowedOperations": []
           }
         },
         {
@@ -66,7 +67,8 @@
             }
           ],
           "execution": {
-            "mode": "automatic"
+            "mode": "automatic",
+            "allowedOperations": []
           }
         }
       ],
@@ -119,7 +121,8 @@
             }
           ],
           "execution": {
-            "mode": "automatic"
+            "mode": "automatic",
+            "allowedOperations": []
           }
         },
         {
@@ -138,7 +141,8 @@
             }
           ],
           "execution": {
-            "mode": "automatic"
+            "mode": "automatic",
+            "allowedOperations": []
           }
         },
         {
@@ -151,7 +155,41 @@
             "requiresSourceState": "active"
           },
           "conditions": [],
-          "targets": [],
+          "targets": [
+            {
+              "id": "tohno_opponent",
+              "type": "player",
+              "selector": "all_opponents",
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            },
+            {
+              "id": "tohno_discard",
+              "type": "card_instance",
+              "scope": {
+                "zone": "discard",
+                "owner": "any"
+              },
+              "count": {
+                "min": 0,
+                "max": 1
+              }
+            },
+            {
+              "id": "tohno_exchange",
+              "type": "card_instance",
+              "scope": {
+                "zone": "hand",
+                "owner": "any"
+              },
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
           "effects": [
             {
               "type": "shiki_tohno_native",
@@ -159,7 +197,8 @@
             }
           ],
           "execution": {
-            "mode": "automatic"
+            "mode": "automatic",
+            "allowedOperations": []
           }
         }
       ],
@@ -207,7 +246,8 @@
             }
           ],
           "execution": {
-            "mode": "automatic"
+            "mode": "automatic",
+            "allowedOperations": []
           }
         }
       ],
@@ -254,7 +294,8 @@
             }
           ],
           "execution": {
-            "mode": "automatic"
+            "mode": "automatic",
+            "allowedOperations": []
           }
         }
       ],
@@ -466,7 +507,8 @@
             }
           ],
           "execution": {
-            "mode": "automatic"
+            "mode": "automatic",
+            "allowedOperations": []
           }
         }
       ],

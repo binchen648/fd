@@ -7423,7 +7423,8 @@ export class MatchSession {
             continue;
           }
           const kariyaStock = character===pairing.master && pairing.master.id==='master.kariya' && ['master.kariya.skill.s3','master.kariya.skill.s4'].includes(card.id);
-          const zoneName = openingApostle ? 'skill' : reinesStock||kariyaStock ? 'outside_game' : card.initialZone;
+          const tohnoStock = character===pairing.master && pairing.master.id==='master.shiki-tohno' && ['master.shiki-tohno.skill.demon','master.shiki-tohno.skill.serpent'].includes(card.id);
+          const zoneName = openingApostle ? 'skill' : reinesStock||kariyaStock||tohnoStock ? 'outside_game' : card.initialZone;
           if (!zoneName) continue;
           const instanceId = `${pairing.playerId}-${card.id}`;
           const replacementId=sionMashStartingReplacement(pack,pairing.master.id,pairing.servant.id,card.id);

@@ -1,3 +1,4 @@
+import {forkTohnoScoringState} from '../ability/shiki-tohno-native';
 import { appendDoNativeLog, pushDoNativeLog } from '../do-incremental-capture';
 import { doHasProcessedEvent, appendProcessedKey } from '../do-incremental-capture';
 import {commitVictoryPoints,HASSAN_ROUND_VP} from './victory-point-transaction';
@@ -67,6 +68,7 @@ export function applyOccupiedLocationRewards(state: GameState): ResolverResult {
     ...(state.roundVpCredits ? { roundVpCredits: state.roundVpCredits.map((row) => ({ ...row })) } : {}),
   };
 
+  forkTohnoScoringState(workingState);
   for (const player of workingPlayers) {
     if (player.status !== "active" || !player.locationId) {
       continue;
@@ -85,7 +87,7 @@ export function applyOccupiedLocationRewards(state: GameState): ResolverResult {
       const fact = commitVictoryPoints(workingState, {
         playerId: player.id,
         after: player.vp + amount,
-        semantic: 'score', deferCielRoundReceipt:true,
+        semantic: 'score', deferCielRoundReceipt:true,details:{tohnoScoringLabel:'location.reward'},
         gainPolicy: 'battle_adjusted',
       }, undefined);
       if (fact.delta !== 0) {
@@ -100,12 +102,13 @@ export function applyOccupiedLocationRewards(state: GameState): ResolverResult {
 
     if (!blocksBaseVpGain(state,player.id) && !blocksPredictedRecon(state,player.id) && location.rewardHooks.includes("recon_rewards") && location.vpRewardRules?.recon) {
       const recon = location.vpRewardRules.recon;
-      const awarded = akihaVictoryPointGain(state,player.id,recon) + (recon > 0 ? akashaReconBonus(state,player.id) : 0);
+      const base = akihaVictoryPointGain(state,player.id,recon),extra=recon > 0 ? akashaReconBonus(state,player.id) : 0;
+      const awarded=base+extra;
       const fact = commitVictoryPoints(workingState, {
         playerId: player.id,
         after: player.vp + awarded,
         semantic: 'score', deferCielRoundReceipt:true,
-        gainPolicy: 'battle_adjusted',
+        gainPolicy: 'battle_adjusted',details:{tohnoScoringLabel:'recon.scout',tohnoExcludedBonus:String(extra)},
       }, undefined);
       if (fact.delta !== 0) {
         vpDelta += fact.delta;
@@ -138,7 +141,7 @@ export function applyOccupiedLocationRewards(state: GameState): ResolverResult {
 
   const scoredState: GameState = {
       ...state,
-      players: workingPlayers,
+      players: workingPlayers,cards:workingState.cards,...(workingState.abilityRuntime?{abilityRuntime:workingState.abilityRuntime}:{}),
       ...(workingState.roundVpCredits ? { roundVpCredits: workingState.roundVpCredits } : {}),
       scoringBreakdown,
       log: appendDoNativeLog(state.log,
@@ -231,6 +234,7 @@ export function applyBattleScoring(
     ...(state.roundVpCredits ? { roundVpCredits: state.roundVpCredits.map((row) => ({ ...row })) } : {}),
   };
 
+  forkTohnoScoringState(workingState);
   for (let i = 0; i < state.players.length; i++) {
     const player = state.players[i]!;
     const nextPlayer = nextPlayers[i]!;
@@ -251,7 +255,7 @@ export function applyBattleScoring(
       if (!blockBaseVp && winnerPlayerIds.includes(player.id)) {
         const reward = inThisBattle(result.vpReward * battleWinVpMultiplier(state, player.id,deferRoundAward));
         const {delta:paid,before,after}=commitVictoryPoints(workingState,{
-          playerId:player.id,after:nextPlayer.vp+reward,semantic:'score',gainPolicy:'battle_adjusted',deferCielRoundReceipt:true,
+          playerId:player.id,after:nextPlayer.vp+reward,semantic:'score',gainPolicy:'battle_adjusted',deferCielRoundReceipt:true,details:{tohnoScoringLabel:result.battlefieldId+'.vp'},
         },undefined);
         vpDelta+=paid;
         const reason={source:'battle_vp' as const,value:paid,label:`${result.battlefieldId}.vp`};
@@ -268,7 +272,7 @@ export function applyBattleScoring(
 
         const delta = inThisBattle(vpAdjustment.delta * ((vpAdjustment.label===SLEEP_EVENT_AWARD||(vpAdjustment.source==='battle_vp' && vpAdjustment.label===result.battlefieldId+'.vp'))?battleWinVpMultiplier(state,player.id,deferRoundAward):1));
         const {delta:paid,before,after}=commitVictoryPoints(workingState,{
-          playerId:player.id,after:nextPlayer.vp+delta,semantic:'score',gainPolicy:'battle_adjusted',deferCielRoundReceipt:true,
+          playerId:player.id,after:nextPlayer.vp+delta,semantic:'score',gainPolicy:'battle_adjusted',deferCielRoundReceipt:true,details:{tohnoScoringLabel:vpAdjustment.label},
         },undefined);
         vpDelta+=paid;
         const reason={source:vpAdjustment.source,value:paid,label:vpAdjustment.label};
@@ -314,7 +318,7 @@ export function applyBattleScoring(
 
   const scoredState: GameState = {
     ...state,
-    players: nextPlayers,
+    players: nextPlayers,cards:workingState.cards,...(workingState.abilityRuntime?{abilityRuntime:workingState.abilityRuntime}:{}),
     ...(workingState.roundVpCredits ? { roundVpCredits: workingState.roundVpCredits } : {}),
     battleResults: [],
     scoringBreakdown: scoringBreakdown,
