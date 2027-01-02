@@ -65,7 +65,7 @@ import type { ResolverResult } from "./resolver-contracts";
 import { getLocationById } from "./map-engine";
 import { isPresenceConcealmentDeclaration } from '../ability/presence-concealment-declaration';
 import { kariyaNemesisPowerSources } from '../ability/kariya-abilities';
-import { ryuunosukeBlasphemerBattleEffects, settleRyuunosukeBlasphemerBattle, offerDirectCarmillaBloodbath, settleDeclaredPresenceConcealment, blocksOpponentPowerReduction, withoutInvalidPendingMysticEyes, calculateCardPower, cardManaCost, classifyCardPlay, liveOngoing, subjectPlayerIds, hasActiveRuleModifier, matchingActiveRuleModifiers, processAbilityEvent, isProtectedFromOpponentEffects, protectedFromOngoingSkillUse, okitaWeaknessHandIds, revealOkitaBattleWeakness, discardRevealedOkitaBattleWeakness } from '../ability/interpreter';
+import { ryuunosukeBlasphemerBattleEffects, settleRyuunosukeBlasphemerBattle, offerDirectCarmillaBloodbath, settleDeclaredPresenceConcealment, blocksOpponentPowerReduction, withoutInvalidPendingMysticEyes, calculateCardPower, cardManaCost, classifyCardPlay, cardTextSuppressionSource, liveOngoing, subjectPlayerIds, hasActiveRuleModifier, matchingActiveRuleModifiers, processAbilityEvent, isProtectedFromOpponentEffects, protectedFromOngoingSkillUse, okitaWeaknessHandIds, revealOkitaBattleWeakness, discardRevealedOkitaBattleWeakness } from '../ability/interpreter';
 import { isScoredEventCountVpAbility, isAcceptedRoundActiveAttackPaidCostCombatPowerAbility, isAcceptedStaticCombatRewardDistributionAbility } from '../ability/loader';
 import { roundTotalPowerAdjustment } from '../ability/outer-god-life';
 import { mapCombatModifierRulesByColorToken, mapReplaceableAttribute, sameColorTokenAttribute } from '../ability/color-token';
@@ -810,7 +810,7 @@ function buildParticipantBreakdown(
   const powerBeforeTotalModifiers = resolvedModifiers.reduce((total, modifier) => total + modifier.value, participant.totalPower);
   const paidAdditions: BattleModifierBreakdown[]=[];
   const kadocQuick=kadocQuickPowerSource(state,participant.playerId,battlefieldId);
-  if(kadocQuick)paidAdditions.push({source:'skill',label:'快速扩张',value:5,payload:{kind:'modifier',sourceType:'skill',sourceId:kadocQuick.instanceId,targetTag:'total_power'}});
+  if(kadocQuick&&!cardTextSuppressionSource(state,kadocQuick.instanceId,battlefieldId))paidAdditions.push({source:'skill',label:'快速扩张',value:5,payload:{kind:'modifier',sourceType:'skill',sourceId:kadocQuick.instanceId,targetTag:'total_power'}});
   for(const source of kariyaNemesisPowerSources(state,participant.playerId,battlefieldId)){
     if(isProtectedFromOpponentEffects(state,participant.playerId,source.controllerPlayerId,battlefieldId)||
        blocksOpponentPowerReduction(state,participant.playerId,source.controllerPlayerId,0,-2))continue;

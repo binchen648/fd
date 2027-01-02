@@ -1,5 +1,5 @@
 import {KADOC,KADOC_SOURCE,KADOC_ASCENSION,KADOC_EFFECT,KADOC_OPEN,KADOC_WIN,KADOC_QUICK,KADOC_FROZEN,isKadocCandidate,isKadocAbility,isKadocRussia} from './kadoc-contract';
-import {kadocSource,kadocQuickSource,KADOC_EXPAND_TARGET,beginKadocExpansion,chooseKadocExpansion,validKadocExpansionDecision,validKadocHistory,KADOC_QUICK_TARGET,kadocQuickDecision,validKadocQuickDecision,chooseKadocQuick,settleKadocFrozenMana,beginKadocQuickDecision,publicKadocReceipt,lastKadocExpansion} from './kadoc-native';
+import {kadocSource,kadocQuickSource,KADOC_EXPAND_TARGET,beginKadocExpansion,chooseKadocExpansion,validKadocExpansionDecision,validKadocHistory,KADOC_QUICK_TARGET,kadocQuickDecision,validKadocQuickDecision,chooseKadocQuick,settleKadocFrozenMana,beginKadocQuickDecision,publicKadocReceipt,lastKadocExpansion,kadocRussiaExitLocked} from './kadoc-native';
 import { RANI_SITUATION_TARGET, validRaniSituationDecision, chooseRaniSituation, RANI_PREDICTION_TARGET, validRaniPredictionDecision, chooseRaniPrediction, beginRaniPredictions, RANI_MARKER, RANI_RESEARCH, isRaniNativeMarker, RANI_EVENT_TARGET, validRaniEventDecision, chooseRaniEvent } from './rani-native';
 import {resolveStandardRoundEnd} from '../core/elimination-resolver';
 import {withStartingAlienElimination} from './starting-alien-god';
@@ -4905,7 +4905,7 @@ function isMovementEdgeForbidden(s: GameState, playerId: string, from: string | 
     const locked = lockedBattlefieldIdsForMovement(s, playerId);
     if (locked.has(from) || locked.has(to)) return true;
   }
-  if(from!==to&&!groupedAt(s,from as LocationId,to as LocationId)&&neutralEventVortexLocksExit(s,from as LocationId,playerId))return true;
+  if(from!==to&&!groupedAt(s,from as LocationId,to as LocationId)&&(neutralEventVortexLocksExit(s,from as LocationId,playerId)||kadocRussiaExitLocked(s,from as LocationId,playerId)))return true;
   const entryFee=neutralIntimidationEntryFee(s,playerId,from,to);
   if(entryFee>0&&(s.players.find(p=>p.id===playerId)?.mana??-1)<entryFee)return true;
   const matchesModifier = (controllerId: string, m: RuleNode): boolean => {

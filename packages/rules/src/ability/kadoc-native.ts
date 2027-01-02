@@ -132,7 +132,7 @@ export function validKadocHistory(s:GameState):boolean{
  const rows=doEventsOfType(r.events,INIT),initial=rows[0];
  const all=[...(s.eventDeck??[]),...(s.eventOutsideGame??[]),...(s.eventDiscardPile??[]).map(e=>e.eventCardId),...s.eventPlacements.map(e=>e.eventCardId)];
  const reveal=matchReveal(s);if(reveal?.kind==='event'&&reveal.placementIndex===undefined)all.push(reveal.chosenId);
- if(!initial)return !s.players.some(p=>p.masterCardId===KADOC)&&!all.some(isKadocRussia)&&!doEventsOfType(r.events,OFFER).length&&!doEventsOfType(r.events,SETTLED).length&&!processedKeysWithPrefix(r.processedEvents,PREFIX).length;
+ if(!initial)return !s.players.some(p=>p.masterCardId===KADOC)&&!all.some(isKadocRussia)&&!doEventsOfType(r.events,OFFER).length&&!doEventsOfType(r.events,SETTLED).length&&!doEventsOfType(r.events,QUICK_OFFER).length&&!doEventsOfType(r.events,QUICK_DONE).length&&!processedKeysWithPrefix(r.processedEvents,PREFIX).length;
  if(rows.length!==1||!initial.playerId||!kadocSource(s,initial.playerId,KADOC_SOURCE,false)||initial.sourceCardId!==initial.playerId+'-'+KADOC_SOURCE||
    initial.roundNumber!==1||initial.triggerEventId!=='match-session-game-start'||!exact(parse(initial.details?.stock),stock)||
    !doHasProcessedEvent(r.processedEvents,marker(initial)))return false;
@@ -157,7 +157,15 @@ export function validKadocHistory(s:GameState):boolean{
      const before=offers.get(id);
      if(!before||settled.has(id)||before.playerId!==e.playerId||before.sourceCardId!==e.sourceCardId||before.abilityId!==e.abilityId||before.roundNumber!==e.roundNumber||before.triggerEventId!==e.triggerEventId||
        !exact(before.details?.shown,e.details?.shown)||!exact(before.details?.ordinal,e.details?.ordinal)||
+       !exact(before.details?.context,e.details?.context)||!exact(before.details?.revision,e.details?.revision)||!exact(before.details?.attempt,e.details?.attempt)||
        (!!e.details?.selected!==!!e.details?.incoming)||e.details?.incoming&&!isKadocRussia(e.details.incoming))return false;
+     const chosen=e.details?.selected,shown=parse<PhysicalDeckEvent[]>(before.details?.shown);
+     if(chosen){
+       const [sample,token,...extra]=chosen.split('|'),parts=token?.split(':')??[];
+       const index=Number(sample);
+       if(extra.length||!Number.isInteger(index)||index<0||String(index)!==sample||shown?.[index]?.eventCardId!==e.details?.outgoing||
+          parts.length!==5||parts[0]!=='event_outside_game'||parts[1]!==before.details?.revision||!/^\d+$/.test(parts[2]??'')||parts[3]!==e.details?.incoming||parts[4]!=='')return false;
+     }else if(e.details?.incoming!==undefined||e.details?.outgoing!==undefined)return false;
      settled.add(id);
    }
  }
@@ -170,8 +178,20 @@ export function validKadocHistory(s:GameState):boolean{
    if(!e.resultId||e.playerId!==initial.playerId||e.abilityId!==KADOC_QUICK||e.sourceCardId!=='master-ascension:'+e.playerId+':'+KADOC_ASCENSION||
       !e.roundNumber||e.roundNumber>s.round.roundNumber||!doHasProcessedEvent(r.processedEvents,marker(e))||keys.has(marker(e)))return false;
    keys.add(marker(e));
-   if(e.type===QUICK_OFFER){if(quickOffers.has(e.resultId))return false;quickOffers.set(e.resultId,e);}
-   else {const offer=quickOffers.get(e.resultId);if(!offer||quickDone.has(e.resultId)||offer.roundNumber!==e.roundNumber||!e.details?.eventCardId||!isKadocRussia(e.details.eventCardId)||!e.details?.placementId)return false;quickDone.add(e.resultId);}
+   if(e.type===QUICK_OFFER){
+      const d=parse<PendingDecision>(e.details?.decision);
+      if(quickOffers.has(e.resultId)||!d||d.id!==e.resultId||d.controllerId!==e.playerId||d.context?.controllerId!==e.playerId||d.context?.sourceCardId!==e.sourceCardId||d.context?.abilityId!==KADOC_QUICK||
+         d.target?.id!==KADOC_QUICK_TARGET||d.target?.type!=='choice'||d.min!==1||d.max!==1||!Array.isArray(d.candidates)||d.candidates.length===0||new Set(d.candidates).size!==d.candidates.length||
+         d.candidates.some(id=>{const t=id.split(':');return t.length!==5||t[0]!=='event_outside_game'||!/^\d+$/.test(t[1]??'')||!/^\d+$/.test(t[2]??'')||!isKadocRussia(t[3]??'')||t[4]!=='';})||
+         !Array.isArray(d.remainingEffects)||d.remainingEffects.length!==0)return false;
+      quickOffers.set(e.resultId,e);
+   }else {
+      const offer=quickOffers.get(e.resultId),d=parse<PendingDecision>(offer?.details?.decision),selected=e.details?.selected;
+      if(!offer||!d||!selected||!d.candidates.includes(selected)||quickDone.has(e.resultId)||offer.roundNumber!==e.roundNumber||!e.details?.eventCardId||!isKadocRussia(e.details.eventCardId)||selected.split(':')[3]!==e.details.eventCardId||!e.details?.placementId)return false;
+      const physical=[...s.eventPlacements,...(s.eventDiscardPile??[])].find(x=>x.ruleInstanceId===e.details?.placementId);
+      if(physical&&physical.eventCardId!==e.details.eventCardId)return false;
+      quickDone.add(e.resultId);
+   }
  }
  const quickPending=[...quickOffers.keys()].filter(id=>!quickDone.has(id));
  if(quickPending.length>1||quickPending.length===1&&(!r.pendingDecision||r.pendingDecision.id!==quickPending[0]||!validKadocQuickDecision(s,r.pendingDecision)))return false;
@@ -212,7 +232,7 @@ export function chooseKadocQuick(s:GameState,d:PendingDecision,selected:readonly
  const moved=moveEventRuleCandidate(s,r.pack,source.token,'event_battlefield',{locationId:quote.locationId,visibility:'public'});
  if(!moved.ruleInstanceId)throw Error('Native Russia placement requires actual rule identity');
  const e:SafeEvent={type:QUICK_DONE,sourceCardId:d.context.sourceCardId,abilityId:KADOC_QUICK,playerId:d.controllerId,roundNumber:s.round.roundNumber,
-   resultId:d.id,details:{eventCardId:source.eventCardId,placementId:moved.ruleInstanceId}};
+   resultId:d.id,details:{eventCardId:source.eventCardId,placementId:moved.ruleInstanceId,selected:source.token}};
  r.events.push(e);appendProcessedKey(r.processedEvents,marker(e));delete r.pendingDecision;
  return s.eventPlacements.length-1;
 }
@@ -251,6 +271,7 @@ export function kadocRussiaBattleLosses(s:GameState,source:EventPlacementState):
 /** Only publicly exhibited event faces and the committed exchange are emitted; native signed proof is not a wire DTO. */
 export function publicKadocReceipt(e:SafeEvent):SafeEvent|undefined{
  if(e.type===QUICK_OFFER)return;
+ if(e.type===QUICK_DONE)return {...e,details:{eventCardId:e.details?.eventCardId??'',placementId:e.details?.placementId??''}};
  if(e.type===OFFER||e.type===SETTLED){
    const shown=parse<Array<PhysicalDeckEvent|string>>(e.details?.shown)??[];
    return {...e,visibility:'public',details:{shown:JSON.stringify(shown.map(row=>typeof row==='string'?row:row.eventCardId)),...(e.type===SETTLED&&e.details?.incoming&&e.details?.outgoing?{incoming:e.details.incoming,outgoing:e.details.outgoing}:{})}};
