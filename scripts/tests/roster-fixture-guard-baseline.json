@@ -1768,22 +1768,6 @@
     "baselineLine": 334
   },
   {
-    "file": "packages/rules/tests/match-room-hub.test.ts",
-    "scope": "MatchRoomHub local multiplayer transport layer / rejects missing, invalid and stale revisions for both mutation commands without any side effects / roomId",
-    "category": "unfixed-roster",
-    "expression": "hub . createRoom ( { roomId : 'required-revision' , hostClientId : 'host' } )",
-    "count": 1,
-    "baselineLine": 55
-  },
-  {
-    "file": "packages/rules/tests/match-room-hub.test.ts",
-    "scope": "MatchRoomHub local multiplayer transport layer / rotates deferred authority when a fresh room lifecycle reuses the same public room id",
-    "category": "unfixed-roster",
-    "expression": "hub . createRoom ( { roomId , seed : 111 , hostClientId : 'host-old' } )",
-    "count": 1,
-    "baselineLine": 180
-  },
-  {
     "file": "packages/rules/tests/match-room.test.ts",
     "scope": "MatchRoom product session layer / keeps random credentials out of every public projection and rejects duplicate identities / room",
     "category": "unfixed-roster",
@@ -2728,14 +2712,6 @@
     "baselineLine": 175
   },
   {
-    "file": "packages/rules/tests/regression/goredolf-round-commitment.test.ts",
-    "scope": "battle / room",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { seed : 20261221 , humanPlayerIds : [ 'p1' , 'p2' , 'p3' , 'p4' , 'p5' , 'p6' , 'p7' ] } )",
-    "count": 1,
-    "baselineLine": 12
-  },
-  {
     "file": "packages/rules/tests/regression/goredolf-typed-probe.test.ts",
     "scope": "rechecks the Fist payment at typed commit without touching wrong or already discarded cards / state",
     "category": "unfixed-roster",
@@ -2944,28 +2920,12 @@
     "baselineLine": 225
   },
   {
-    "file": "packages/rules/tests/regression/runtime-a-bar-s3.test.ts",
-    "scope": "setup / session",
-    "category": "unfixed-roster",
-    "expression": "rules . createMatchSession ( { startingServantIds : [ 'servant.barghest' , ... referenceSevenServants . slice ( 1 ) ] , preserveRosterOrder : true , restorePackKind : 'trusted_authoring_fixture' , seed : 20261126 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] , } )",
-    "count": 1,
-    "baselineLine": 126
-  },
-  {
     "file": "packages/rules/tests/regression/runtime-a-barghest-s2.test.ts",
     "scope": "Selected hand reveal printed power / restores a private selection and rejects stale cards without partial reveal or power / session",
     "category": "unfixed-roster",
     "expression": "createMatchSession ( { ... restoreOptions , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] } )",
     "count": 1,
     "baselineLine": 76
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-a-bil-s1.test.ts",
-    "scope": "setup / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { restorePackKind : 'trusted_authoring_fixture' , seed : 20261125 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] } )",
-    "count": 1,
-    "baselineLine": 169
   },
   {
     "file": "packages/rules/tests/regression/runtime-a-dar-s3.test.ts",
@@ -3192,14 +3152,6 @@
     "baselineLine": 10
   },
   {
-    "file": "packages/rules/tests/regression/runtime-a-hok-deck.test.ts",
-    "scope": "A-HOK-DECK-01: strict deck mapping for card.x-foreigner (领域外生命) / strictly compiles a 12-card deck with 2x card.x-foreigner by synthesizing a per-servant outer_god_life servant_deck_card and executes it in MatchSession / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { restorePackKind : 'trusted_authoring_fixture' , seed : 20261125 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] } )",
-    "count": 1,
-    "baselineLine": 83
-  },
-  {
     "file": "packages/rules/tests/regression/runtime-a-ibaraki-b75-s3.test.ts",
     "scope": "records an actual deployment encounter before either player moves away / session",
     "category": "partial-opening",
@@ -3216,30 +3168,6 @@
     "baselineLine": 17
   },
   {
-    "file": "packages/rules/tests/regression/runtime-a-jeanne-s2.test.ts",
-    "scope": "setup / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { restorePackKind : 'trusted_authoring_fixture' , seed : 20261125 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] } )",
-    "count": 1,
-    "baselineLine": 60
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-a-life-next-round.test.ts",
-    "scope": "A-LIFE-NEXT-ROUND: cross-next-round residual and next_round modifiers / preserves dormant next_round ongoing across round_end cleanup, restores cleanly via restoreMatchSession, and honors starts: next_round + duration: round_count expiry math / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { restorePackKind : 'trusted_authoring_fixture' , seed : 20261125 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] } )",
-    "count": 1,
-    "baselineLine": 239
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-a-life-next-round.test.ts",
-    "scope": "setup / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { restorePackKind : 'trusted_authoring_fixture' , seed : 20261125 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] } )",
-    "count": 1,
-    "baselineLine": 128
-  },
-  {
     "file": "packages/rules/tests/regression/runtime-a-melusine-s2.test.ts",
     "scope": "Peri Dancer $route after movement=$moved recycle=$recycle decline=$decline / compiled",
     "category": "unfixed-roster",
@@ -3254,14 +3182,6 @@
     "expression": "new MatchSession ( { ... restoreOptions , eventPoolId , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' , 'p3' ] } , false )",
     "count": 1,
     "baselineLine": 57
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-a-obe-s1-s2.test.ts",
-    "scope": "setup / session",
-    "category": "unfixed-roster",
-    "expression": "rules . createMatchSession ( { startingServantIds : referenceSevenServants , restorePackKind : 'trusted_authoring_fixture' , seed : 20261126 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] , } )",
-    "count": 1,
-    "baselineLine": 212
   },
   {
     "file": "packages/rules/tests/regression/runtime-a-prod-passive-timing.test.ts",
@@ -3286,14 +3206,6 @@
     "expression": "rules . createMatchSession ( { seed : 20261201 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] , restorePackKind : 'trusted_authoring_fixture' } )",
     "count": 1,
     "baselineLine": 216
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-a-sasaki-s1.test.ts",
-    "scope": "setup / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { restorePackKind : 'trusted_authoring_fixture' , seed : 20261125 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] } )",
-    "count": 1,
-    "baselineLine": 83
   },
   {
     "file": "packages/rules/tests/regression/runtime-albion-calamity.test.ts",

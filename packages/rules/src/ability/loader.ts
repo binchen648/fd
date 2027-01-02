@@ -1,6 +1,8 @@
 import {RANI_MARKER,isRaniNativeMarker} from './rani-contract';
 import { BABYLON_PAYMENT } from './pre-stage-payment-contract';
+import { KARIYA_EFFECTS,isKariyaCandidate,isKariyaAbility } from "./kariya-contract";
 import { REINES_EFFECTS, isReinesAbility, isReinesCandidate } from "./reines-contract";
+import { SHIKI_CONTRACTS, isShikiAbilityId, isShikiEffectType, isShikiAbility } from "./shiki-nanaya-contract";
 import { MEAL_EFFECTS } from "./shirou-meal-contract";
 import {ASC_SOURCE,ASC_MARKER_EFFECT,isShishigouAscensionMarker,isShishigouReferenceAbility,COLD_SOURCE,COLD_EFFECT,COLD_REVEAL_EFFECT,isColdStorageAbility} from './shishigou-cold-storage';
 import {JULIUS_AGING_EFFECT,isJuliusAgingCandidate,isJuliusAgingAbility} from './julius-aging-contract';
@@ -1125,7 +1127,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   'choice',
   'create_status', 'has_player_status', 'apply_player_status', 'controller_won_terminal_battle', 'terrain_multiplier', 'controller_seat_in_first_half', EMIYA_UBW_BUILD_EFFECT,
   ARJUNA_BLESSED_HERO_EFFECT, ARJUNA_PROPHECY_EFFECT, ARJUNA_JUDGMENT_EFFECT,
-  ...MEAL_EFFECTS,...REINES_EFFECTS,
+  ...MEAL_EFFECTS,...REINES_EFFECTS,...KARIYA_EFFECTS,...Object.values(SHIKI_CONTRACTS).map(c=>c.effect),
   ASHWATTHAMA_CURSE_EFFECT, ASHWATTHAMA_ANGER_EFFECT, ASHWATTHAMA_TIME_EFFECT, ASHWATTHAMA_DUST_EFFECT,
   'controller_at_battlefield', 'controller_engaged_in_battle', 'engaged_opponent_has_higher_victory_points', ARM_BATTLE_CO_VICTORY, EVENT_CHALLENGE, CONTROLLER_CHALLENGED_EVENT_HERE, CAPTURE_NEXT_ACTION_SKILL, 'increase_this_card_mana_cost', SABER_ARM_WIN, SABER_DECLARE_WIN, ROBIN_BOW_EFFECT, ARTHUR_GROWTH, NERO_ORDER, ENKIDU_CHAINS_EFFECT, BOUDICA_OATH_ARM,  MORDRED_HELM_EFFECT, MORDRED_REFUND_EFFECT, SHUTEN_DECK_EFFECT, SHUTEN_DELIRIUM, SHUTEN_PLACE, SHUTEN_RETURN, SHUTEN_PAYOUT, 'settle_cu_participant_vp', 'schedule_deployment_on_battle_win', 'replace_location_event_from_deck',
   KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_BASIC_MARKER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, COLD_EFFECT, COLD_REVEAL_EFFECT, ASC_MARKER_EFFECT, 'shishigou_spell_reference',
@@ -3029,7 +3031,9 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         issue('activation.trigger', 'Volumen reaction requires the native owned Fluid Mechanics draw', id);
       }
       const neutralActionMana = str(raw.cardType) === 'event' && neutralActionPhaseManaAmount(a) !== undefined;
-      if (activation.trigger === 'phase_changed' && !kaynethCleanupEntry && !neutralActionMana &&
+      const kariyaPreparation=cardId==='master.kariya.skill.s4'&&id==='kariya.collapse'&&a.kind==='forced_trigger'&&mode==='automatic'&&
+          activation.trigger==='phase_changed'&&activation.phase==='preparation'&&Object.keys(activation).length===2&&nodes(a.effects).length===1&&nodes(a.effects)[0]?.type==='kariya_collapse';
+      if (activation.trigger === 'phase_changed' && !kaynethCleanupEntry && !neutralActionMana && !kariyaPreparation &&
           (cardId !== 'servant.molay.skill.sc-molay-2' || id !== 'sc-molay-2.preparation' ||
             activation.phase !== 'preparation' || activation.requiresSourceState !== 'active' ||
             nodes(a.effects)[0]?.type !== 'molay_friday_preparation')) {
@@ -3298,7 +3302,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
             const union = Array.isArray(scope.zone) && scope.zone.length > 1 && new Set(scope.zone).size === scope.zone.length &&
               scope.zone.every((zone) => validZones.includes(str(zone)));
             const exactEnkiduScope = cardId===ENKIDU_ARMAMENT_CARD && id===ENKIDU_ARMAMENT_DISCARD && target.id===ENKIDU_ARMAMENT_PREFIX && scope.zone==='enkidu_stack';
-            if (!union && !validZones.includes(str(scope.zone)) && !exactEnkiduScope && !(cardId==='master.reines.skill.s1' && id==='reines.alchemist' && target.id==='reines_stock' && scope.zone==='outside_game')) issue('targets.scope.zone', 'Unmapped target zone', id);
+            if (!union && !validZones.includes(str(scope.zone)) && !exactEnkiduScope && !(cardId==='master.reines.skill.s1' && id==='reines.alchemist' && target.id==='reines_stock' && scope.zone==='outside_game') && !(cardId==='master.shiki-nanaya.skill.s1b'&&id==='shiki.demon-hunter.opening'&&target.id==='shiki_stock_selection'&&scope.zone==='outside_game')) issue('targets.scope.zone', 'Unmapped target zone', id);
           }
           if (target.type === 'event_card') {
             const rawZones = scope.zones;
@@ -3944,7 +3948,10 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           candidateAbility.conditions.some(c => c.type === 'controller_below_battle_highest_power') ||
           candidateAbility.targets.some(t => t.id === CROWN_TARGET)) && !crownBattle)
         issue('effects','Unsupported exact Crown battle contract',id);
+      if (isKariyaCandidate(candidateAbility)&&!isKariyaAbility(candidateAbility,cardId))issue('effects','Invalid exact Kariya ability contract',id);
       if (isReinesCandidate(candidateAbility)&&!isReinesAbility(candidateAbility,cardId))issue('effects','Invalid exact Reines ability contract',id);
+      if((isShikiAbilityId(id)||candidateAbility.effects.some(e=>isShikiEffectType(str(e.type))))&&
+         (str(root.id)!=='master.shiki-nanaya'||!isShikiAbility(candidateAbility,cardId)))issue('effects','Invalid exact Shiki Nanaya ability contract',id);
       if (candidateAbility.targets.some(target => Array.isArray(node(target.scope).zone) &&
           (!approvedGroup || target.id !== approvedGroup.target) &&
           !(candidateAbility.id==='reines.slash'&&isReinesAbility(candidateAbility,cardId)) &&

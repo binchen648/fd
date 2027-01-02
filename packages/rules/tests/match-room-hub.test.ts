@@ -52,7 +52,7 @@ describe('MatchRoomHub local multiplayer transport layer', () => {
   });
   it('rejects missing, invalid and stale revisions for both mutation commands without any side effects', () => {
     const hub = createMatchRoomHub();
-    const roomId = hub.createRoom({ roomId: 'required-revision', hostClientId: 'host' }).roomId;
+    const roomId = hub.createRoom({ roomId: 'required-revision', hostClientId: 'host', seed:20260904,preserveRosterOrder:true,startingMasterIds:['master.kuzuki','master.irisviel','master.ryuunosuke','master.tokiomi','master.shishigou','master.leonardo','master.rin'],startingServantIds:['servant.carmilla','servant.meltryllis','servant.gawain','servant.hijikata','servant.donquixote','servant.passionlip','servant.romulus'] }).roomId;
     hub.selectSeat(roomId, 'host', 1);
     hub.startMatch(roomId, 'host');
     const room = hub.getRoom(roomId);
@@ -177,13 +177,13 @@ describe('MatchRoomHub local multiplayer transport layer', () => {
   it('rotates deferred authority when a fresh room lifecycle reuses the same public room id', () => {
     const hub = createMatchRoomHub();
     const roomId = 'deferred-same-id-lifecycle';
-    hub.createRoom({ roomId, seed: 111, hostClientId: 'host-old' });
+    hub.createRoom({ roomId, hostClientId: 'host-old', seed:111,preserveRosterOrder:true,startingMasterIds:['master.kirei','master.akiha','master.fou','master.celenike','master.rin','master.ryuunosuke','master.fiore'],startingServantIds:['servant.skadi','servant.lionking','servant.drake','servant.hassanhf','servant.molay','servant.nero','servant.tezcat'] });
     hub.startMatch(roomId, 'host-old');
     const oldSnapshot = structuredClone(hub.getRoom(roomId).serializeRoom());
 
     // A fresh Hub may reuse the public ID; create never replaces a live room in one Hub.
     const freshHub = createMatchRoomHub();
-    freshHub.createRoom({ roomId, seed: 222, hostClientId: 'host-fresh' });
+    freshHub.createRoom({ roomId, hostClientId: 'host-fresh', seed:222,preserveRosterOrder:true,startingMasterIds:['master.alice','master.kiritsugu','master.artoira','master.rin','master.fujino','master.caules','master.zouken'],startingServantIds:['servant.melusine','servant.bedivere','servant.passionlip','servant.morgan','servant.shuten','servant.jaguarman','servant.mozart'] });
     freshHub.startMatch(roomId, 'host-fresh');
     const beforeRoom = freshHub.getRoom(roomId);
     const beforeSnapshot = structuredClone(beforeRoom.serializeRoom());

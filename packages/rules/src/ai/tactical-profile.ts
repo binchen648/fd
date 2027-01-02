@@ -1,4 +1,6 @@
+import {KARIYA_MASTER,isKariyaAbility} from '../ability/kariya-contract';
 import {REINES_MASTER,isReinesAbility} from '../ability/reines-contract';
+import {isShikiAbility} from '../ability/shiki-nanaya-contract';
 import {MEAL_MASTER,MEAL_PROCUREMENT,MEAL_MENU,isMealAbility} from '../ability/shirou-meal-contract';
 import {COLD_MASTER,COLD_SOURCE,COLD_REVEAL,COLD_STORE,isColdStorageAbility} from '../ability/shishigou-cold-storage';
 import {ARJUNA,ARJUNA_S1,ARJUNA_S2,ARJUNA_S3,ARJUNA_BLESSED_HERO_ABILITY,ARJUNA_BLESSED_HERO_EFFECT,ARJUNA_BLESSED_HERO_TARGET,ARJUNA_PROPHECY_ABILITY,ARJUNA_PROPHECY_EFFECT,ARJUNA_JUDGMENT_ABILITY,ARJUNA_JUDGMENT_EFFECT} from '../ability/arjuna-abilities';
@@ -169,6 +171,21 @@ export function buildTacticalProfile(character:ExecutableCharacterDefinition,
       }
       if (character.kind==='master') {
         if (id.startsWith('command-spell.')) continue;
+        if(character.id===KARIYA_MASTER&&isKariyaAbility(ability,key)){
+          if(id==='kariya.worm')mark('mana',id);
+          if(id==='kariya.nemesis')mark('scoring',id);
+          if(id==='kariya.collapse'||id==='kariya.reactor'||id==='kariya.reactor-join')mark('power',id);
+          if(id==='kariya.reactor-move')mark('mobility',id);
+        }
+        if(character.id==='master.shiki-nanaya'&&isShikiAbility(ability,key)){
+          if(id==='shiki.demon-hunter.opening')mark('deckSetup',id);
+          if(id==='shiki.mystic-eyes.capture')mark('control',id);
+          if(id==='shiki.flash-sheath.impulse'||id==='shiki.flash-step.spider')mark('extraAttack',id);
+          if(id==='shiki.flash-sheath.division')mark('defeat',id);
+          if(id==='shiki.flash-step.water'){mark('mobility',id);mark('power',id);}
+          if(id==='shiki.kagetsu.stock')mark('provision',id);
+          if(id==='shiki.kagetsu.draw-play'){mark('draw',id);mark('extraAttack',id);}
+        }
         if(character.id===REINES_MASTER&&isReinesAbility(ability,key)){
           if(id==='reines.alchemist')mark('provision',id);
           if(id==='reines.slash')mark('extraAttack',id);

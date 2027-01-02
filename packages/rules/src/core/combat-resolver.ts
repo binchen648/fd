@@ -5,6 +5,7 @@ import { hasAshwatthamaAngerDouble } from '../ability/ashwatthama-abilities';
 import {artoiraRevisedClimaxSource} from '../ability/interpreter';
 import { tokiomiBurnPower } from '../ability/interpreter';
 import { TOKIOMI_BURN_KEY } from '../ability/tokiomi-burn-contracts';
+import {shikiAnemiaSource} from '../ability/shiki-nanaya-native';
 import { situationBenefitsSuppressed } from '../ability/situation-benefit-suppression';
 import {rewardBlockSources} from '../ability/uolga-gravity-np';
 import { blankEarthIsCurrent, eventAffectsPlayer } from '../ability/alien-blank-earth';
@@ -62,6 +63,7 @@ import type { VisibilityState } from "../schema/visibility";
 import type { ResolverResult } from "./resolver-contracts";
 import { getLocationById } from "./map-engine";
 import { isPresenceConcealmentDeclaration } from '../ability/presence-concealment-declaration';
+import { kariyaNemesisPowerSources } from '../ability/kariya-abilities';
 import { ryuunosukeBlasphemerBattleEffects, settleRyuunosukeBlasphemerBattle, offerDirectCarmillaBloodbath, settleDeclaredPresenceConcealment, blocksOpponentPowerReduction, withoutInvalidPendingMysticEyes, calculateCardPower, cardManaCost, classifyCardPlay, liveOngoing, subjectPlayerIds, hasActiveRuleModifier, matchingActiveRuleModifiers, processAbilityEvent, isProtectedFromOpponentEffects, protectedFromOngoingSkillUse, okitaWeaknessHandIds, revealOkitaBattleWeakness, discardRevealedOkitaBattleWeakness } from '../ability/interpreter';
 import { isScoredEventCountVpAbility, isAcceptedRoundActiveAttackPaidCostCombatPowerAbility, isAcceptedStaticCombatRewardDistributionAbility } from '../ability/loader';
 import { roundTotalPowerAdjustment } from '../ability/outer-god-life';
@@ -759,6 +761,9 @@ export function getTotalPowerBreakdowns(
   const artoira=artoiraRevisedClimaxSource(state,participant.playerId);
   if(artoira)out.push({source:'skill',label:`${artoira.instanceId}.total_power`,value:4,
     payload:{kind:'modifier',sourceType:'skill',sourceId:`${artoira.instanceId}.total_power`,targetTag:'total_power'}});
+  const anemia=shikiAnemiaSource(state,participant.playerId);
+  if(anemia)out.push({source:'skill',label:`${anemia.instanceId}.total_power`,value:-2,
+    payload:{kind:'modifier',sourceType:'skill',sourceId:`${anemia.instanceId}.total_power`,targetTag:'total_power'}});
   const burn=tokiomiBurnPower(state,participant.playerId);
   if(burn)out.push({source:'skill',label:'燃烧',value:burn,payload:{kind:'modifier',sourceType:'skill',sourceId:TOKIOMI_BURN_KEY,targetTag:'total_power'}});
   let currentPower = out.reduce((total, modifier) => total + modifier.value, powerBeforeTotalModifiers);
@@ -803,6 +808,11 @@ function buildParticipantBreakdown(
   if(tigerBonus) resolvedModifiers.push({source:'skill',label:'老虎标记',value:tigerBonus,payload:{kind:'modifier',sourceType:'skill',sourceId:'status.tiger-stamp',targetTag:'total_power'}});
   const powerBeforeTotalModifiers = resolvedModifiers.reduce((total, modifier) => total + modifier.value, participant.totalPower);
   const paidAdditions: BattleModifierBreakdown[]=[];
+  for(const source of kariyaNemesisPowerSources(state,participant.playerId,battlefieldId)){
+    if(isProtectedFromOpponentEffects(state,participant.playerId,source.controllerPlayerId,battlefieldId)||
+       blocksOpponentPowerReduction(state,participant.playerId,source.controllerPlayerId,0,-2))continue;
+    paidAdditions.push({source:'skill',label:'宿敌',value:-2,payload:{kind:'modifier',sourceType:'skill',sourceId:source.instanceId,targetTag:'total_power'}});
+  }
   for (const {o,value} of blasphemer) if (value && !blocksOpponentPowerReduction(state,participant.playerId,o.controllerId,0,-2*value))
     paidAdditions.push({source:'skill',origin:publicImpact(state,o)??{name:'渎神者'},label:'渎神者',value:-2*value,payload:{kind:'modifier',
       sourceType:'skill',sourceId:o.sourceCardId,targetTag:'total_power'}});
