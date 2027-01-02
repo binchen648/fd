@@ -17,8 +17,6 @@ export const timingById: Readonly<Partial<Record<string,Timing>>> = {
   'master.shiki-nanaya.skill.s1a': 'trigger',
   'master.shiki-nanaya.skill.s1b': 'setup',
   'master.shiki-nanaya.skill.s2': 'counter',
-  'master.shiki-nanaya.deck.flash-sheath': 'counter',
-  'master.shiki-nanaya.deck.flash-step': 'move',
   'master.shiki-nanaya.skill.ascension': 'combo',
   'master.reines.skill.s1': 'setup',
   'master.reines.skill.trimmau-slash': 'combo',
