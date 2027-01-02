@@ -1,6 +1,6 @@
 import {TOHNO_MASTER,TOHNO_DEMON,TOHNO_SURGE,TOHNO_COMMUNION,TOHNO_REGRET,TOHNO_EFFECT,isTohnoCandidate,isTohnoAbility} from './shiki-tohno-contract';
 import {tohnoSource,tohnoForm,tohnoRights,tohnoInvasion,tohnoBloodCost,tohnoSerpent,historicalTohnoAscension,tohnoRegretMarker,tohnoRegretEffective,validTohnoHistory,projectTohnoPublicEvent} from './shiki-tohno-native';
-import {KADOC,KADOC_SOURCE,KADOC_ASCENSION,KADOC_EFFECT,KADOC_OPEN,KADOC_WIN,KADOC_QUICK,KADOC_FROZEN,isKadocCandidate,isKadocAbility,isKadocRussia} from './kadoc-contract';
+import {KADOC,KADOC_SOURCE,KADOC_ASCENSION,KADOC_EFFECT,KADOC_OPEN,KADOC_WIN,KADOC_QUICK,KADOC_FROZEN,isKadocCandidate,isKadocAbility} from './kadoc-contract';
 import {kadocSource,kadocQuickSource,KADOC_EXPAND_TARGET,beginKadocExpansion,chooseKadocExpansion,validKadocExpansionDecision,validKadocHistory,KADOC_QUICK_TARGET,kadocQuickDecision,validKadocQuickDecision,chooseKadocQuick,settleKadocFrozenMana,beginKadocQuickDecision,publicKadocReceipt,lastKadocExpansion,kadocRussiaExitLocked} from './kadoc-native';
 import { RANI_SITUATION_TARGET, validRaniSituationDecision, chooseRaniSituation, RANI_PREDICTION_TARGET, validRaniPredictionDecision, chooseRaniPrediction, beginRaniPredictions, RANI_MARKER, RANI_RESEARCH, isRaniNativeMarker, RANI_EVENT_TARGET, validRaniEventDecision, chooseRaniEvent } from './rani-native';
 import {resolveStandardRoundEnd} from '../core/elimination-resolver';
