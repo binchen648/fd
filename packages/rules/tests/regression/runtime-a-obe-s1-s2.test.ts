@@ -1,4 +1,3 @@
-import { referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../../src/index';
 
@@ -210,7 +209,10 @@ function makeOberonArchive() {
 
 function setup(roundNumber = 4) {
   const session = rules.createMatchSession({
-    startingServantIds: referenceSevenServants,
+    // Preserve the actual successful historical roster for this synthetic trusted fixture.
+    startingMasterIds: ['master.ciel','master.rin','master.waver','master.ryuunosuke','master.sieg','master.alice','master.gatou'],
+    startingServantIds: ['servant.achilles','servant.tomoe','servant.ereshkigal','servant.drake','servant.kintoki','servant.artoriac','servant.artoria-alt'],
+    preserveRosterOrder: true,
     restorePackKind: 'trusted_authoring_fixture',
     seed: 20261126,
     humanPlayerId: 'p1',

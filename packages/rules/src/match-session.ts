@@ -129,6 +129,7 @@ import { expireTemporaryServantConcealment, isSourcePlayVpLossAbility } from './
 import { CHALDEAS_REVEAL, CHALDEAS_SWAP, chaldeasSource, continueActionReveals, currentMatchDeckBottom, isChaldeasClimaxRound, isPastClimaxScheduleReference, matchReveal, openChaldeasReveal, ordinarySituationDeck } from './ability/chaldeas-reveal';
 import { movementLocks } from './ability/movement-locks';
 import {assignDeploymentTerrain,normalizeTerrainState,releaseTerrain} from './ability/terrain-state';
+import {kariyaStepTax} from './ability/kariya-abilities';
 import { resolveStandardRoundEnd, type StandardMatchOutcome } from './core/elimination-resolver';
 import { fantasyTreeWinnerEvidence } from './ability/alien-climax-evidence';
 import { PRE_DRAW_EXPANSION } from './ability/lostbelt-predraw-expansion';
@@ -7421,7 +7422,8 @@ export class MatchSession {
               ownerPlayerId:pairing.playerId,controllerPlayerId:pairing.playerId,zone:'outside_game',visibility:visibleScope('outside_game',pairing.playerId)});
             continue;
           }
-          const zoneName = openingApostle ? 'skill' : reinesStock ? 'outside_game' : card.initialZone;
+          const kariyaStock = character===pairing.master && pairing.master.id==='master.kariya' && ['master.kariya.skill.s3','master.kariya.skill.s4'].includes(card.id);
+          const zoneName = openingApostle ? 'skill' : reinesStock||kariyaStock ? 'outside_game' : card.initialZone;
           if (!zoneName) continue;
           const instanceId = `${pairing.playerId}-${card.id}`;
           const replacementId=sionMashStartingReplacement(pack,pairing.master.id,pairing.servant.id,card.id);
@@ -8158,7 +8160,9 @@ export class MatchSession {
 
   private applyDeploymentLocationReward(playerId: string, locationId: LocationId, slotIndex?: number): void {
     if (locationId !== 'magic_workshop' || slotIndex === undefined || slotIndex < 0) return;
-    const manaReward = workshopDeploymentManaSlots[slotIndex] ?? 0;
+    const printedManaReward = workshopDeploymentManaSlots[slotIndex] ?? 0;
+    const kariyaExtraManaReward = 2*kariyaStepTax(this.state,playerId);
+    const manaReward = printedManaReward+kariyaExtraManaReward;
     if (!manaReward) return;
     if (this.state.players.some(p => fujinoPhysicalInjury(this.state,p.id,'stomach')))
       this.state.abilityRuntime!.abilityUsage[workshopReceiptKey(playerId)] = this.state.round.roundNumber * 8 + slotIndex;
@@ -8169,7 +8173,8 @@ export class MatchSession {
       playerId,
       locationId,
       slotIndex,
-      printedManaReward: manaReward,
+      printedManaReward,
+      ...(kariyaExtraManaReward?{kariyaExtraManaReward}:{}),
       manaBefore: result.before,
       manaAfter: result.after,
       requestedManaReward: result.requestedAmount,

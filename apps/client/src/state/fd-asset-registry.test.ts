@@ -17,7 +17,7 @@ import {
 } from './fd-asset-registry';
 import { fdRealAssetManifest } from './fd-asset-manifest';
 import { loadPlaytestClientFixture } from './playtest-fixture-loader';
-import { createSevenAuthoringMatchSession, loadSevenAuthoringSmokeFixture, projectSevenAuthoringSessionFixture } from './seven-authoring-smoke-fixture';
+import { createSevenAuthoringMatchSession, projectSevenAuthoringSessionFixture } from './seven-authoring-smoke-fixture';
 
 function publicAssetFile(url: string): string {
   const publicPath = resolvePublicAssetPath(url);
@@ -254,7 +254,16 @@ describe('FD asset registry', () => {
   });
 
   it('gives every seven-authoring projected card either a loadable image URL or a public event text face', () => {
-    const fixture = loadSevenAuthoringSmokeFixture();
+    // Actual pre-Kariya main (8ea144ed) default seed 20260904 paired Fou
+    // with Carmilla. A legal Kuzuki opening adds two physical Snakes; this
+    // legacy twelve-card art fixture must preserve its original successful seats.
+    const session = createMatchSession({ humanPlayerId: 'p1', seed: 20260904,
+      preserveRosterOrder: true, randomizeInitialSeats: false,
+      startingMasterIds: ['master.fou','master.alice','master.roche','master.kuzuki','master.dan','master.goredolf','master.reines'],
+      startingServantIds: ['servant.carmilla','servant.meltryllis','servant.gawain','servant.hijikata','servant.donquixote','servant.passionlip','servant.romulus'],
+    });
+    session.runUntilHumanInputOrRoundEnd();
+    const fixture = projectSevenAuthoringSessionFixture(session);
 
     expect(fixture.players).toHaveLength(7);
     for (const player of fixture.players) {

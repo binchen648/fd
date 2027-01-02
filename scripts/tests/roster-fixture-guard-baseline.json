@@ -2728,14 +2728,6 @@
     "baselineLine": 175
   },
   {
-    "file": "packages/rules/tests/regression/goredolf-round-commitment.test.ts",
-    "scope": "battle / room",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { seed : 20261221 , humanPlayerIds : [ 'p1' , 'p2' , 'p3' , 'p4' , 'p5' , 'p6' , 'p7' ] } )",
-    "count": 1,
-    "baselineLine": 12
-  },
-  {
     "file": "packages/rules/tests/regression/goredolf-typed-probe.test.ts",
     "scope": "rechecks the Fist payment at typed commit without touching wrong or already discarded cards / state",
     "category": "unfixed-roster",
@@ -2942,14 +2934,6 @@
     "expression": "rules . createMatchRoom ( { roomId : 'j03-close' , hostClientId : 'j03-host' , eventPoolId : session . eventPoolId } )",
     "count": 1,
     "baselineLine": 225
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-a-bar-s3.test.ts",
-    "scope": "setup / session",
-    "category": "unfixed-roster",
-    "expression": "rules . createMatchSession ( { startingServantIds : [ 'servant.barghest' , ... referenceSevenServants . slice ( 1 ) ] , preserveRosterOrder : true , restorePackKind : 'trusted_authoring_fixture' , seed : 20261126 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] , } )",
-    "count": 1,
-    "baselineLine": 126
   },
   {
     "file": "packages/rules/tests/regression/runtime-a-barghest-s2.test.ts",
@@ -3254,14 +3238,6 @@
     "expression": "new MatchSession ( { ... restoreOptions , eventPoolId , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' , 'p3' ] } , false )",
     "count": 1,
     "baselineLine": 57
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-a-obe-s1-s2.test.ts",
-    "scope": "setup / session",
-    "category": "unfixed-roster",
-    "expression": "rules . createMatchSession ( { startingServantIds : referenceSevenServants , restorePackKind : 'trusted_authoring_fixture' , seed : 20261126 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] , } )",
-    "count": 1,
-    "baselineLine": 212
   },
   {
     "file": "packages/rules/tests/regression/runtime-a-prod-passive-timing.test.ts",

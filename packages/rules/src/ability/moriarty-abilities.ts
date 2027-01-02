@@ -185,6 +185,13 @@ function parseAmplifyHistory(s:GameState):Map<string,AmplifyClaim>|undefined {
   }
   return out;
 }
+/** A historical attachment, not the current mutable active skill state. */
+export function hasHistoricalMoriartyAmplifiedSkill(s:GameState,skillId:string,actor:string,eventIndex:number):boolean {
+  const history=parseAmplifyHistory(s);
+  if(!history||eventIndex<0||eventIndex>=(s.abilityRuntime?.events.length??0))return false;
+  return [...history.values()].some(c=>c.targetId===skillId&&c.revealedPlayerId===actor&&
+    c.attachedIndex!==undefined&&c.attachedIndex<eventIndex&&(c.exitIndex===undefined||c.exitIndex>eventIndex));
+}
 export function beginMoriartyAmplifyClaim(s:GameState,claimId:string,moriartyId:string,s1Id:string,revealedPlayerId:string,revealIndex:number):MoriartyDeferredAmplify|undefined {
   const servantId=s.players.find(p=>p.id===revealedPlayerId)?.servantCardId;if(!servantId)return;
   const history=parseAmplifyHistory(s);if(!history||[...history.values()].some(c=>c.s1Id===s1Id&&c.revealedPlayerId===revealedPlayerId&&c.servantId===servantId))return;

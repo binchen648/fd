@@ -1,3 +1,4 @@
+import {KARIYA_MASTER,isKariyaAbility} from '../ability/kariya-contract';
 import {REINES_MASTER,isReinesAbility} from '../ability/reines-contract';
 import {isShikiAbility} from '../ability/shiki-nanaya-contract';
 import {MEAL_MASTER,MEAL_PROCUREMENT,MEAL_MENU,isMealAbility} from '../ability/shirou-meal-contract';
@@ -170,6 +171,11 @@ export function buildTacticalProfile(character:ExecutableCharacterDefinition,
       }
       if (character.kind==='master') {
         if (id.startsWith('command-spell.')) continue;
+        if(character.id===KARIYA_MASTER&&isKariyaAbility(ability,key)){
+          if(id==='kariya.worm')mark('mana',id);
+          if(id==='kariya.nemesis')mark('scoring',id);
+          if(id==='kariya.collapse'||id==='kariya.reactor'||id==='kariya.reactor-join')mark('power',id);
+          if(id==='kariya.reactor-move')mark('mobility',id);
         if(character.id==='master.shiki-nanaya'&&isShikiAbility(ability,key)){
           if(id==='shiki.demon-hunter.opening')mark('deckSetup',id);
           if(id==='shiki.mystic-eyes.capture')mark('control',id);
