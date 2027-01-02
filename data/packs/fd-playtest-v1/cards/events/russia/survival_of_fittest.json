@@ -1,0 +1,23 @@
+{
+  "id": "event.russia.survival_of_fittest",
+  "name": "适者生存",
+  "cardType": "event",
+  "printedReward": 3,
+  "applicableLocations": [
+    "deep_mountain",
+    "new_capital"
+  ],
+  "relatedEventSetIds": [],
+  "printedText": "【俄罗斯】\n玩家无法从此战场离开。\n此战场的战败者失去3点战果。",
+  "source": {
+    "htmPath": "chm-extract/俄罗斯异闻带.htm",
+    "imagePath": "apps/client/public/assets/fd/real/chm-used/events/russia/survival_of_fittest.png",
+    "imageIndex": 1,
+    "imageSha256": "6363c7e19d6e8352177c347ec575bc442fdf4a0401a2413a6af63f9aa606f3b6",
+    "reviewedAgainstImage": true
+  },
+  "capability": {
+    "status": "PARTIAL",
+    "notes": "Exact original physical Russia event. Native staged implementation and review pending."
+  }
+}
