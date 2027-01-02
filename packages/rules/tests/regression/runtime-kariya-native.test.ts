@@ -6,9 +6,12 @@ import { validKariyaHistory,kariyaRoundPower,kariyaRequiredAttack } from '../../
 import {createAiPublicMemory,HeuristicPolicy} from '../../src/ai';
 import { restoreMatchSession } from '../../src/match-session';
 function prepared(nursery=false) {
+  if(nursery)return createPostOpeningSession({seed:20270102,humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,
+    startingMasterIds:['master.kariya','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.shakespeare','servant.drake','servant.nursery','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
   return createPostOpeningSession({seed:20270102,humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,
     startingMasterIds:['master.kariya','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
-    startingServantIds:['servant.shakespeare','servant.drake',nursery?'servant.nursery':'servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
+    startingServantIds:['servant.shakespeare','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
 }
 it('Kariya begins with an authenticated right-seat nemesis, not a reselected surviving neighbor',()=>{
   const m=prepared(),s=m.state,p=s.players.find(x=>x.masterCardId==='master.kariya')!;
