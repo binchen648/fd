@@ -71,7 +71,7 @@ import { recordPublicEventPlacementChange } from '../projection/committed-public
 import { isPresenceConcealmentDeclaration } from './presence-concealment-declaration';
 import { committedGoredolfResolve, GOREDOLF_ASCENSION, GOREDOLF_RESOLVE, goredolfOwnTurnMovementLocked } from './goredolf-round-commitment';
 import { goredolfOpeningPlan, GOREDOLF_OPENING, GOREDOLF_OPENING_TARGET, isGoredolfOpeningEffect } from './goredolf-opening';
-import { SHIKI_MASTER, SHIKI_OPENING_SOURCE, SHIKI_OPENING, shikiOpeningPlan, validShikiOpeningSelection, validShikiOpeningHistory, SHIKI_CAPTURE, liveShikiEye, shikiCaptureTargets, shikiTopCards, shikiDamage, shikiCaptureProof, validShikiCaptureHistory, SHIKI_IMPULSE, SHIKI_SPIDER, isShikiStock, shikiCapturedPlayers, shikiOwnMoveProof, shikiImpulseUseProof, shikiVisitedLocations, SHIKI_DIVISION, SHIKI_WATER, shikiGuessOptions, shikiGuessKey, shikiDivisionProof, SHIKI_ASC_STOCK, SHIKI_DRAW, SHIKI_DRAW_FINISH, liveShikiAscension, shikiRemainingStock, shikiDrawMarker, shikiDrawStart, validShikiDrawParent, shikiActualBaseDraw, validShikiAdditionalHistory } from './shiki-nanaya-native';
+import { SHIKI_MASTER, SHIKI_OPENING_SOURCE, SHIKI_OPENING, shikiOpeningPlan, validShikiOpeningSelection, validShikiOpeningHistory, SHIKI_CAPTURE, liveShikiEye, shikiCaptureTargets, shikiTopCards, shikiDamage, shikiCaptureProof, validShikiCaptureHistory, SHIKI_IMPULSE, SHIKI_SPIDER, isShikiStock, shikiCapturedPlayers, shikiOwnMoveProof, shikiOwnMoveReceipt, shikiVisitProof, shikiImpulseUseProof, shikiVisitedLocations, SHIKI_DIVISION, SHIKI_WATER, shikiGuessOptions, shikiGuessKey, shikiDivisionProof, SHIKI_ASC_STOCK, SHIKI_DRAW, SHIKI_DRAW_FINISH, liveShikiAscension, shikiRemainingStock, shikiDrawMarker, shikiDrawStart, validShikiDrawParent, shikiActualBaseDraw, validShikiAdditionalHistory } from './shiki-nanaya-native';
 import { isShikiAbility, isShikiAbilityId } from './shiki-nanaya-contract';
 import {gravityUse,gravityAwardKey,acceptsGravityNp,npId,npAction} from './uolga-gravity-np';
 import {doumanTerrainActivated} from './uolga-apostle-terrain';
@@ -297,7 +297,7 @@ import { isFaceDownRemovedCard, type CardInstance } from '../schema/card';
 import type { LocationId } from '../schema/location';
 import { canOccupyLocation, canOccupyLocationInState, getEnabledLocations, getLocationById } from '../core/map-engine';
 import { movePlayer } from '../core/movement';
-import { ACTIVE_CARD_SOURCE_VALIDITY_POLICY_ID, evaluateCardSourceValidity, isActiveCardSource, isActiveAbilitySource } from '../core/card-source-state';
+import { ACTIVE_CARD_SOURCE_VALIDITY_POLICY_ID, evaluateCardSourceValidity, isActiveCardSource, isActiveAbilitySource, physicalCardFaceStateMatches } from '../core/card-source-state';
 import {
   isPrivateOptionalHandPlayInteractionCandidate, isPrivateOptionalHandPlayInteractionSemantic, isMeltStrengthCapAbility, isMeltReversedHandPlayAbility,
   isSameBattlefieldPrivateHandReturnInteractionCandidate, isSameBattlefieldPrivateHandReturnInteractionSemantic, isPrivateHandTopDeckInteraction,
@@ -8564,7 +8564,7 @@ export function settleRyuunosukeBlasphemerBattle(s:GameState,field:LocationId,pa
 function shikiCombatSource(s:GameState,ctx:EffectContext):boolean{
   const src=s.cards.find(c=>c.instanceId===ctx.sourceCardId),r=runtime(s),p=player(s,ctx.controllerId);
   return !!src&&isShikiStock(s,src,p.id)&&phase(s)==='combat'&&p.status==='active'&&p.seat===s.round.prioritySeat&&
-    !r.preventEffects&&src.zone==='attack_area'&&r.cardState[src.instanceId]?.active===true&&r.cardState[src.instanceId]?.faceDown===false&&
+    !r.preventEffects&&src.zone==='attack_area'&&isActiveCardSource(s,src.instanceId)&&physicalCardFaceStateMatches(s,src.instanceId,false)&&
     !cardTextSuppressionSource(s,src.instanceId)&&r.pack.cards[src.definitionId]?.abilities.some(a=>a.id===ctx.abilityId&&isShikiAbility(a,src.definitionId))===true;
 }
 function shikiDivisionOpponents(s:GameState,ctx:EffectContext):string[]{
@@ -8601,8 +8601,9 @@ function shikiFlashHand(s:GameState,actor:string,abilityId:string,event:AbilityE
 }
 function recordShikiOwnMove(s:GameState,actor:string,eventId:string):void{
   const p=s.players.find(p=>p.id===actor);
-  if(p?.masterCardId===SHIKI_MASTER&&p.status==='active'&&p.seat===s.round.prioritySeat&&phase(s)==='action')
-    appendProcessedKey(runtime(s).processedEvents,shikiOwnMoveProof(actor,eventId,s.round.roundNumber,nativeRoundAttempt(s)));
+  if(p?.masterCardId===SHIKI_MASTER&&p.status==='active'&&p.seat===s.round.prioritySeat&&phase(s)==='action'){
+    const receipt=shikiOwnMoveReceipt(s,actor,eventId);if(receipt){runtime(s).events.push(receipt);appendProcessedKey(runtime(s).processedEvents,shikiOwnMoveProof(actor,eventId,s.round.roundNumber,nativeRoundAttempt(s)));}
+  }
 }
 function shikiBattleCapturedOpponents(s:GameState,actor:string):string[]{
   const captured=new Set(shikiCapturedPlayers(s,actor));return battleCloseDrawPlayOpponentIds(s,actor).filter(id=>captured.has(id));
@@ -14036,8 +14037,15 @@ function recordMovementForAbilityRuntime(s: GameState, playerId: string, from: s
     r.events.push({type:'injury_movement_mana_loss',playerId,sourceCardId:leg.instanceId,
       abilityId:FUJINO_INJURY_ABILITY,resource:'mana',before,after:mover.mana,delta:mover.mana-before});
   }
-  if(mover.masterCardId===SHIKI_MASTER)r.events.push({type:'shiki_location_visit',playerId,roundNumber:s.round.roundNumber,details:{fromLocationId:from,locationId:to,attempt:String(nativeRoundAttempt(s))}});
   if (!movementAlreadyLogged) pushDoNativeLog(s.log, { type: 'movement', message: `player:${playerId}:effect_move:${from}->${to}`, payload: { playerId, from, to, movementKind: 'effect', manaSpent: 0, roundNumber: s.round.roundNumber } });
+  if(mover.masterCardId===SHIKI_MASTER){
+    let index=s.log.length-1;
+    for(;index>=0;index--){const row=s.log[index]!,p=row.payload;if(row.type==='movement'&&p?.playerId===playerId&&p.from===from&&p.to===to&&p.roundNumber===s.round.roundNumber)break;}
+    if(index>=0){const receipt:SafeEvent={type:'shiki_location_visit',playerId,roundNumber:s.round.roundNumber,
+      details:{fromLocationId:from,locationId:to,attempt:String(nativeRoundAttempt(s)),nativeLogIndex:String(index)}};
+      r.events.push(receipt);appendProcessedKey(r.processedEvents,shikiVisitProof(receipt));}
+  }
+
 }
 function lifecycleTransitions(s: GameState) {
   const r = runtime(s);

@@ -206,6 +206,45 @@ export function shikiOwnMoveProof(actor:string,eventId:string,round:number,attem
 export function shikiImpulseUseProof(actor:string,eventId:string):string {
   return 'shiki-impulse-use:'+JSON.stringify([actor,eventId]);
 }
+const SHIKI_VISIT_PROOF='shiki-visit-proof:';
+export function shikiVisitProof(e:SafeEvent):string{
+  return SHIKI_VISIT_PROOF+JSON.stringify([e.playerId,e.roundNumber,e.details?.attempt,e.details?.fromLocationId,e.details?.locationId,e.details?.nativeLogIndex]);
+}
+export function shikiOwnMoveReceipt(s:GameState,actor:string,eventId:string):SafeEvent|undefined{
+  const r=s.abilityRuntime,round=s.round.roundNumber,attempt=nativeRoundAttempt(s);
+  let index=(r?.events.length??0)-1;
+  for(;index>=0;index--){const e=r!.events[index]!;if(e.type==='shiki_location_visit'&&e.playerId===actor&&e.roundNumber===round&&e.details?.attempt===String(attempt))break;}
+  const visit=r?.events[index];if(!visit)return;
+  return {type:'shiki_own_move_committed',playerId:actor,roundNumber:round,triggerEventId:eventId,
+    details:{attempt:String(attempt),visitIndex:String(index)}};
+}
+function validShikiMovementHistory(s:GameState):boolean{
+  const r=s.abilityRuntime;if(!r)return true;
+  const visits=new Set<number>(),proofs=new Set<string>(),moves=new Set<string>();
+  const actors=new Set(s.players.filter(p=>p.masterCardId===SHIKI_MASTER).map(p=>p.id));
+  for(const [i,e] of r.events.entries()){
+    if(e.type==='shiki_location_visit'){
+      const actor=e.playerId,round=e.roundNumber,from=e.details?.fromLocationId,to=e.details?.locationId,raw=e.details?.nativeLogIndex;
+      if(!actor||!actors.has(actor)||!round||round<1||round>s.round.roundNumber||!from||!to||from===to||
+        !s.map.locations.some(l=>l.id===from)||!s.map.locations.some(l=>l.id===to)||!raw||!/^(0|[1-9][0-9]*)$/.test(raw))return false;
+      const index=Number(raw),log=s.log[index],p=log?.payload,key=shikiVisitProof(e);
+      if(!Number.isSafeInteger(index)||visits.has(index)||!log||log.type!=='movement'||p?.playerId!==actor||p.from!==from||p.to!==to||p.roundNumber!==round||
+        e.details?.attempt!==String(nativeRoundAttempt(s,round,i))||proofs.has(key)||!doHasProcessedEvent(r.processedEvents,key))return false;
+      visits.add(index);proofs.add(key);
+    }
+    if(e.type==='shiki_own_move_committed'){
+      const actor=e.playerId,round=e.roundNumber,event=e.triggerEventId,raw=e.details?.visitIndex;
+      if(!actor||!actors.has(actor)||!round||!event||!raw||!/^(0|[1-9][0-9]*)$/.test(raw))return false;
+      const at=Number(raw),visit=r.events[at],attempt=nativeRoundAttempt(s,round,i),key=shikiOwnMoveProof(actor,event,round,attempt);
+      if(!Number.isSafeInteger(at)||at>=i||visit?.type!=='shiki_location_visit'||visit.playerId!==actor||visit.roundNumber!==round||visit.details?.attempt!==String(attempt)||
+        e.details?.attempt!==String(attempt)||moves.has(key)||!doHasProcessedEvent(r.processedEvents,key)||!doHasProcessedEvent(r.processedEvents,event))return false;
+      moves.add(key);
+    }
+  }
+  return processedKeysWithPrefix(r.processedEvents,SHIKI_VISIT_PROOF).length===proofs.size&&
+    processedKeysWithPrefix(r.processedEvents,SHIKI_OWN_MOVE_PREFIX).length===moves.size;
+}
+
 export function shikiVisitedLocations(s:GameState,actor:string):string[] {
   const attempt=String(nativeRoundAttempt(s)),round=s.round.roundNumber,out=new Set<string>();
   for(const e of s.abilityRuntime?.events??[])if(e.type==='shiki_location_visit'&&e.playerId===actor&&e.roundNumber===round&&e.details?.attempt===attempt){
@@ -309,6 +348,7 @@ export function shikiActualBaseDraw(s:GameState,start:SafeEvent):SafeEvent|undef
  * actual non-basic base draw. No standalone signed counter is an authority. */
 export function validShikiAdditionalHistory(s:GameState):boolean {
   const r=s.abilityRuntime;if(!r)return true;
+  if(!validShikiMovementHistory(s))return false;
   const divisionProofs=new Set<string>(),drawProofs=new Set<string>(),damageKeys=new Set<string>();
   const divisionIds=new Set<string>();
   for(const [i,e] of r.events.entries()){
