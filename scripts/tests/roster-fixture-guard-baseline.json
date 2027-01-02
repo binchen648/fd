@@ -880,14 +880,6 @@
     "baselineLine": 788
   },
   {
-    "file": "apps/server/src/match-server.test.ts",
-    "scope": "prepareGoldenTransportRoom / roomId",
-    "category": "unfixed-roster",
-    "expression": "hub . createRoom ( { roomId : 'golden-transport' , hostClientId : 'host' } )",
-    "count": 1,
-    "baselineLine": 25
-  },
-  {
     "file": "apps/server/src/room-store.test.ts",
     "scope": "reads pre-optimization compressed storage with full signed replay history",
     "category": "unfixed-roster",
