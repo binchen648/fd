@@ -9,6 +9,8 @@ import {originalNurseryBookSlots} from './nursery-restart-source';
 import { readRefundedTerminalReceipt, readPendingRefundedTerminalReceipt, readProcessedTerminalResults } from './battle-terminal-evidence';
 import { GARETH_PAYMENT, DISCARD_PAYMENT, SIEG_PAYMENT, LIONKING_PAYMENT, BABYLON_PAYMENT, SHIROU_MEAL_PAYMENT } from './pre-stage-payment-contract';
 import {isReinesCandidate,isReinesHandAbility} from './reines-contract';
+import {KARIYA_MASTER,KARIYA_NEMESIS,KARIYA_COLLAPSE,KARIYA_ASCENSION,isKariyaCandidate,isKariyaAbility} from './kariya-contract';
+import {KARIYA_ASSIGN_RECEIPT,KARIYA_SAMPLE_RECEIPT,KARIYA_ELIMINATION_RECEIPT,kariyaSource,kariyaRightSeat,kariyaNemesis,kariyaOwnTurnMovementLocked,kariyaRoundPower,kariyaRequiredAttack,validKariyaHistory,kariyaSampleWitness} from './kariya-abilities';
 import {isReinesNamedPhysical,reinesAbilitySource,reinesStockOptions,reinesAscensionSource,reinesPlayCount,reinesPermanentPower,validReinesHistory} from './reines-abilities';
 import {MEAL_MASTER,MEAL_PROCUREMENT,MEAL_MENU,MEAL_ASCENSION,MEAL_DISCARD,MEAL_PAYMENT,MEAL_FOODS,FOOD_LABELS,isMealFood,isMealAbility,isMealCandidate,mealSource,mealFoodPlay,isMealAttack,mealProcurementOptions,collectMealFood,mealMenuChoices,spendMealFood,protectMealRecycle,settleOrdinaryMealRecycle,foodCount,validMealHistory,type MealFood} from "./shirou-meal";
 import {ASC_CAST,ASC_EFFECT,shishigouAscensionProvider,shishigouAscensionGrantedAbility,hasPendingAscSpell,startAscSpell,ascPendingSpells,commitAscSpell,COLD_STORE,COLD_EFFECT,COLD_TARGET,COLD_RECEIPT,COLD_REVEAL,COLD_REVEAL_EFFECT,COLD_REVEAL_SLOT,COLD_ATTRIBUTE,COLD_POWER_TARGET,COLD_DESTINATION,isColdStorageAbility,coldStorageCandidates,captureColdStorageLifecycle,recordColdStorage,validColdStorageForRestore,coldRevealCandidates,coldSpellOptions,commitColdReveal,commitColdCast,coldRevealSpells,shishigouSpecialApplied,type ColdAgilityProof} from './shishigou-cold-storage';
@@ -2574,7 +2576,8 @@ function cardManaCostIncludingAuras(s: GameState, instanceId: string, gilBabylon
     const replayCostStep = definition(s, instanceId)?.abilities.map(sourceReplayCostStep).find(step => step > 0) ?? 0;
     const permanentReplayCost = (runtime(s).cardPlayCountByInstance?.[instanceId] ?? 0) * replayCostStep;
     const lanceGrowth = donLanceHasGrowth(s, source) ? runtime(s).cardState[instanceId]?.permanentPowerBonus ?? 0 : 0;
-    const base = rawCost + replayGrowth + cuGrowth + permanentReplayCost + lanceGrowth + 2 * arthurExcaliburRemovals(s,instanceId).length + (entersAttackArea(s,instanceId) && molayFridayActive(s,source.controllerPlayerId) ? 3 : 0);
+    const kariyaCost=definition(s,instanceId)?.cardType==='basic_attack'&&kariyaSource(s,source.controllerPlayerId,KARIYA_ASCENSION,'kariya.reactor')?3:0;
+    const base = rawCost + kariyaCost + replayGrowth + cuGrowth + permanentReplayCost + lanceGrowth + 2 * arthurExcaliburRemovals(s,instanceId).length + (entersAttackArea(s,instanceId) && molayFridayActive(s,source.controllerPlayerId) ? 3 : 0);
     const atalantaCount = isAtalantaBoostedAttack(s,source);
     const atalantaPrintedPower = atalantaCount ? atalantaCount * evaluateFormulaWithCopyPowerDefault(
       {formulaRef:'cardFace.basePower'},s,source.controllerPlayerId,instanceId,{},{},
@@ -4655,6 +4658,8 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
   }
   const laborsPower = twelveLaborsPermanentPower(s, source);
   if (laborsPower) { result.value += laborsPower; result.lines.push({ label: 'twelve_labors', value: result.value }); }
+  const kariyaBonus=kariyaRoundPower(s,source)+(d?.cardType==='basic_attack'&&kariyaSource(s,source.controllerPlayerId,KARIYA_ASCENSION,'kariya.reactor')?4:0);
+  if(kariyaBonus){result.value+=kariyaBonus;result.lines.push({label:'kariya.physical-growth-and-reactor',value:result.value});}
   const permBonus = runtime(s).cardState[sourceId]?.permanentPowerBonus;
   if (typeof permBonus === 'number' && permBonus > 0) {
     result.value += permBonus;
@@ -5477,6 +5482,108 @@ function reinesTargets(s:GameState,ctx:EffectContext,target:RuleNode):string[]{
  default:return [];
  }
 }
+function kariyaPreparationEvent(s:GameState,actor:string,event:AbilityEvent|undefined):boolean{
+ if(!event||event.type!=='phase_changed'||s.round.activePhase!=='preparation'||!doHasProcessedEvent(runtime(s).processedEvents,event.id))return false;
+ const attempt=nativeRoundAttempt(s);
+ return /^phase-[1-9][0-9]*$/.test(event.id)||attempt>0&&event.id===`kariya-preparation-restart:${s.round.roundNumber}:${attempt}:${actor}`;
+}
+function settleKariyaRestartPreparation(s:GameState):void{
+ if(s.round.activePhase!=='preparation')return;
+ const attempt=nativeRoundAttempt(s);if(!attempt)return;
+ for(const p of s.players.filter(p=>p.masterCardId===KARIYA_MASTER&&p.status==='active')){
+   const src=kariyaSource(s,p.id,KARIYA_COLLAPSE,'kariya.collapse');if(!src)continue;
+   const a=abilityDefinition(s,src.instanceId,'kariya.collapse');
+   const event={id:`kariya-preparation-restart:${s.round.roundNumber}:${attempt}:${p.id}`,type:'phase_changed'};
+   if(doHasProcessedEvent(runtime(s).processedEvents,event.id))continue;
+   appendProcessedKey(runtime(s).processedEvents,event.id);
+   if(canActivate(s,src.instanceId,a,event))executeAbility(s,context(s,src.instanceId,a.id,event));
+ }
+}
+function kariyaJoinTop(s:GameState,actor:string):CardInstance|undefined {
+ if(!kariyaSource(s,actor,KARIYA_COLLAPSE,'kariya.collapse'))return;
+ const top=s.cards.find(c=>c.ownerPlayerId===actor&&c.controllerPlayerId===actor&&c.zone==='deck');
+ return top&&isAttack(definition(s,top.instanceId))?top:undefined;
+}
+function kariyaReactorDestination(s:GameState,actor:string):LocationId|undefined{
+ const p=player(s,actor),enemy=s.players.find(q=>q.id===kariyaNemesis(s,actor)&&q.status==='active'),to=enemy?.locationId;
+ if(p.locationId!=='magic_workshop'||!to||!isBattlefield(s,to)||isClosedBattlefield(s,to)||
+     movementLockAt(s,p.locationId,actor).blocksExit||movementLockAt(s,to,actor).blocksEntry||
+     isMovementEdgeForbidden(s,actor,p.locationId,to)||rulerSealMovementLocked(s,actor)||movementLockedByPersistentRule(s,actor)||
+     !canOccupyLocationInState(s,{map:s.map,config:s.locationConfig,locationId:to,movingPlayerId:actor,
+       occupyingPlayerIds:s.players.filter(q=>q.id!==actor&&q.status==='active'&&presentInExactField(s,q.id,q.locationId,to)).map(q=>q.id),
+       ...(s.ruleOverrides?{ruleOverrides:s.ruleOverrides}:{})}))return;
+ return to;
+}
+function kariyaGrantSkill(s:GameState,actor:string,id:string,origin:{sourceCardId:string;abilityId:string}){
+ const c=s.cards.find(c=>c.instanceId===actor+'-'+id&&c.definitionId===id&&c.ownerPlayerId===actor&&c.controllerPlayerId===actor&&c.zone==='outside_game');
+ if(!c)reject('invalid_source','Kariya physical stock is missing');
+ moveCard(s,c.instanceId,'skill',origin);
+ recordCardExposure(s,c.instanceId,'public',[],true);
+ return c;
+}
+function settleKariyaOutcome(s:GameState,event:AbilityEvent){
+ if(event.type!=='after_controller_wins_battle'&&event.type!=='on_any_player_defeated_or_eliminated')return;
+ const r=runtime(s);
+ for(const p of s.players.filter(p=>p.masterCardId===KARIYA_MASTER&&p.status==='active')){
+   const source=kariyaSource(s,p.id,KARIYA_NEMESIS,'kariya.nemesis'),enemy=kariyaNemesis(s,p.id);
+   if(!source||!enemy||cardTextSuppressionSource(s,source.instanceId))continue;
+   const proof=trustedBattleOutcome(s,event,p.id,'win');
+   if(proof&&proof.loserIds.includes(enemy)&&proof.battleParticipantIds.includes(enemy)&&!proof.winners.includes(enemy)){
+     const delta=settleAkihaBattleVpReward(s,p.id,3,proof.resultId);
+     commitObservedAbilityVictoryPoints(s,{eventType:'kariya_nemesis_win_reward',playerId:p.id,after:p.vp+delta,gainPolicy:'battle_adjusted',controllerId:p.id,sourceCardId:source.instanceId,abilityId:'kariya.nemesis',resultId:proof.resultId,battleId:proof.battleId,battlePhaseResolutionId:proof.battlePhaseResolutionId,battlefieldId:proof.battlefieldId,roundNumber:s.round.roundNumber,triggerEventId:event.id,emitZero:true});
+   }
+   if(event.playerId===enemy&&event.type==='on_any_player_defeated_or_eliminated'&&event.id==='any-player-eliminated:'+s.round.roundNumber+':'+enemy&&s.players.some(q=>q.id===enemy&&q.status==='eliminated')&&
+     !doSomeEventOfType(r.events,KARIYA_ELIMINATION_RECEIPT,e=>e.playerId===p.id)){
+     kariyaGrantSkill(s,p.id,KARIYA_COLLAPSE,{sourceCardId:source.instanceId,abilityId:'kariya.nemesis'});
+     commitObservedAbilityVictoryPoints(s,{eventType:KARIYA_ELIMINATION_RECEIPT,playerId:p.id,after:p.vp+4,controllerId:p.id,sourceCardId:source.instanceId,abilityId:'kariya.nemesis',roundNumber:s.round.roundNumber,triggerEventId:event.id,details:{nemesisId:enemy},emitZero:true});
+   }
+ }
+}
+function resolveKariyaEffect(s:GameState,ctx:EffectContext,effect:RuleNode):void{
+ const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId),source=card(s,ctx.sourceCardId),actor=ctx.controllerId,r=runtime(s);
+ if(!isKariyaAbility(a,source.definitionId)||kariyaSource(s,actor,source.definitionId,a.id)?.instanceId!==source.instanceId||
+    cardTextSuppressionSource(s,source.instanceId)||!exactRestoreValue(effect,a.effects[0])||
+    a.activation.phase&&(a.activation.phase!==phase(s)||a.kind==='phase_action'&&s.round.prioritySeat!==player(s,actor).seat))reject('invalid_source','Invalid Kariya ability authority');
+ switch(a.id){
+ case 'kariya.assign':{
+   const enemy=kariyaRightSeat(s,actor);
+   if(!enemy||ctx.event?.id!=='match-session-game-start'||ctx.event.type!=='game_start'||kariyaNemesis(s,actor))reject('invalid_source','Invalid nemesis assignment');
+   kariyaGrantSkill(s,actor,KARIYA_NEMESIS,{sourceCardId:source.instanceId,abilityId:a.id});
+   r.events.push({type:KARIYA_ASSIGN_RECEIPT,sourceCardId:source.instanceId,abilityId:a.id,playerId:actor,roundNumber:s.round.roundNumber,triggerEventId:ctx.event.id,details:{nemesisId:enemy}});
+   return;
+ }
+ case 'kariya.collapse':{
+   const attempt=String(nativeRoundAttempt(s)),round=s.round.roundNumber;
+   if(!ctx.event||!kariyaPreparationEvent(s,actor,ctx.event))reject('invalid_source','Invalid Collapse timing');
+   if(doSomeEventOfType(r.events,KARIYA_SAMPLE_RECEIPT,e=>e.playerId===actor&&e.roundNumber===round&&e.details?.attempt===attempt))return;
+   const pool=s.cards.filter(c=>c.ownerPlayerId===actor&&c.controllerPlayerId===actor&&['skill','hand'].includes(c.zone));
+   const [chosen]=pickRandom(s,pool,1);if(!chosen)return;
+   const def=definition(s,chosen.instanceId),delta=entersAttackArea(s,chosen.instanceId)?3:0;
+   if(!def)reject('invalid_source','Missing sampled card definition');
+   recordCardExposure(s,chosen.instanceId,'public',[],true);
+   const receipt:SafeEvent={type:KARIYA_SAMPLE_RECEIPT,playerId:actor,sourceCardId:source.instanceId,abilityId:a.id,roundNumber:round,triggerEventId:ctx.event.id,
+     cardInstanceId:chosen.instanceId,fromZone:chosen.zone,delta,revealedCards:[{instanceId:chosen.instanceId,definitionId:chosen.definitionId}],details:{attempt,definitionId:chosen.definitionId,effectiveDefinitionId:def.id,poolSize:String(pool.length)}};
+   r.events.push(receipt);
+   appendProcessedKey(r.processedEvents,kariyaSampleWitness(receipt));
+   return;
+ }
+ case 'kariya.reactor-join':{
+   const top=kariyaJoinTop(s,actor);if(!top)reject('illegal_target','No legal Collapse deck top to join');
+   joinAttackArea(s,top,{move:moveCard,controllerId:actor});
+   r.cardState[top.instanceId]={active:true,faceDown:false,playedRound:s.round.roundNumber};
+   recordFirstActivationRound(s,top.instanceId);
+   recordCardExposure(s,top.instanceId,'public',[],true);
+   r.events.push({type:'kariya_reactor_attack_joined',playerId:actor,controllerId:actor,sourceCardId:source.instanceId,abilityId:a.id,cardInstanceId:top.instanceId,fromZone:'deck',toZone:'attack_area'});
+   return;
+ }
+ case 'kariya.reactor-move':{
+   const to=kariyaReactorDestination(s,actor);if(!to)reject('illegal_target','No legal nemesis battlefield');
+   resolveEffect(s,{...ctx,selections:{...ctx.selections,'kariya_destination':[to]}},{type:'move_player',to:'kariya_destination'});return;
+ }
+ case 'kariya.reactor':case 'kariya.nemesis':case 'kariya.worm':return;
+ default: reject('invalid_source','Unknown Kariya ability');
+ }
+}
 function resolveReinesEffect(s:GameState,ctx:EffectContext,effect:RuleNode):void{
  const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId),source=card(s,ctx.sourceCardId),actor=ctx.controllerId;
  if(source.controllerPlayerId!==actor||!reinesAbilitySource(s,source,a)||cardTextSuppressionSource(s,source.instanceId)||!exactRestoreValue(effect,a.effects[0])||
@@ -5854,7 +5961,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
           : s.ruleOverrides
         : ignoresEngagement ? { engagedPlayerIds: [] as string[] } : undefined;
       const closed = new Set(Array.isArray(modeState(s).closedLocations) ? (modeState(s).closedLocations as string[]) : []);
-      return enabled.filter(l => l.id !== from && !closed.has(l.id) && !locked.has(l.id) && !isMovementEdgeForbidden(s, ctx.controllerId, from, l.id) && !movementLockAt(s, l.id, ctx.controllerId).blocksEntry && constraints.every(c => locationConstraint(l, c)) && canOccupyLocationInState(s, {
+      return enabled.filter(l => l.id !== from && !closed.has(l.id) && !locked.has(l.id) && !(a&&isVoluntaryAbilityUse(a)&&!target.targetRef&&a.effects.some(e=>e.type==='move_player'&&e.to===target.id)&&kariyaOwnTurnMovementLocked(s,ctx.controllerId,l.id)) && !isMovementEdgeForbidden(s, ctx.controllerId, from, l.id) && !movementLockAt(s, l.id, ctx.controllerId).blocksEntry && constraints.every(c => locationConstraint(l, c)) && canOccupyLocationInState(s, {
         map: s.map, config: moonLoc && l.id === SION_MOON_LOCATION ? { ...s.locationConfig, enabledLocationIds: [...s.locationConfig.enabledLocationIds, SION_MOON_LOCATION] } : s.locationConfig, locationId: l.id, movingPlayerId: ctx.controllerId,
         occupyingPlayerIds: s.players.filter(p => p.status === 'active' && p.id !== ctx.controllerId && p.locationId === l.id).map(p => p.id),
         ...(overrides ? { ruleOverrides: overrides } : {}),
@@ -5870,7 +5977,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
     return getReachableLocationsAlongArrows(s, from, Number(path.maxSteps), ctx.controllerId)
       .filter(id => { const l = s.map.locations.find(l => l.id === id)!;
         if (!kindConstraints.every(c => locationConstraint(l, c))) return false;
-        if (locked.has(id) || isMovementEdgeForbidden(s, ctx.controllerId, from, id)) return false;
+        if (locked.has(id) || isMovementEdgeForbidden(s, ctx.controllerId, from, id)||a&&isVoluntaryAbilityUse(a)&&!target.targetRef&&a.effects.some(e=>e.type==='move_player'&&e.to===target.id)&&kariyaOwnTurnMovementLocked(s,ctx.controllerId,id)) return false;
         if (movementLockAt(s, id, ctx.controllerId).blocksEntry) return false;
         if(ctx.aliceLocationId&&(!aliceCanOccupy(s,ctx.controllerId,id)||
           quoteAmakusaVoluntaryEntry(s,ctx.controllerId,id,ctx.controllerId)?.affordable===false))return false;
@@ -8553,6 +8660,13 @@ export function settleRyuunosukeBlasphemerBattle(s:GameState,field:LocationId,pa
   }
 }
 function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if(isKariyaCandidate(a)){
+    const source=s.cards.find(c=>c.instanceId===sourceId);if(!source||!isKariyaAbility(a,source.definitionId)||kariyaSource(s,source.controllerPlayerId,source.definitionId,a.id)?.instanceId!==sourceId||cardTextSuppressionSource(s,sourceId))return false;
+    if(a.id==='kariya.assign'&&(!event||event.type!=='game_start'||event.id!=='match-session-game-start'||kariyaNemesis(s,source.controllerPlayerId)))return false;
+    if(a.id==='kariya.collapse'&&(!kariyaPreparationEvent(s,source.controllerPlayerId,event)||doSomeEventOfType(runtime(s).events,KARIYA_SAMPLE_RECEIPT,e=>e.playerId===source.controllerPlayerId&&e.roundNumber===s.round.roundNumber&&e.details?.attempt===String(nativeRoundAttempt(s)))))return false;
+    if(a.id==='kariya.reactor-join'&&!kariyaJoinTop(s,source.controllerPlayerId))return false;
+    if(a.id==='kariya.reactor-move'&&!kariyaReactorDestination(s,source.controllerPlayerId))return false;
+  }
   if(isReinesCandidate(a)){
     const source=s.cards.find(c=>c.instanceId===sourceId);const ctx=context(s,sourceId,a.id,event);
     if(!reinesAbilitySource(s,source,a)||cardTextSuppressionSource(s,sourceId))return false;
@@ -10634,8 +10748,10 @@ function regularAttackPlanContext(s: GameState, playerId: string) {
   return { groups, handGroups, mana, requireFaceUp, allowance, optional };
 }
 function regularAttackPlan(s: GameState, playerId: string, required: PlayCardAction[] = [], exact = false,
-  planContext = regularAttackPlanContext(s, playerId)): PlayCardAction[] | undefined {
+  planContext = regularAttackPlanContext(s, playerId), enforceKariya=true): PlayCardAction[] | undefined {
   const { groups, handGroups, mana, requireFaceUp, allowance, optional } = planContext;
+  const candidate= enforceKariya ? kariyaRequiredAttack(s,playerId):undefined;
+  const forceId=candidate&&groups.some(g=>g[0]?.cardInstanceId===candidate&&g.some(option=>regularAttackPlan(s,playerId,[option],false,planContext,false)))?candidate:undefined;
   const requireFaceDown = effectiveLocationRestrictionRequiresFaceDownStandardAttack(s,playerId);
   const idleAllowsAllDark=idleRestAllDarkAllowed(s,playerId);
   const ordinaryRequired = required.filter(choice => !isExemptFromAttackPlayLimit(s, choice.cardInstanceId, choice));
@@ -10653,13 +10769,14 @@ function regularAttackPlan(s: GameState, playerId: string, required: PlayCardAct
   } catch {
     return undefined;
   }
-  const find = (target: number, fixed: PlayCardAction[], additionalCost = 0, sources = groups): PlayCardAction[] | undefined => {
+  const find = (target: number, fixed: PlayCardAction[], additionalCost = 0, sources = groups, requireForced=true): PlayCardAction[] | undefined => {
     const budget = mana + availableManaPaymentCredit(s, playerId);
     const fixedIds = new Set([...fixed,...required.filter(choice=>isExemptFromAttackPlayLimit(s,choice.cardInstanceId,choice))].map(choice => choice.cardInstanceId));
     const remaining = sources.filter(group => !fixedIds.has(group[0]!.cardInstanceId));
     const visit = (index: number, picked: PlayCardAction[], cost: number): PlayCardAction[] | undefined => {
       if (cost > budget || picked.length > target || picked.length + remaining.length - index < target) return undefined;
       if (picked.length === target) {
+        if(requireForced&&forceId&&!picked.some(choice=>choice.cardInstanceId===forceId))return undefined;
         const batch = [...picked, ...required.filter(choice => isExemptFromAttackPlayLimit(s, choice.cardInstanceId, choice))];
         const effectiveBatch=basicConversionPreview(s,playerId,batch);if(!effectiveBatch)return undefined;
         if (!cardsCanPlayInAuthoredBatch(effectiveBatch, batch.map(choice => choice.cardInstanceId)) || !sasakiAppendBatchAllowed(effectiveBatch, playerId, batch)) return undefined;
@@ -10700,7 +10817,7 @@ function regularAttackPlan(s: GameState, playerId: string, required: PlayCardAct
   const baselineAllowance = Math.max(0, allowance - optional);
   const maximum = (sources: PlayCardAction[][]) => {
     for (let size = Math.min(baselineAllowance, sources.length); size > 0; size--) {
-      if (find(size, [], 0, sources)) return size;
+      if (find(size, [], 0, sources,false)) return size;
     }
     return 0;
   };
@@ -14738,6 +14855,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     return;
   }
 
+  if(String(effect.type).startsWith('kariya_')){resolveKariyaEffect(s,ctx,effect);return;}
   if(String(effect.type).startsWith('reines_')){resolveReinesEffect(s,ctx,effect);return;}
   if(String(effect.type).startsWith('shirou_meal_')){
     const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId),src=mealSource(s,ctx.controllerId,a.id);
@@ -17944,6 +18062,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       });
       attachCarmillaNurseryRestartHistory(s,ctx,carmillaHistory);
       closeParticipantEffectDefeatAfterNativeRestart(s);
+      settleKariyaRestartPreparation(s);
       break;
     }
     case KIREI_ASCENSION_DEFEAT_EFFECT: {
@@ -18540,6 +18659,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         const preEntry = preEntryEngagedPlayerIds(s, from, destination);
         const retained=effect.retainOriginalTerrain===true&&from&&from!==destination?ownedTerrainBase(s,mover.id,from):undefined;
         const ownVoluntary = mover.id===ctx.controllerId && isVoluntaryAbilityUse(a);
+        if (ownVoluntary && kariyaOwnTurnMovementLocked(s,mover.id,destination as LocationId))reject('movement_locked','Nemesis cannot voluntarily leave Kariya battlefield on own turn');
         if (ownVoluntary && goredolfOwnTurnMovementLocked(s,mover.id)) reject('movement_locked','Resolve forbids moving during your own turn');
         const consentApplies = !rocket && movers.length === 1 && (ownVoluntary || mover.id !== ctx.controllerId) &&
           bitenPaymentTransactions.has(s);
@@ -20265,7 +20385,7 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
   // Reject malformed nested decision records before any reader dereferences them.
   const paymentParent=s.abilityRuntime?.pendingDecision?.sharedAttackPayment?.previousDecision;
   if(paymentParent!==undefined&&!hasPendingDecisionReadShape(paymentParent))return false;
-  if(!validMealHistory(s)||!validReinesHistory(s))return false;
+  if(!validMealHistory(s)||!validReinesHistory(s)||!validKariyaHistory(s))return false;
   if(!validColdStorageForRestore(s,d=>d.target.id===AMAKUSA_ENTRY_TARGET&&validBitenPaymentDecision(s,d)))return false;
   if(!validParvatiTrishulaHistory(s,d=>validBitenPaymentDecision(s,d))||!validParvatiDrawHistory(s)||!validParvatiAroundHistory(s))return false;
   if(!validLionKingRemovalHistory(s)||!validLionKingBlessingHistory(s))return false;
@@ -29871,6 +29991,7 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
     settleFujinoPainAfterBattle(s, r.pendingBattleTerminalEvent);
   }
   rememberTrustedBattleResultSnapshot(r, event);
+  settleKariyaOutcome(s,event);
   for (const p of vajraWinners(s,event)) appendProcessedKey(r.processedEvents,vajraWinKey(event.id,p));
   if (event.type==='after_controller_loses_battle' && event.playerId) {
     const actor=event.playerId;
@@ -31147,6 +31268,11 @@ function projectPlayerTokens(s: GameState, playerId: PlayerId, viewerId: PlayerI
     viewerId,
     effectDefeated,
   ) ?? [])];
+  const kariyaOwners=s.players.filter(p=>p.masterCardId===KARIYA_MASTER&&kariyaNemesis(s,p.id)===playerId);
+  if(kariyaOwners.length)tokens.push({id:'kariya.nemesis',labelZh:'宿敌',stacks:kariyaOwners.length,tone:'debuff',visibility:'public',
+    cleanup:'manual',relatedPlayerIds:kariyaOwners.map(p=>p.id),summaryZh:'间桐雁夜（'+kariyaOwners.map(p=>p.seat+'号').join('、')+'）的宿敌'});
+  if(kariyaSource(s,playerId,KARIYA_COLLAPSE,'kariya.collapse'))tokens.push({id:'kariya.collapse',labelZh:'崩坏',stacks:1,tone:'neutral',
+    visibility:'public',cleanup:'while_source_active',summaryZh:'准备阶段强制随机展示一张牌；攻击本轮+3'});
   const india = currentIndiaCycle(s);
   if (india?.controllerId === playerId && india.age >= 1 && s.players.some(p => p.id === playerId && p.status === 'active') &&
       !tokens.some(t => t.id === 'peperoncino.india.size')) {

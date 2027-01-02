@@ -9,7 +9,10 @@ import { restoreTrustedAuthoringFixtureSession } from '../trusted-authoring-fixt
 const archive=JSON.parse(readFileSync('data/authoring/masters/master.goredolf.json','utf8'));
 const warning='goredolf.warning';
 function battle(win: boolean, mode: "battle"|"advance"="battle", ascended=false) {
-  const room=createMatchSession({seed:20261221,humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});
+  // Preserve the actual successful historical roster for this synthetic trusted fixture.
+  const room=createMatchSession({seed:20261221,humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],preserveRosterOrder:true,
+    startingMasterIds:['master.dan','master.chaos','master.caules','master.fou','master.celenike','master.sion','master.rani'],
+    startingServantIds:['servant.nero','servant.jeanne','servant.arash','servant.ryouma','servant.lionking','servant.skadi','servant.tomoe']});
   const s=room.state;
   const original=s.abilityRuntime!.pack;
   const loaded=loadAuthoringJson({...archive,cards:[archive.cards[1],archive.cards[2],archive.cards[3]]});

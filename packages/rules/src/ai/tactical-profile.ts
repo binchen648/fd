@@ -1,3 +1,4 @@
+import {KARIYA_MASTER,isKariyaAbility} from '../ability/kariya-contract';
 import {REINES_MASTER,isReinesAbility} from '../ability/reines-contract';
 import {MEAL_MASTER,MEAL_PROCUREMENT,MEAL_MENU,isMealAbility} from '../ability/shirou-meal-contract';
 import {COLD_MASTER,COLD_SOURCE,COLD_REVEAL,COLD_STORE,isColdStorageAbility} from '../ability/shishigou-cold-storage';
@@ -169,6 +170,12 @@ export function buildTacticalProfile(character:ExecutableCharacterDefinition,
       }
       if (character.kind==='master') {
         if (id.startsWith('command-spell.')) continue;
+        if(character.id===KARIYA_MASTER&&isKariyaAbility(ability,key)){
+          if(id==='kariya.worm')mark('mana',id);
+          if(id==='kariya.nemesis')mark('scoring',id);
+          if(id==='kariya.collapse'||id==='kariya.reactor'||id==='kariya.reactor-join')mark('power',id);
+          if(id==='kariya.reactor-move')mark('mobility',id);
+        }
         if(character.id===REINES_MASTER&&isReinesAbility(ability,key)){
           if(id==='reines.alchemist')mark('provision',id);
           if(id==='reines.slash')mark('extraAttack',id);

@@ -1,3 +1,4 @@
+import {kariyaOwnTurnMovementLocked,kariyaStepTax} from '../ability/kariya-abilities';
 import { goredolfOwnTurnMovementLocked } from '../ability/goredolf-round-commitment';
 import { hasSakuraCorruptedChalice } from '../ability/sakura-master';
 import { appendDoNativeLog } from '../do-incremental-capture';
@@ -115,7 +116,7 @@ export function movePlayer(state: GameState, input: MovePlayerInput, funding?:Am
     return failure(state, "not_in_action_phase");
   }
 
-  if (input.movementKind === 'normal' && goredolfOwnTurnMovementLocked(state,player.id)) return failure(state,'movement_locked');
+  if (input.movementKind === 'normal' && (goredolfOwnTurnMovementLocked(state,player.id)||kariyaOwnTurnMovementLocked(state,player.id,input.to))) return failure(state,'movement_locked');
   if (rulerSealMovementLocked(state, player.id)) return failure(state, "movement_locked");
   const closedLocations = (state as GameState & { modeState?: { closedLocations?: unknown } }).modeState?.closedLocations;
   if (Array.isArray(closedLocations) && closedLocations.includes(input.to)) return failure(state, "movement_locked");
@@ -140,7 +141,7 @@ export function movePlayer(state: GameState, input: MovePlayerInput, funding?:Am
   if(entry&&!entry.affordable)return failure(state,'insufficient_command_seals');
   const departureDiscount=input.movementKind==="normal"&&player.locationId==="magic_workshop"&&
     input.to!==player.locationId&&hasKuzukiOutsiderWorkshopSource(state,player.id)?1:0;
-  const ordinaryManaSpent=input.movementKind==="normal"?Math.max(0,calculateMovementCost(state,path)-departureDiscount):0;
+  const ordinaryManaSpent=input.movementKind==="normal"?Math.max(0,calculateMovementCost(state,path)-departureDiscount+kariyaStepTax(state,player.id)*Math.max(0,path.length-1)):0;
   const eventEntryManaSpent=neutralIntimidationEntryFee(state,player.id,player.locationId,input.to);
   const manaSpent=hasSakuraCorruptedChalice(state,player.id)?0:ordinaryManaSpent+eventEntryManaSpent;
 

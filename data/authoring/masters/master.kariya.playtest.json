@@ -1,0 +1,475 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "master_skill_card_archive",
+  "id": "master.kariya",
+  "name": "间桐雁夜",
+  "class": "Master",
+  "sourcePolicy": {
+    "note": "Five original images. Native Kariya contracts, physical nemesis identity, collapse round-scoped physical growth, and shared payment/movement/attack boundaries; user-confirmed this-round +3 per real grant; no cross-round growth."
+  },
+  "cards": [
+    {
+      "id": "master.kariya.skill.s1",
+      "name": "刻印虫",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.kariya"
+      },
+      "printedText": "刻印虫-当你部署于魔术工房时额外增加2点魔力。当你进行常规移动时，每一步将额外消耗1点魔力。",
+      "cardFace": {
+        "typeLabel": "御主能力",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "kariya.worm",
+          "kind": "passive",
+          "printedClause": "刻印虫-当你部署于魔术工房时额外增加2点魔力。当你进行常规移动时，每一步将额外消耗1点魔力。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "kariya_worm"
+            }
+          ],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/间桐雁夜.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kariya/00.png",
+        "imageIndex": 0,
+        "imageSha256": "fcdd57b6d8d121a8d2cb8fb571a462df3e7c1b40c8b2f0c0dbb7d15208d59c1e",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.kariya.skill.s2",
+      "name": "虚妄梦境",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.kariya"
+      },
+      "printedText": "虚妄梦境-在游戏开始时，你右边的玩家将成为你的【宿敌】。",
+      "cardFace": {
+        "typeLabel": "御主能力",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "kariya.assign",
+          "kind": "forced_trigger",
+          "printedClause": "虚妄梦境-在游戏开始时，你右边的玩家将成为你的【宿敌】。",
+          "activation": {
+            "trigger": "game_start"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "kariya_assign"
+            }
+          ],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/间桐雁夜.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kariya/00.png",
+        "imageIndex": 0,
+        "imageSha256": "fcdd57b6d8d121a8d2cb8fb571a462df3e7c1b40c8b2f0c0dbb7d15208d59c1e",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.kariya.skill.s3",
+      "name": "宿敌",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.kariya"
+      },
+      "printedText": "你不能于自己回合从间桐雁夜所在的战场上离开。\n间桐雁夜与你战斗时将威力-2。当间桐雁夜战胜你时，其获得3点战果。\n当你在游戏中被淘汰时，间桐雁夜获得4点战果并【崩坏】。",
+      "cardFace": {
+        "typeLabel": "御主能力",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "kariya.nemesis",
+          "kind": "passive",
+          "printedClause": "你不能于自己回合从间桐雁夜所在的战场上离开。\n间桐雁夜与你战斗时将威力-2。当间桐雁夜战胜你时，其获得3点战果。\n当你在游戏中被淘汰时，间桐雁夜获得4点战果并【崩坏】。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "kariya_nemesis"
+            }
+          ],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/间桐雁夜.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kariya/01.png",
+        "imageIndex": 1,
+        "imageSha256": "5dab0b8e7a0f4f2608fa60dde44bef2fea04694efbadfb27761ca123a2510fce",
+        "reviewedAgainstImage": true
+      },
+      "initialPlacement": "outside_game"
+    },
+    {
+      "id": "master.kariya.skill.s4",
+      "name": "崩坏",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.kariya"
+      },
+      "printedText": "准备阶段：将你技能区的牌与手牌混洗之后，随机抽取一张牌并展示。若该牌是攻击牌，则你本回合必须在常规出牌时将其打出（可以暗置）且该牌获得“此牌获得+3威力”。\n该效果具有强制性。",
+      "cardFace": {
+        "typeLabel": "御主能力",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "kariya.collapse",
+          "kind": "forced_trigger",
+          "printedClause": "准备阶段：将你技能区的牌与手牌混洗之后，随机抽取一张牌并展示。若该牌是攻击牌，则你本回合必须在常规出牌时将其打出（可以暗置）且该牌获得“此牌获得+3威力”。\n该效果具有强制性。",
+          "activation": {
+            "trigger": "phase_changed",
+            "phase": "preparation"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "kariya_collapse"
+            }
+          ],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/间桐雁夜.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kariya/02.png",
+        "imageIndex": 2,
+        "imageSha256": "63b10d8bd00df29770198762377aa3a5de34f9736c110e96952360e39245ab95",
+        "reviewedAgainstImage": true
+      },
+      "initialPlacement": "outside_game"
+    },
+    {
+      "id": "master.kariya.command-spell",
+      "name": "令咒",
+      "cardType": "command_spell",
+      "owner": {
+        "type": "master",
+        "id": "master.kariya"
+      },
+      "printedText": "行动阶段：获得4魔力\n行动阶段：总威力+2,如果你本回合每赢得一场战斗，获得2战果\n行动阶段：从新都或深山町移动至任意位置，无视交战状态",
+      "cardFace": {
+        "cost": 0,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "command-spell.gain-mana",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：获得4魔力",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "effects": [
+            {
+              "type": "adjust_mana",
+              "amount": 4
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "command-spell.power-victory",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：总威力+2,如果你本回合每赢得一场战斗，获得2战果",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "creates": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "operation": "add",
+                "aggregate": "total",
+                "scope": {
+                  "subject": "controller"
+                },
+                "amount": 2,
+                "duration": "this_round"
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "record_master_directive",
+              "directive": "command_spell_victory_vp"
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "command-spell.free-move",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：从新都或深山町移动至任意位置，无视交战状态",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "targets": [
+            {
+              "id": "destination",
+              "type": "location",
+              "count": 1,
+              "constraints": [
+                {
+                  "type": "any_enabled_location"
+                },
+                {
+                  "type": "from_location_in",
+                  "locationIds": [
+                    "shinto",
+                    "miyama_town"
+                  ]
+                },
+                {
+                  "type": "ignore_engagement"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_player",
+              "to": "destination"
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/间桐雁夜.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kariya/03.png",
+        "imageIndex": 3,
+        "imageSha256": "43ffdece04beeb490a9a837ba582e6c38c4a00a0e7e411f9904c7fb85a6fb094",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.kariya.skill.ascension",
+      "name": "人体反应堆",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.kariya"
+      },
+      "printedText": "你的基础牌的魔力消耗+3且威力+4。\n行动阶段：如果你已【崩坏】，你可花费4点魔力将牌堆顶的那张牌加入攻击。\n战斗阶段：如果你在【魔术工房】，你可以移动至宿敌所在的战场。",
+      "cardFace": {
+        "typeLabel": "御主能力",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "kariya.reactor",
+          "kind": "passive",
+          "printedClause": "你的基础牌的魔力消耗+3且威力+4。\n行动阶段：如果你已【崩坏】，你可花费4点魔力将牌堆顶的那张牌加入攻击。\n战斗阶段：如果你在【魔术工房】，你可以移动至宿敌所在的战场。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "kariya_reactor"
+            }
+          ],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "kariya.reactor-join",
+          "kind": "phase_action",
+          "printedClause": "你的基础牌的魔力消耗+3且威力+4。\n行动阶段：如果你已【崩坏】，你可花费4点魔力将牌堆顶的那张牌加入攻击。\n战斗阶段：如果你在【魔术工房】，你可以移动至宿敌所在的战场。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [
+            {
+              "type": "pay_mana",
+              "amount": 4
+            }
+          ],
+          "effects": [
+            {
+              "type": "kariya_join"
+            }
+          ],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "kariya.reactor-move",
+          "kind": "phase_action",
+          "printedClause": "你的基础牌的魔力消耗+3且威力+4。\n行动阶段：如果你已【崩坏】，你可花费4点魔力将牌堆顶的那张牌加入攻击。\n战斗阶段：如果你在【魔术工房】，你可以移动至宿敌所在的战场。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "kariya_move"
+            }
+          ],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/间桐雁夜.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kariya/04.png",
+        "imageIndex": 4,
+        "imageSha256": "df65bba18f0a4eb9eac30b88ed657d0e75aa3391ee62ae1f06fedb271362d5c9",
+        "reviewedAgainstImage": true
+      },
+      "initialPlacement": "outside_game",
+      "ascensionSkill": true
+    }
+  ]
+}
