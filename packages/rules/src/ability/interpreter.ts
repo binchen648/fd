@@ -1,5 +1,5 @@
-import {KADOC,KADOC_SOURCE,KADOC_ASCENSION,KADOC_EFFECT,KADOC_OPEN,KADOC_WIN,KADOC_QUICK,isKadocCandidate,isKadocAbility,isKadocRussia} from './kadoc-contract';
-import {kadocSource,kadocQuickSource,KADOC_EXPAND_TARGET,beginKadocExpansion,chooseKadocExpansion,validKadocExpansionDecision,validKadocHistory} from './kadoc-native';
+import {KADOC,KADOC_SOURCE,KADOC_ASCENSION,KADOC_EFFECT,KADOC_OPEN,KADOC_WIN,KADOC_QUICK,KADOC_FROZEN,isKadocCandidate,isKadocAbility,isKadocRussia} from './kadoc-contract';
+import {kadocSource,kadocQuickSource,KADOC_EXPAND_TARGET,beginKadocExpansion,chooseKadocExpansion,validKadocExpansionDecision,validKadocHistory,KADOC_QUICK_TARGET,kadocQuickDecision,validKadocQuickDecision,chooseKadocQuick,settleKadocFrozenMana,beginKadocQuickDecision,publicKadocReceipt,lastKadocExpansion} from './kadoc-native';
 import { RANI_SITUATION_TARGET, validRaniSituationDecision, chooseRaniSituation, RANI_PREDICTION_TARGET, validRaniPredictionDecision, chooseRaniPrediction, beginRaniPredictions, RANI_MARKER, RANI_RESEARCH, isRaniNativeMarker, RANI_EVENT_TARGET, validRaniEventDecision, chooseRaniEvent } from './rani-native';
 import {resolveStandardRoundEnd} from '../core/elimination-resolver';
 import {withStartingAlienElimination} from './starting-alien-god';
@@ -5115,7 +5115,15 @@ export function announceEventPlacementReveal(s:GameState,index:number,ordinaryPo
    if(placed)announceEventPlacementReveal(s,s.eventPlacements.indexOf(placed));
  }
  if(!blankEarthIsCurrent(s)&&p.eventCardId===PERMAFROST_EMPIRE.id&&!isClosedBattlefield(s,moonEventEffectLocation(s,p.locationId))) settlePermafrostEntryMana(s,p);
- if(p.eventCardId!==DIVINE_OCEAN.id&&p.eventCardId!==PERMAFROST_EMPIRE.id){
+ if(p.eventCardId===KADOC_FROZEN){
+   p.publicRevealId??=nextId(s,'public-event-reveal:'+s.round.roundNumber);
+   const key='russia.frozen_land.reveal:'+p.publicRevealId;
+   if(!doHasProcessedEvent(r.processedEvents,key)){
+     appendProcessedKey(r.processedEvents,key);
+     for(const recipient of s.players)settleNeutralFirstEntryManaForPlacement(s,p,recipient.id);
+   }
+ }
+ if(p.eventCardId!==KADOC_FROZEN&&p.eventCardId!==DIVINE_OCEAN.id&&p.eventCardId!==PERMAFROST_EMPIRE.id){
    for(const recipient of s.players){
      if(recipient.status==='active'&&recipient.locationId)settleNeutralFirstEntryManaForPlacement(s,p,recipient.id);
    }
@@ -12007,6 +12015,7 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
       return validAshwatthamaCurseDecision(s, pending, (st, id) => Boolean(cardTextSuppressionSource(st, id)))
         ? [{ type: 'choose_target', decisionId: pending.id, candidates: ashwatthamaCurseLiveCandidates(s, pending.controllerId), min: pending.min, max: pending.max }]
         : [];
+    if(pending.target.id===KADOC_QUICK_TARGET)return validKadocQuickDecision(s,pending)?[{type:'choose_target',decisionId:pending.id,candidates:[...pending.candidates],min:1,max:1}]:[];
     if(pending.target.id===KADOC_EXPAND_TARGET)return validKadocExpansionDecision(s,pending)?[{type:'choose_target',decisionId:pending.id,candidates:[...pending.candidates],min:0,max:1}]:[];
     if(pending.target.id===RANI_EVENT_TARGET)return validRaniEventDecision(s,pending)?[{type:'choose_target',decisionId:pending.id,candidates:[...pending.candidates],min:1,max:1}]:[];
     if(pending.target.id===RANI_PREDICTION_TARGET)return validRaniPredictionDecision(s,pending)?[{type:'choose_target',decisionId:pending.id,candidates:[...pending.candidates],min:1,max:1}]:[];
@@ -15048,6 +15057,11 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if(kadocSource(s,actor)?.instanceId!==src.instanceId||!ctx.event||
         (a.id===KADOC_OPEN?ctx.event.id!==MATCH_START_EVENT_ID:!trustedBattleOutcome(s,ctx.event,actor,'win')))reject('invalid_source','Unauthorized Kadoc expansion trigger');
       beginKadocExpansion(s,ctx,entries=>pickRandom(s,entries,entries.length));
+    }else if(a.id===KADOC_QUICK){
+      if(kadocQuickSource(s,actor)?.instanceId!==src.instanceId||s.round.activePhase!=='action')reject('invalid_source','Invalid Kadoc quick expansion');
+      const d=kadocQuickDecision(s,ctx,nextId(s,'kadoc-quick'));
+      if(d)beginKadocQuickDecision(s,d);
+      else {const p=player(s,actor);commitVictoryPoints(s,{playerId:p.id,after:p.vp+5,semantic:'ability',sourceCardId:src.instanceId,abilityId:a.id,controllerId:p.id});}
     }else if(a.id==='kadoc.insecurity'){
       const p=player(s,actor);
       if(ctx.event?.type==='round_end'&&p.locationId==='magic_workshop'&&kadocSource(s,actor)?.instanceId===src.instanceId)
@@ -21826,6 +21840,7 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
   if (decision.target.id === MORIARTY_DETACH_TARGET) return validMoriartyDetachDecision(s, decision, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
   if (decision.target.id === MORIARTY_PEN_TARGET) return validMoriartyPenDecision(s, decision, moriartyPenHasPrintedPower,(st, id) => Boolean(cardTextSuppressionSource(st, id)));
   if (decision.target.id === ASHWATTHAMA_CURSE_TARGET) return validAshwatthamaCurseDecision(s, decision, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
+  if(decision.target.id===KADOC_QUICK_TARGET)return validKadocQuickDecision(s,decision);
   if(decision.target.id===KADOC_EXPAND_TARGET)return validKadocExpansionDecision(s,decision);
   if(decision.target.id===RANI_EVENT_TARGET)return validRaniEventDecision(s,decision);
   if(decision.target.id===RANI_PREDICTION_TARGET)return validRaniPredictionDecision(s,decision);
@@ -30181,6 +30196,7 @@ function settleNeutralFirstEntryManaForPlacement(s: GameState, placement: GameSt
   if (isClosedBattlefield(s, origin) || !sameBattlefield(s, recipient.locationId, origin) || !eventAffectsPlayer(s, placement, recipient.id)) return;
   if (placement.eventCardId === DIVINE_OCEAN.id) { settleOceanEntry(s, recipient.id); return; }
   if (placement.eventCardId === PERMAFROST_EMPIRE.id) { settlePermafrostEntryMana(s, placement, recipient.id); return; }
+  if(placement.eventCardId===KADOC_FROZEN){settleKadocFrozenMana(s,placement,recipient.id);return;}
   const r = runtime(s);
   const card = r.pack.eventRules?.[placement.eventCardId];
   if (card?.cardType !== 'event' || card.mode !== 'automatic') return;
@@ -32038,6 +32054,8 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
   const { revealSource } = audience;
   const recentHandReveal = lastHandReveal(s);
   if (recentHandReveal) view.lastHandReveal = recentHandReveal;
+  const expansionReveal=lastKadocExpansion(s);
+  if(expansionReveal)view.lastKadocExpansion=expansionReveal;
   for (const c of s.cards) {
     const access = audience.read(c);
     if (!access) continue;
@@ -33127,6 +33145,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         }
         break;
       }
+      if(d.target.id===KADOC_QUICK_TARGET){const index=chooseKadocQuick(s,d,selected);if(index===undefined)reject('illegal_target','Invalid Kadoc quick expansion choice');announceEventPlacementReveal(s,index);break;}
       if(d.target.id===KADOC_EXPAND_TARGET){if(!chooseKadocExpansion(s,d,selected,entries=>pickRandom(s,entries,entries.length)))reject('illegal_target','Invalid Kadoc expansion choice');break;}
       if(d.target.id===RANI_EVENT_TARGET){if(!chooseRaniEvent(s,d,selected))reject('illegal_target','Invalid Rani event choice');break;}
       if(d.target.id===RANI_PREDICTION_TARGET){if(!chooseRaniPrediction(s,d,selected))reject('illegal_target','Invalid Rani prophecy choice');break;}
@@ -35979,7 +35998,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     copyBattlefieldAttackOfferServerAuthority(copy, s);
     copyBattleCloseDrawPlayServerAuthority(copy, s);
     return { ok: true, view: projectAbilityState(s, playerId),
-      events: runtime(s).events.slice(before).filter(e => e.type!==KIREI_INTEL_RECEIPT && e.type!==COLD_RECEIPT && (!e.visibility || e.visibility === playerId)).map(({ visibility: _, ...e }) => e),
+      events: runtime(s).events.slice(before).filter(e => e.type!==KIREI_INTEL_RECEIPT && e.type!==COLD_RECEIPT && (!e.visibility || e.visibility === playerId)).flatMap(e=>{const safe=publicKadocReceipt(e);return safe?[safe]:[];}).map(({ visibility: _, ...e }) => e),
       calculations: runtime(s).calculations.slice(beforeCalculations).filter(c => c.controllerId === playerId).flatMap(c => c.lines) };
   } catch (error) {
     if (isSharePaymentPrompt(error) && continuation && txn && completeShareTransaction(txn)) {

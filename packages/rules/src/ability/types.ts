@@ -1094,6 +1094,8 @@ export interface AbilityPlayerView {
   /** Derived in MatchSession, never persisted or accepted from the client. */
   boardLocations?: import('../projection/board-locations').ProjectedBoardLocations;
   lastHandReveal?: { round: number; controllerId: PlayerId; cards: RevealedHandCard[] };
+  /** Last true public event-deck sample; never exposes native choice tokens or deck order. */
+  lastKadocExpansion?: { actor: PlayerId; round: number; attempt: number; eventIds: string[] };
   /** Current authorized player-deck bottom faces; viewer-only, never durable. */
   privateDeckBottoms?: Array<{ playerId: PlayerId; cardInstanceId: string }>;
   terrainSlots?: Record<string,{bonuses:number[];occupants:Array<string|null>}>;

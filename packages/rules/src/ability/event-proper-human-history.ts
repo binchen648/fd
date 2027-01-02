@@ -1,3 +1,4 @@
+import {isKadocRussia} from './kadoc-contract';
 import { isBorrowedEvent, markBorrowedEvent } from './borrowed-event-identity';
 import { ALIEN_GOD_MASTER, registeredAlienGod } from './olga-olive-branch';
 import { isLostbeltEventId } from '../core/alien-lostbelt-event-pile';
@@ -15,6 +16,7 @@ export function properHumanHistoryTotalPower(state: GameState, playerId: string)
   if (target?.masterCardId === ALIEN_GOD_MASTER && registeredAlienGod(state)) return -7;
   // The original Peperoncino Master card explicitly assigns him to the Indian Lostbelt.
   if (target?.masterCardId === 'master.peperoncino' && state.abilityRuntime?.pack.characters?.['master.peperoncino']?.kind === 'master') return -7;
+  if(target?.masterCardId==='master.kadoc'&&state.abilityRuntime?.pack.characters?.['master.kadoc']?.kind==='master')return -7;
   return 0;
 }
 
@@ -32,7 +34,7 @@ export function revealProperHumanHistoryOrdinaryEvent(
   if (runtime.abilityUsage[key] === round) return;
   const candidates = listEventRuleCandidates(state, runtime.pack, ['event_deck']);
   const candidate = candidates.find(row => {
-    if (!row.eventSetIds.includes(ordinaryPoolId) || isLostbeltEventId(row.eventCardId)) return false;
+    if ((!row.eventSetIds.includes(ordinaryPoolId)&&!isKadocRussia(row.eventCardId)) || isLostbeltEventId(row.eventCardId)) return false;
     return runtime.pack.eventCatalog?.[row.eventCardId]?.applicableLocations?.some(location =>
       (location === 'deep_mountain' ? 'miyama_town' : location === 'new_capital' ? 'shinto' : location) === source.locationId);
   });

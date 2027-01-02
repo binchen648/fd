@@ -1,3 +1,4 @@
+import {resolveCardImageUrl} from '../../state/fd-asset-registry';
 import {originText,powerReason} from './battle-explanation';
 import { PseudoVp, pseudoVpHint, VpCrestSvg } from './PseudoVp';
 import { V3RyuunosukeSealArt } from './V3RyuunosukeSealArt';
@@ -2768,6 +2769,10 @@ function V3SessionTableInner({
               </button>
             );
           })()}
+          {projection.match?.view.lastKadocExpansion && <section aria-label="俄罗斯扩张公开展示" style={{display:'flex',alignItems:'center',gap:4}}>
+            <small>俄罗斯扩张</small>
+            {projection.match.view.lastKadocExpansion.eventIds.map((id,index)=><FdImage key={id+':'+index} src={resolveCardImageUrl({definitionId:id,cardType:'event'})} alt={id} style={{width:40,objectFit:'contain'}}/>)}
+          </section>}
           <V3EventDiscard
             cardIds={projection.match?.zones?.find(z => z.id === 'event_discard')?.cardIds ?? []}
             cardsById={vm.cardsById}
