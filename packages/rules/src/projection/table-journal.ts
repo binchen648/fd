@@ -24,9 +24,12 @@ type AbilityJournalFact = {
   outcome?: InternalResolutionNode['effectOutcome'];
   players?: string[];
   cards?: string[];
+  moves?: {player:string;from:string;to:string;pawn:'phantom'|'body'}[];
+  closures?: {player:string;card:string;name?:string}[];
   closedCards?: { instanceId: string; cardName: string }[];
   locations?: string[];
   defeatedPlayers?: string[];
+  immunePlayers?: string[];
   zeroedPlayers?: string[];
   rulerTransferCount?: number;
   privateAbility?: 'caren_cloth' | 'amor_love' | 'alice_tesla_mana' | 'facedown_activation_forbidden';
@@ -179,6 +182,16 @@ export function publicTableJournal(
     !!e.sourceCardId&&publicNow(e.sourceCardId)&&physical(e.sourceCardId)?.controllerPlayerId===e.controllerId&&!!committedResourceEffect(e);
   const revealed=(source:string,ability:string)=>events.some(e=>e.type==='source_card_revealed'&&e.sourceCardId===source&&
     e.abilityId===ability&&(e.visibility===undefined||e.visibility==='public'));
+  const paidImmunity=(e:SafeEvent)=>!!e.playerId &&
+    (e.type==='paid_effect_defeat_immunity'||e.type==='carmilla_bloodbath_paid') &&
+    runtime.effectDefeatImmunityRoundByPlayer?.[e.playerId]===state.round.roundNumber &&
+    e.details?.round===String(state.round.roundNumber);
+  // The resulting guard is public. Never upgrade the identity of a previously private response.
+  for (const e of events) {
+    if (!paidImmunity(e) || e.playerId!==actor || (e.visibility && e.visibility!=='public')) continue;
+    if (privateCommand || !e.sourceCardId || !previous.beforePublicCardIds.has(e.sourceCardId) || !publicNow(e.sourceCardId))
+      facts.push({kind:'resolution',actor,players:[actor],immunePlayers:[actor],outcome:'applied'});
+  }
   const publicConsequence=(e:SafeEvent)=>{
     if (attributed(e)) return true;
     if (isClose(e)) return Boolean(e.cardInstanceId && previous.beforePublicCardIds.has(e.cardInstanceId));
@@ -280,9 +293,10 @@ export function publicTableJournal(
     const power=committedRoundPowerEffect(e);
     const terrain=committedTerrainEffect(e);
     const defeat=committedEffectDefeat(state,e);
+    const immunity=paidImmunity(e) && !privateCommand && previous.beforePublicCardIds.has(c.instanceId);
     const zeroed=e.type==='amor_surrender_power_zeroed' && c.definitionId==='servant.amor.skill.sc-amor-3' &&
       a.id==='sc-amor-3.total-surrender' && !!e.battlefieldId;
-    if (!moved && !closed && !resource && !power && !terrain && !defeat && !zeroed) continue;
+    if (!moved && !closed && !resource && !power && !terrain && !defeat && !immunity && !zeroed) continue;
     // This event does not carry a matching terminal node ID. Never pin an
     // aggregate numeric effect onto one of several proven distinct activations.
     if (multipleTerminals.has(keyed(c.instanceId,a.id))) continue;
@@ -296,17 +310,27 @@ export function publicTableJournal(
       seenAffected.add(id);
       row.outcome='applied';
     }
-    if (resource) {
+    if (moved && e.details?.fromLocationId && e.details.locationId)
+      (row.moves??=[]).push({player:e.playerId,from:e.details.fromLocationId,to:e.details.locationId,
+        pawn:e.details.pawn==='phantom'?'phantom':'body'});
+    if (moved || closed || resource || defeat || immunity || power || terrain || zeroed) {
       // add() required an authorized, publicly visible source at this exact dispatch.
       if (['attack_area','field','skill','discard'].includes(c.zone) && !runtime.cardState[c.instanceId]?.temporaryAttack) {
         row.publicSourceName=runtime.pack.cards[c.definitionId]!.name;
         row.sourceOwnerPlayerId=c.ownerPlayerId;
       }
+    }
+    if (resource) {
       (row.deltas ??= []).push({player:resource.player,amount:resource.amount,
         ...(resource.resource==='victory_points' ? {} : {resource:resource.resource})});
     }
     // The receipt proves a card already public when it was closed, even if it has since returned to a private skill zone.
-    if (closed && e.cardInstanceId) row.cards = [...new Set([...(row.cards ?? []),e.cardInstanceId])];
+    if (closed && e.cardInstanceId) {
+      row.cards = [...new Set([...(row.cards ?? []),e.cardInstanceId])];
+      const target=physical(e.cardInstanceId);
+      const name=target && publicNow(target.instanceId) ? runtime.pack.cards[target.definitionId]?.name : undefined;
+      (row.closures??=[]).push({player:e.playerId,card:e.cardInstanceId,...(name?{name}:{})});
+    }
     const volunteerClose = committedPublicVolunteerSkillClose(e, previous.beforePublicCardIds);
     if (volunteerClose && !row.outcome) row.outcome = 'applied';
     if (volunteerClose?.cardName && !row.closedCards?.some(card => card.instanceId === volunteerClose.cardInstanceId)) {
@@ -314,6 +338,7 @@ export function publicTableJournal(
     }
     if (power) (row.deltas ??= []).push(power);
     if (terrain) (row.deltas ??= []).push(terrain);
+    if (immunity) row.immunePlayers=[...new Set([...(row.immunePlayers??[]),e.playerId])];
     if (defeat) row.defeatedPlayers=[...new Set([...(row.defeatedPlayers??[]),defeat.player])];
     if (zeroed) row.zeroedPlayers=[...new Set([...(row.zeroedPlayers??[]),e.playerId])];
     const place = defeat?.location ?? e.battlefieldId ?? e.details?.locationId;

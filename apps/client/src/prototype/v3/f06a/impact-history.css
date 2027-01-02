@@ -1,0 +1,28 @@
+.v3-impact-picker,.v3-impact-now summary,.v3-impact-boundary {
+  color:#efd198; font-size:13px; padding:7px 9px;
+}
+.v3-impact-picker {display:flex; align-items:center; gap:10px}
+.v3-impact-picker select {
+  min-width:0; flex:1; background:#111e32; color:#f5e6bf;
+  border:1px solid #bb985866; border-radius:6px; padding:7px; font:inherit;
+}
+.v3-impact-now {
+  background:linear-gradient(110deg,#20375399,#101c2c44);
+  border-radius:8px; margin:0 6px; font-size:13px; overflow-wrap:anywhere;
+}
+.v3-impact-now summary {cursor:pointer}
+.v3-impact-now>div {padding:5px 9px; border-top:1px solid #bedbff1c}
+.v3-impact-now strong {color:#a5eafa}
+.v3-impact-now [data-tone=debuff] strong {color:#ffb6ad}
+.v3-impact-now small {margin-left:8px; color:#c7c1ae}
+.v3-impact-now p {margin:0; padding:3px 8px; line-height:1.5; color:#c3d3e6}
+.v3-impact-boundary {list-style:none; text-align:center; background:#edbb5010}
+
+.v3-impact-residual {
+  display:grid; gap:3px; width:100%; padding:7px 10px; text-align:left;
+  border:0; border-inline-start:2px solid #dcb770; color:#cedaeb; font:inherit;
+  background:linear-gradient(100deg,#cd9b4421,transparent); cursor:pointer;
+}
+.v3-impact-residual span {font-size:12px;line-height:1.5}
+.v3-impact-residual:hover,.v3-impact-residual:focus-visible {background-color:#35537366}
+.v3-impact-residual:focus-visible {outline:2px solid #ffe397;outline-offset:-2px}

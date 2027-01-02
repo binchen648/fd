@@ -1,3 +1,4 @@
+import {explainBattle,originText,powerReason} from '../battle-explanation';
 import type { MatchClientState, MatchSessionLogEntry } from '@fd/rules/match-session';
 import { locationAwards } from '../BoardSlots';
 import { facedownActivationNotice } from '../facedown-activation-notice';
@@ -97,10 +98,13 @@ export function automaticJournalRows(log: MatchSessionLogEntry, ctx: JournalCont
     const owner = knownRefs([f.sourceOwnerPlayerId],ctx.playerLabelById)[0];
     const sourceTitle = typeof projectedName==='string' && projectedName && projectedName.length<=128 &&
       !/[\u0000-\u001f\u007f-\u009f]/.test(projectedName) ? (owner ? owner.label+'的' : '')+'《'+projectedName+'》' : '';
-    const title = sourceTitle ? sourceTitle+' · ' : '';
-    const identity = {id:'automatic:'+f.id,receiptId:log.id,round:log.round,phase:log.phase,
+    const controller=source.kind==='ability' && sourceTitle
+      ? knownRefs([f.sourceControllerPlayerId],ctx.playerLabelById)[0] : undefined;
+    const control = controller && owner && controller.id!==owner.id ? controller.label+'控制 · ' : '';
+    const title = sourceTitle ? control+sourceTitle+' · ' : '';
+    const identity = {effectControllerId:controller?.id,id:'automatic:'+f.id,receiptId:log.id,round:log.round,phase:log.phase,
       actorLabel:actor.label,actorPlayerId:actor.id,privateOnly:f.audience === 'owner',
-      participantIds:knownRefs([...(title?[f.sourceOwnerPlayerId]:[]),...list(f.affectedPlayerIds)],ctx.playerLabelById).map(p=>p.id)};
+      participantIds:knownRefs([...(title?[f.sourceOwnerPlayerId]:[]),controller?.id,...list(f.affectedPlayerIds)],ctx.playerLabelById).map(p=>p.id)};
     let row: Row | undefined;
     if (change.kind === 'resource') {
       const {before,after,delta,resource} = change;
@@ -163,7 +167,7 @@ export function automaticJournalRows(log: MatchSessionLogEntry, ctx: JournalCont
     }
     if (!row) return [];
     ids.add(f.id);
-    return [row];
+    return [{...row,impactIds:knownRefs(list(f.affectedPlayerIds),ctx.playerLabelById).map(p=>p.id)}];
   });
 }
 
@@ -216,7 +220,7 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
       if (kind==='waver_investigation_topdeck') {
         const targets=players(list(f.players));
         if(f.count!==1 || targets.length!==1) return [];
-        return [{...identity,type:'ability_waver_investigation_topdeck',category:'ability',targets,
+        return [{...identity,impactIds:targets.map(p=>p.id),type:'ability_waver_investigation_topdeck',category:'ability',targets,
           message:'韦伯发动《调查》，将'+targets[0]!.label+'的 1 张手牌放回其牌库顶'}];
       }
       if (kind==='cold_storage_card_removed') {
@@ -235,12 +239,13 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
       if (kind==='cards_exchanged') {
         const targets=players(list(f.players));
         if (f.count!==1 || targets.length!==2 || targets[0]?.id!==actor.id || targets[1]?.id===actor.id) return [];
-        return [{...identity,type:'ability_cards_exchanged',category:'ability',targets:[targets[1]!],message:'交换 1 张牌'}];
+        return [{...identity,impactIds:targets.map(p=>p.id),impactBySeat:{[targets[1]!.id]:actor.label+'与你交换了 1 张牌'},
+          type:'ability_cards_exchanged',category:'ability',targets:[targets[1]!],message:'交换 1 张牌'}];
       }
       if (kind==='ruler_seal_spent') {
         const targets=players(list(f.players));
         if (targets.length!==1) return [];
-        return [{...identity,type:'ability_ruler_seal_spent',category:'ability',targets,
+        return [{...identity,impactIds:targets.map(p=>p.id),type:'ability_ruler_seal_spent',category:'ability',targets,
           message:'耗用 1 枚裁决者令咒 · 涉及 '+targets[0]!.label}];
       }
       if (kind==='random_hand_discard') {
@@ -251,7 +256,7 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
         const message=target.id===actor.id
           ? `随机弃置了《${cardName}》${source}`
           : `使 ${target.label} 随机弃置了《${cardName}》${source}`;
-        return [{...identity,type:'ability_random_hand_discard',category:'ability',
+        return [{...identity,impactIds:[target.id],type:'ability_random_hand_discard',category:'ability',
           ...(target.id===actor.id?{}:{targets:[target]}),message}];
       }
       if (kind==='reaction_counter_changed') {
@@ -259,7 +264,7 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
         if (changes.length!==1 || !changes[0] || typeof changes[0]!=='object') return [];
         const {player,resource,amount:delta}=changes[0] as Record<string,unknown>;
         if (player!==actor.id || resource!=='reaction' || typeof delta!=='number' || !Number.isSafeInteger(delta) || delta===0) return [];
-        return [{...identity,type:'passive_reaction_counter_changed',category:'ability',
+        return [{...identity,impactIds:[actor.id],type:'passive_reaction_counter_changed',category:'ability',
           message:'【反应】 '+amount(delta)}];
       }
       if (!verb) return [];
@@ -280,25 +285,35 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
       if (f.privateAbility==='opponent_category_banned') {
         const category=f.bannedCategory==='seal' ? '令咒' : f.bannedCategory==='np' ? '宝具' : f.bannedCategory==='copy' ? '复制牌' : undefined;
         const sourceLabel=typeof f.publicSourceName==='string' ? '《'+f.publicSourceName+'》' : '技能';
+        // expiresAtRound is an exclusive boundary. Keep the receipt tied to its original round.
+        const period=Number.isSafeInteger(log.round) && log.round>0 && f.expiresAtRound===log.round+1
+          ? '第 '+log.round+' 回合' : '';
         return privateWho && category ? [{...identity,privateOnly:true,type:'ability_resolution',category:'ability',
-          targets:[privateWho],message:sourceLabel+'限制你本回合使用'+category}] : [];
+          personalNotice:{recipient:privateWho.id,restrictionId:'aura.benkei.forbid_'+f.bannedCategory,
+            text:actor.label+' · '+sourceLabel+' · '+period+'你不能使用'+category},
+          targets:[privateWho],message:sourceLabel+' · '+period+'你不能使用'+category}] : [];
       }
       if (f.privateAbility==='skill_turned_face_down') {
         const sourceLabel=typeof f.publicSourceName==='string' ? '《'+f.publicSourceName+'》' : '技能';
         return privateWho ? [{...identity,privateOnly:true,type:'ability_resolution',category:'ability',
+          personalNotice:{recipient:privateWho.id,text:actor.label+' · '+sourceLabel+'使你的一张技能牌暗置'},
           targets:[privateWho],message:sourceLabel+'使你的'+(typeof f.affectedCardName==='string' ? '《'+f.affectedCardName+'》' : '技能牌')+'暗置（牌面仅自己可见）'}] : [];
       }
+      // ownerTableJournal is visible to the acting seat only, never to the named target.
+      const ownerNotice = (text:string) => ({recipient:actor.id,text});
       if (f.privateAbility==='caren_cloth') {
         const change=list(f.deltas).find((d): d is {player:string;amount:number;resource:'power'} =>
           !!d&&typeof d==='object'&&'player' in d&&d.player===privateWho?.id&&'resource' in d&&d.resource==='power'&&
           'amount' in d&&typeof d.amount==='number'&&Number.isSafeInteger(d.amount)&&d.amount!==0);
         return privateWho&&change ? [{...identity,privateOnly:true,type:'ability_resolution',category:'ability',
+          personalNotice:ownerNotice('《抹大拉的圣骸布》 · '+privateWho.label+' 合计威力 '+amount(change.amount)),
           targets:[privateWho],message:'《抹大拉的圣骸布》私密结算 · '+privateWho.label+' 合计威力 '+amount(change.amount)}] : [];
       }
       if (f.privateAbility==='amor_love') {
         const count=f.rulerTransferCount;
         return privateWho&&typeof count==='number'&&Number.isSafeInteger(count)&&count>0 ?
           [{...identity,privateOnly:true,type:'ability_resolution',category:'ability',targets:[privateWho],
+            personalNotice:ownerNotice('主之爱 · '+privateWho.label+'获得 '+count+' 枚裁决者令咒'),
             message:'主之爱私密结算 · '+privateWho.label+'获得 '+count+' 枚裁决者令咒'}] : [];
       }
       if (f.privateAbility==='alice_tesla_mana') {
@@ -309,6 +324,7 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
             ? [{player,amount:w.amount}] : [];
         });
         return changes.length ? [{...identity,privateOnly:true,type:'ability_resolution',category:'ability',
+          personalNotice:ownerNotice('《人类神话·雷电降临》 · '+changes.map(c=>c.player.label+' 魔力 '+amount(c.amount)).join('、')),
           targets:changes.map(c=>c.player),message:'《人类神话·雷电降临》私密结算 · '+
             changes.map(c=>c.player.label+' 魔力 '+amount(c.amount)).join('、')}] : [];
       }
@@ -326,6 +342,14 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
       const affectedCards = [...new Set(list(f.cards))].flatMap(id=>publicFace(ctx,id) ?? []);
       const locations = places(list(f.locations));
       const abilityChanges:NonNullable<Row['abilityChanges']>=[];
+      const impacts=new Set(players([...list(f.affectedPlayerIds),...list(f.defeatedPlayers),
+        ...list(f.immunePlayers),...list(f.zeroedPlayers)]).map(p=>p.id));
+      const bySeat = new Map<string,string[]>();
+      const note = (id:string, text:string) => {
+        const parts=bySeat.get(id) ?? [];
+        parts.push(text);
+        bySeat.set(id,parts);
+      };
       const lines = list(f.deltas).flatMap(d=>{
         if (!d || typeof d !== 'object') return [];
         const {player,amount:n,resource}=d as Record<string,unknown>;
@@ -333,11 +357,35 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
         const label = resource === 'mana' ? '魔力' : resource==='command_seals' ? '令咒' : resource==='terrain' ? '地利' : resource==='power' ? '合计威力' : resource==='vp' ? '战果' : resource === undefined ? '技能战果' : undefined;
         if(who && (resource==='mana'||resource==='vp') && typeof n==='number' && Number.isSafeInteger(n) && n!==0)
           abilityChanges.push({player:who.id,resource,amount:n,label:name||'能力'});
+        if (who && label && typeof n==='number' && Number.isSafeInteger(n) && n!==0) {
+          impacts.add(who.id);
+          note(who.id,label+' '+amount(n));
+        }
         return who && label && typeof n==='number' && Number.isSafeInteger(n) && n!==0 ? [who.label+' '+label+' '+amount(n)] : [];
       });
 
+      for (const move of list(f.moves)) {
+        if (!move || typeof move!=='object') continue;
+        const {player,from,to,pawn}=move as Record<string,unknown>;
+        const who=targets.find(t=>t.id===player);
+        const [origin,destination]=places([from,to]);
+        if (!who || !origin || !destination || origin.id===destination.id || (pawn!=='body' && pawn!=='phantom')) continue;
+        impacts.add(who.id);
+        note(who.id,(pawn==='phantom'?'你的分身':'你')+'从'+origin.label+'移至'+destination.label);
+        lines.push(who.label+(pawn==='phantom'?'的分身':'')+'从'+origin.label+'移至'+destination.label);
+      }
+      const closedIds=new Set(list(f.cards));
+      const closedById=new Map<string,{id:string;label:string;name?:string}>();
+      for(const close of list(f.closures)){
+        if(!close || typeof close!=='object')continue;
+        const {card,player,name:printed}=close as Record<string,unknown>;
+        const who=targets.find(t=>t.id===player);
+        if(!who || typeof card!=='string' || !closedIds.has(card))continue;
+        const name=typeof printed==='string' && printed.length<=128 && !/[\u0000-\u001f\u007f-\u009f]/.test(printed) ? printed : undefined;
+        closedById.set(card,{id:who.id,label:who.label,name});
+        impacts.add(who.id);
+      }
       if (kind==='resolution') {
-        const closedIds=new Set(list(f.cards));
         const named=new Set<string>();
         for (const value of list(f.closedCards)) {
           if (!value || typeof value!=='object') continue;
@@ -345,23 +393,45 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
           if (typeof instanceId!=='string' || !closedIds.has(instanceId) || named.has(instanceId) ||
               typeof cardName!=='string' || !cardName || cardName.length>128 || /[\u0000-\u001f\u007f-\u009f]/.test(cardName)) continue;
           named.add(instanceId);
+          if (!closedById.has(instanceId) && targets.length===1) impacts.add(targets[0]!.id);
+          const subject=closedById.get(instanceId);
+          if(subject) note(subject.id,'你的《'+cardName+'》被关闭');
+          closedById.delete(instanceId);
           lines.push('关闭《'+cardName+'》');
         }
       }
 
-      const defeated = players(list(f.defeatedPlayers)).map(p=>p.label);
-      if (defeated.length) lines.push(defeated.join('、')+' 受到效果败北');
-      const zeroed=players(list(f.zeroedPlayers)).map(p=>p.label);
-      if (zeroed.length) lines.push('全然降服 · '+zeroed.join('、')+' 合计威力降至 0');
+      for(const {id,label,name} of closedById.values()){
+        note(id,'你的'+(name?'《'+name+'》':'一张牌')+'被关闭');
+        lines.push(label+'的'+(name?'《'+name+'》':'一张牌')+'被关闭');
+      }
+      const immune=players(list(f.immunePlayers));
+      for(const who of immune) note(who.id,'你本回合无视败北（原记录保留）');
+      if (immune.length) lines.push(immune.map(p=>p.label).join('、')+' 本回合无视败北（原记录保留）');
+      const defeated = players(list(f.defeatedPlayers));
+      for (const who of defeated) note(who.id,'受到效果败北');
+      if (defeated.length) lines.push(defeated.map(p=>p.label).join('、')+' 受到效果败北');
+      const zeroed=players(list(f.zeroedPlayers));
+      for (const who of zeroed) note(who.id,'合计威力降至 0（全然降服）');
+      if (zeroed.length) lines.push('全然降服 · '+zeroed.map(p=>p.label).join('、')+' 合计威力降至 0');
       const transfers=f.rulerTransferCount;
       if (typeof transfers==='number'&&Number.isSafeInteger(transfers)&&transfers>0)
         lines.push('主之爱 · 已转移 '+transfers+' 枚裁决者令咒');
-      const details = [...targets,...locations].map(x=>x.label).concat(affectedCards.map(c=>'《'+c.name+'》'));
+      const details = [...targets,...locations].map(x=>x.label).concat(
+        list(f.closures).length || list(f.closedCards).length ? [] : affectedCards.map(c=>'《'+c.name+'》'));
+      const origin=owner && owner.id!==actor.id && frozenName
+        ? actor.label+(kind==='passive'||kind==='trigger'?'触发':'使用')+name
+        : owner?.id===actor.id && frozenName ? name : actor.label+' · '+name;
+      // Resistance describes the whole resolution. Do not assign it to any particular target.
+      const context=[origin];
+      if (result && (f.outcome==='partial' || f.outcome==='blocked')) context.push(result);
+      const impactSummary=lines.length ? [...context,...lines].join(' · ') : undefined;
+      const impactBySeat=Object.fromEntries([...bySeat].map(([id,parts])=>[id,[...context,...parts].join(' · ')]));
       const message = [verb+name+number, details.length ? '涉及 '+details.join('、') : '', f.outcome==='no_change' && lines.length ? '' : result,...lines].filter(Boolean).join(' · ');
-      return [{...identity, message, sourceCard, targets, locations, affectedCards,
+      return [{...identity, impactSummary, impactBySeat, impactIds:[...impacts], message, sourceCard, targets, locations, affectedCards,
         ...(abilityChanges.length?{abilityChanges}:{}),
         presentationOnly:kind==='activation' && !f.outcome && !lines.length && !targets.length && !affectedCards.length,
-        participantIds:players([...(owner&&(frozenName||sourceCard)?[owner.id]:[]),...list(f.affectedPlayerIds)]).map(p=>p.id),
+        participantIds:players([...impacts,...list(f.defeatedPlayers),...list(f.zeroedPlayers),...(owner&&(frozenName||sourceCard)?[owner.id]:[]),...list(f.affectedPlayerIds)]).map(p=>p.id),
         settledNodes:list(f.nodes).filter((v):v is string=>typeof v==='string'),
         type:played ? 'play_public' : kind==='passive' || kind==='trigger' ? 'passive_triggered' : 'ability_'+kind,
         category:played ? 'action' : f.outcome==='blocked' || f.outcome==='partial' ? 'exception' : 'ability'}];
@@ -374,6 +444,9 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
     return [
       ...(battle.powers ? [{...base,participantIds,id:log.id+':power',type:'battle_power',category:'battle' as const,locations:[battle.place],
         message:battle.place.label+' · 战力对比 · '+battle.powers}] : []),
+      ...battle.explanations.map(({player,reason,details})=>({...base,participantIds:[player.id],
+        id:log.id+':reason:'+player.id,type:'battle_reason',category:'battle' as const,locations:[battle.place],targets:[player],
+        message:[battle.place.label,player.label,reason,...details].filter(Boolean).join(' · ')})),
       ...(battle.winning ? [{...base,participantIds,id:log.id,type:log.type,category:'battle' as const,targets:battle.winners,locations:[battle.place],
         message:battle.place.label+' · '+battle.winning}] : []),
     ];
@@ -472,7 +545,20 @@ export function journalBattle(log:MatchSessionLogEntry,labels:{players:JournalCo
     comparisons.push({player:part.playerId,value:parts+part.effectivePower});
     return [actor+' '+parts+part.effectivePower];
   });
-  return {place,winners,winning,participantIds,comparisons,powers:powers.join('　/　')};
+  const explanations=knownRefs([...new Set([...participantIds,...list(p.excludedPlayerIds),...list(p.presenceConcealmentDefeatedPlayerIds)])],labels.players).flatMap(player=>{
+    const {reason,notes}=explainBattle(p,player.id);
+    const part=Array.isArray(p.participantBreakdowns)?p.participantBreakdowns.find(row=>row?.playerId===player.id):undefined;
+    const details=[...notes];
+    const omission=originText(part?.terrainOmittedBy);
+    if(omission) details.push(omission+' · 地利不计入合计威力');
+    if(Array.isArray(part?.modifiers)) for(const m of part.modifiers){
+      if(typeof m?.label!=='string'||!Number.isFinite(m.value))continue;
+      details.push(powerReason(m)+' '+amount(m.value));
+      if(originText(m.origin)&&typeof m.origin?.clause==='string')details.push(m.origin.clause);
+    }
+    return reason||details.length?[{player,reason,details}]:[];
+  });
+  return {place,winners,winning,participantIds,comparisons,explanations,powers:powers.join('　/　')};
 }
 
 export function journalAwardRows(log:MatchSessionLogEntry, labels:{players:JournalContext['playerLabelById'];locations:JournalContext['locationLabelById']}) {

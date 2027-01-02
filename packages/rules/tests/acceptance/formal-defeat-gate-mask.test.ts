@@ -143,6 +143,9 @@ it('preserves both effective receipts for two distinct formal sources, without n
   for(const viewer of ['p2','p1','spectator:multiple-defeats']) {
     const player=m.getClientProjection(viewer).view.players.find(p=>p.id==='p2')!;
     expect(player.effectDefeated).toBe(true);
+    expect(player.tokens?.find(t=>t.id==='status.effect_defeat')).toMatchObject({
+      defeatLayers:2,summaryZh:expect.stringContaining('2 层'),
+    });
     expect((player.tokens??[]).filter(t=>t.id==='status.effect_defeat')).toEqual([expect.objectContaining({tone:'debuff',stacks:1})]);
   }
 });

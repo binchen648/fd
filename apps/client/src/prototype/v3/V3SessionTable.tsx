@@ -1,9 +1,10 @@
+import {originText,powerReason} from './battle-explanation';
 import { PseudoVp, pseudoVpHint, VpCrestSvg } from './PseudoVp';
 import { V3RyuunosukeSealArt } from './V3RyuunosukeSealArt';
 import { sionExperienceCues, type SionExperienceCue } from '../../state/sion-training-display';
 import { resolveGrailCeremony } from './grail/grail-victory';
 import { V3GrailReplayButton, V3GrailVictoryOverlay } from './grail/V3GrailVictoryOverlay';
-import { formatSixCategoryPowerBreakdown, modifierLabel } from './effect-labels';
+import { formatSixCategoryPowerBreakdown } from './effect-labels';
 import { BroadcastStrip, settlementText } from './BroadcastStrip';
 import { useJournalHistory } from './f06a/useJournalHistory';
 import { JournalTicker } from './f06a/JournalTicker';
@@ -2355,7 +2356,7 @@ function V3SessionTableInner({
           totalModifier: bd?.totalModifier,
           effectivePower: bd?.effectivePower,
           modifiers: bd?.modifiers?.map((m) => ({
-            label: modifierLabel(m.displayLabel ?? m.label, m.source),
+            label: powerReason(m),
             value: m.value,
           })),
           effectDefeated: Boolean(p.effectDefeated),
@@ -3011,7 +3012,7 @@ function V3SessionTableInner({
       {/* 2. Center 4-Location Real Board (Deploy / Move Directly on Map!) */}
       <main className="v3-battlefield-stage" aria-label="真实对局中央战场">
         {projection.match && <div className="v3-stage-presentation">
-          <JournalTicker key={visualScope} match={projection.match} frame={presentationFrame}
+          <JournalTicker key={visualScope} viewerPlayerId={isSpectator ? undefined : projection.viewer.playerId} match={projection.match} frame={presentationFrame}
             rows={f06aTraceableLogs} recentEffects={recentEffects} turn={turnHint || '当前对局进度'} players={playerLabelById} locations={locationLabelById}
             aiPlayers={projection.seats.filter(seat=>seat.controller==='ai').flatMap(seat=>seat.playerId?[seat.playerId]:[])}
             opening={freshDeal && initialScope.current===visualScope && !isSpectator && f06cResetNonce===0}
@@ -3687,6 +3688,8 @@ function V3SessionTableInner({
                 <V3ActionLogTrace
                   key={JSON.stringify([visualScope, journalHistory?.generation])}
                   viewerPlayerId={isSpectator ? undefined : projection.viewer.playerId}
+                  residualCards={fixture.cards}
+                  impactPlayers={fixture.players.map(p=>({id:p.id,label:playerLabelById.get(p.id)!,tokens:p.tokens}))}
                   logs={f06aTraceableLogs}
                   passiveLogs={f06aPassiveLogs}
                   recentEffects={recentEffects}
@@ -4859,12 +4862,13 @@ function V3SessionTableInner({
                         ))}
                       </div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, fontSize: 12, color: '#e2e8f0', marginTop: 8 }}>
+                        {bd.terrainOmittedBy && <span className="v3-token-chip is-neutral">{originText(bd.terrainOmittedBy)} · 地利不计入合计威力</span>}
                         {bd.modifiers.length === 0 ? (
                           <span>{bd.totalModifier === 0 ? '无阶段修正' : '暂无修正明细'}</span>
                         ) : (
                           bd.modifiers.map((m, idx) => (
                             <span key={idx} className="v3-token-chip is-neutral">
-                              {modifierLabel(m.displayLabel ?? m.label, m.source)} {m.value >= 0 ? `+${m.value}` : m.value}
+                              {powerReason(m)} {m.value >= 0 ? `+${m.value}` : m.value}
                             </span>
                           ))
                         )}

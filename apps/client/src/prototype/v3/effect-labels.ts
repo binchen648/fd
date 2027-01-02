@@ -39,6 +39,24 @@ export function modifierLabel(label: string, source?: string) {
   return reversed ? name + '（反转）' : name;
 }
 
+const fields=(x:unknown):Record<string,unknown>=>x && typeof x==='object'?x as Record<string,unknown>:{};
+function display(x:unknown){
+  return typeof x==='string' && x.trim() && x.length<=512 && !/[\u0000-\u001f]/.test(x) ? x.trim() : '';
+}
+export function originText(raw:unknown){
+  const {name,controllerSeat}=fields(raw);
+  const title=display(name);
+  if (!title) return '';
+  const seat=typeof controllerSeat==='number' && Number.isSafeInteger(controllerSeat)?'P'+controllerSeat+' · ':'';
+  return seat+(title==='玩家能力'?title:'《'+title+'》');
+}
+export function powerReason(m:{origin?:unknown;setTo?:unknown;label:string;source?:string;displayLabel?:string}){
+  const label=modifierLabel(m.displayLabel??m.label,m.source);
+  const origin=originText(m.origin);
+  const title=origin?(origin+(m.label.endsWith('.reversed')?'（反转）':'')):label;
+  return title+(Number.isFinite(m.setTo)?' · 设为 '+m.setTo:'');
+}
+
 export type PowerBreakdownCategoryKey =
   | 'base'
   | 'terrain'
@@ -72,9 +90,12 @@ export interface PowerBreakdownInput {
   basePower: number;
   totalModifier: number;
   effectivePower: number;
+  terrainOmittedBy?: unknown;
   modifiers: readonly {
     source?: string;
     label: string;
+    origin?: unknown;
+    setTo?: number;
     displayLabel?: string;
     value: number;
   }[];
@@ -144,7 +165,7 @@ export function formatSixCategoryPowerBreakdown(
 
   for (const m of bd.modifiers) {
     const category = classifyPowerModifierCategory(m.label, m.source, m.displayLabel);
-    const displayText = sanitizeDetailSegment(modifierLabel(m.displayLabel ?? m.label, m.source));
+    const displayText = sanitizeDetailSegment(powerReason(m));
     buckets.get(category)!.push({
       label: displayText,
       value: m.value,
@@ -175,6 +196,10 @@ export function formatSixCategoryPowerBreakdown(
   const detailLines: string[] = [`基础威力 ${bd.basePower}`];
   for (const cat of categories) {
     if (cat.key === 'base') continue;
+    if (cat.key==='terrain' && originText(bd.terrainOmittedBy) && cat.items.length===0) {
+      detailLines.push('地利未计入 · '+originText(bd.terrainOmittedBy));
+      continue;
+    }
     if (cat.key === 'terrain' && options?.terrainExcluded && cat.items.length === 0) {
       detailLines.push('地利 0（当前未计入）');
       continue;

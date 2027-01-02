@@ -297,6 +297,7 @@ it('reports the committed one-card exchange without naming either card', () => {
     .filter(row => row.type === 'ability_cards_exchanged');
   expect(rows).toHaveLength(1);
   expect(rows[0]).toMatchObject({ actorPlayerId:'p1', message:'交换 1 张牌' });
+  expect(rows[0].impactBySeat?.p2).toBe('甲与你交换了 1 张牌');
   expect(rows[0]?.affectedCards ?? []).toEqual([]);
 });
 
@@ -528,4 +529,254 @@ it('reports a public temporary departure once from its former location without e
   {...fact,id:'bad-actor',playerId:'unknown'},{...fact,id:'bad-affected',affectedPlayerIds:['p2']},
   {...fact,id:'bad-card',sourceCardName:'private'},
  ]})).filter(row=>row.type==='automatic_board_departure')).toEqual([]);
+});
+
+it('explains stronger excluded players before announcing the winner and keeps clauses in the journal',()=>{
+  const battle=entry('result','battle_resolved',{battlefieldId:'shinto',winnerPlayerIds:['p2'],
+    excludedPlayerIds:['p1'],verdicts:[{playerId:'p1',kind:'defeat',sources:[
+      {name:'公开技能',controllerSeat:2,clause:'赋予目标败北。'},{name:'玩家能力'}]},
+      {playerId:'p2',kind:'defeat',sources:[{name:'错误归因'}]}],
+    participantBreakdowns:[{playerId:'p1',effectivePower:19,terrainOmittedBy:{name:'归家之路'},
+      modifiers:[{source:'skill',label:'private.raw',origin:{name:'公开修正'},setTo:0,value:-1}]},
+      {playerId:'p2',effectivePower:4}]});
+  const rows=read(battle);
+  const beats=readBeats({logs:[battle]} as MatchClientState,[battle],
+    {players:ctx.playerLabelById,locations:ctx.locationLabelById},rows);
+  expect(beats.map(b=>b.kind)).toEqual(['power','phase','winner']);
+  const own=readBeats(match([battle],2),[battle],
+    {players:ctx.playerLabelById,locations:ctx.locationLabelById,viewerPlayerId:'p1'},rows);
+  expect(own[1]).toMatchObject({personalImpact:true,title:'新都 · 你的判定'});
+  expect(own[1].text).toContain('不参与最高威力比较');
+  expect(own[2].winnerPlayers).toEqual(['p2']);
+  expect(beats[1].text).toContain('2 层');
+  expect(beats[1].text).toContain('P2 · 《公开技能》');
+  const speech=journalSpeech(rows);
+  expect(speech).toContain('赋予目标败北。');
+  expect(speech).toContain('《归家之路》 · 地利不计入');
+  expect(speech).toContain('设为 0');
+  expect(speech).not.toMatch(/错误归因|private.raw/);
+});
+
+it('separates received effects from acting, private owners and round boundaries',()=>{
+  const logs=read(entry('effects','dispatch_ok',{tableJournal:[
+    {kind:'resolution',actor:'p1',source:'s',sourceOwnerPlayerId:'p1',deltas:[{player:'p2',resource:'power',amount:-2}]},
+    {kind:'resolution',actor:'p2',immunePlayers:['p2'],outcome:'applied'},
+  ]}),entry('cleanup','automatic_settlement',{automaticFacts:[
+    {id:'dispute',audience:'public',stage:'action',playerId:'p2',affectedPlayerIds:['p2'],
+      source:{kind:'rule',id:'roche.betrayal.dispute',name:'主从争斗：赋予败北并弃置变节'},change:{kind:'cleanup',count:3}},
+    {id:'board',audience:'public',stage:'cleanup',playerId:'board',affectedPlayerIds:[],
+      source:{kind:'rule',id:'board.cleanup',name:'版图清理'},change:{kind:'cleanup',count:4}},
+  ]}),entry('end','standard_round_end_resolved',{}));
+  const legacy={id:'legacy',type:'ability_activated',message:'仅选择了目标',targetPlayerIds:['p2']};
+  const token={id:'t',tone:'buff',labelZh:'护盾',cleanup:'while_source_active',stacks:1,visibility:'public'};
+  const {container}=render(<V3ActionLogTrace logs={[...logs,legacy]} viewerPlayerId="p1" impactPlayers={[
+    {id:'p1',label:'甲',tokens:[]},{id:'p2',label:'乙',tokens:[token,{...token,id:'secret',labelZh:'秘密',visibility:'owner_only'}]}
+  ]} passiveLogs={[]} battleRecords={[]} roundSummaries={[]} freshLogIds={new Set()} onInspectCard={()=>{}} onTraceLocate={()=>{}}/>);
+  const scope=within(container);
+  const picker=scope.getByLabelText('查看玩家受到的影响');
+  fireEvent.change(picker,{target:{value:'p2'}});
+  expect(container.textContent).toContain('合计威力 -2');
+  expect(container.textContent).toContain('无视败北');
+  expect(container.textContent).toContain('主从争斗：赋予败北并弃置变节');
+  expect(container.textContent).not.toContain('版图清理');
+  expect(container.textContent).not.toContain('仅选择了目标');
+  expect(container.textContent).toContain('来源失效');
+  expect(container.textContent).not.toContain('秘密');
+  expect(container.textContent).toContain('回合结束');
+  fireEvent.change(picker,{target:{value:'p1'}});
+  expect(container.textContent).not.toContain('合计威力 -2');
+  expect(container.textContent).not.toContain('无视败北');
+});
+
+it('keeps committed effects alongside automatic facts once, without broadcasting private names',()=>{
+ const log=entry('mix','dispatch_ok',{automaticFacts:[{id:'m1',audience:'public',playerId:'p2',affectedPlayerIds:['p2'],
+   source:{kind:'rule'},change:{kind:'resource',resource:'mana',before:3,after:2,delta:-1}}],
+   tableJournal:[{kind:'resolution',actor:'p1',deltas:[{player:'p2',amount:-2,resource:'power'}]},
+    {kind:'resolution',actor:'p1',players:['p2'],privateAbility:'skill_turned_face_down',affectedCardName:'秘密卡名'}]});
+ const rows=read(log);
+ expect(rows).toHaveLength(3);
+ const labels={players:ctx.playerLabelById,locations:ctx.locationLabelById};
+ const beats=readBeats(match([log],2),[log],labels,rows);
+ expect(beats.map(b=>b.text).join()).toMatch(/魔力 -1.*合计威力 -2/);
+ expect(beats).toHaveLength(2);
+ expect(JSON.stringify(beats)).not.toMatch(/秘密卡名|暗置/);
+});
+it.each(['seal','np','copy','dark'])('only notifies the affected seat for %s without private details or replay',kind=>{
+ const log=entry('restricted','dispatch_ok',{tableJournal:[{kind:'resolution',actor:'p1',players:['p2'],
+  privateAbility:kind==='dark'?'skill_turned_face_down':'opponent_category_banned',bannedCategory:kind,
+  publicSourceName:'公开能力',affectedCardName:'秘密卡名'}]});
+ const rows=read(log);
+ const props={players:ctx.playerLabelById,locations:ctx.locationLabelById,rows,inline:true};
+ for(const viewerPlayerId of [undefined,'p1','p2']){
+  const ui=render(<JournalTicker {...props} viewerPlayerId={viewerPlayerId} match={match([action],1)}/>);
+  ui.rerender(<JournalTicker {...props} viewerPlayerId={viewerPlayerId} match={match([action,log],2)}/>);
+  if(viewerPlayerId==='p2'){
+    expect(ui.container.textContent).toContain('仅你可见');
+    expect(ui.container.textContent).toContain(({seal:'令咒',np:'宝具',copy:'复制牌',dark:'暗置'} as Record<string,string>)[kind]);
+    expect(ui.container.textContent).toContain('公开能力');
+  } else expect(ui.container.textContent).not.toContain('公开能力');
+  expect(ui.container.innerHTML).not.toContain('秘密卡名');
+  ui.unmount();
+ }
+ const loaded=render(<JournalTicker {...props} viewerPlayerId="p2" match={match([action,log],2)}/>);
+ expect(loaded.container.textContent).not.toContain('公开能力');
+ loaded.unmount();
+});
+
+it('only marks verified moved pawns and closed card owners, never other candidates',()=>{
+ const log=entry('mov','dispatch_ok',{tableJournal:[
+   {kind:'resolution',actor:'p1',players:['p1','p2'],moves:[
+     {player:'p2',from:'shinto',to:'recon',pawn:'phantom'},
+     {player:'p1',from:'shinto',to:'shinto',pawn:'body'}]},
+   {kind:'resolution',actor:'p1',players:['p2'],cards:['a'],closures:[{player:'p2',card:'a',name:'力量攻击 5'}]},
+ ]});
+ const rows=read(log);
+ expect(rows[0].message).toContain('乙的分身从新都移至侦察');
+ expect(rows[1].message).toContain('乙的《力量攻击 5》被关闭');
+ const later=adaptTraceableLogs({...ctx,cardsById:new Map(),rawLogs:[log]});
+ expect(later[1].message).toEqual(rows[1].message);
+ expect(rows.map(x=>x.impactIds)).toEqual([['p2'],['p2']]);
+ const beats=readBeats(match([log],2),[log],{players:ctx.playerLabelById,locations:ctx.locationLabelById,viewerPlayerId:'p2'},rows);
+ expect(beats.map(b=>b.title)).toEqual(['你受到影响','你受到影响']);
+});
+
+it('protects automatic effects from other seats in the personal queue',()=>{
+ const auto=entry('cross','automatic_settlement',{automaticFacts:[{id:'c',audience:'public',playerId:'p2',affectedPlayerIds:['p2'],
+   source:{kind:'ability'},sourceCardName:'黄金鹿',sourceOwnerPlayerId:'p1',sourceControllerPlayerId:'p1',
+   change:{kind:'resource',resource:'mana',before:4,after:2,delta:-2}}]});
+ const rows=read(auto);
+ const beats=(viewerPlayerId?:string)=>readBeats(match([auto],2),[auto],{players:ctx.playerLabelById,locations:ctx.locationLabelById,viewerPlayerId},rows);
+ expect(beats('p2')[0]).toMatchObject({title:'你受到影响',personalImpact:true});
+ expect(beats('p1')[0].personalImpact).toBeFalsy();
+ expect(beats()[0].personalImpact).toBeFalsy();
+});
+
+it.each(['seal','np','copy'])('shows %s restrictions once with or without a private receipt', kind => {
+  const log=entry('ban','dispatch_ok',{tableJournal:[{kind:'resolution',actor:'p1',players:['p2'],
+    privateAbility:'opponent_category_banned',bannedCategory:kind,publicSourceName:'公开能力'}]});
+  const token={id:'aura.benkei.forbid_'+kind,labelZh:'限制',summaryZh:'仁王立姿',stacks:1,tone:'debuff',
+    visibility:'public',cleanup:'expire_at_round_end',expiresAtRound:1,iconKey:'seal'};
+  for (const receipt of [false,true]) {
+    const props={players:ctx.playerLabelById,locations:ctx.locationLabelById,rows:read(action,log),inline:true,viewerPlayerId:'p2'};
+    const view=(revision:number)=> {
+      const state=match(receipt && revision===2?[action,log]:[action],revision);
+      return <JournalTicker {...props} match={{...state,view:{revision,players:[{id:'p2',tokens:revision===1?[]:[token]}]}} as MatchClientState}/>;
+    };
+    const page=render(view(1));
+    page.rerender(view(2));
+    expect(page.container.textContent).toContain(receipt?'仅你可见':'仁王立姿');
+    expect(page.container.querySelector('.fd-beat button')?.textContent).toBe('跳过');
+    page.unmount();
+  }
+});
+
+it('announces a new restriction only to its affected viewer, without replaying stable or restored state', () => {
+  const token = {id:'aura.skadi.forbid_mana',labelZh:'禁止获得魔力',summaryZh:'P1《魔境之门》 · 无法获得魔力',
+    stacks:1,tone:'debuff',visibility:'public',cleanup:'while_source_active',iconKey:'mana'};
+  const snapshot = (revision:number, blocked:boolean, restored=false) => {
+    const state = match(restored ? [action,entry('restore','replay_restored',{})] : [action],revision);
+    return {...state,view:{...state.view,players:[{id:'p2',tokens:blocked?[token]:[]}]}} as MatchClientState;
+  };
+  const props={players:ctx.playerLabelById,locations:ctx.locationLabelById,rows:read(action),inline:true};
+  for (const viewerPlayerId of ['p2','p1',undefined]) {
+    const show=(state:MatchClientState)=><JournalTicker {...props} match={state} viewerPlayerId={viewerPlayerId}/>;
+    const page=render(show(snapshot(1,false)));
+    page.rerender(show(snapshot(2,true)));
+    expect(page.container.textContent?.includes('魔境之门')).toBe(viewerPlayerId==='p2');
+    page.rerender(show(snapshot(3,true)));
+    page.rerender(show(snapshot(4,false)));
+    expect(page.container.textContent).not.toContain('魔境之门');
+    page.rerender(show(snapshot(5,true,true)));
+    expect(page.container.textContent).not.toContain('魔境之门');
+    page.unmount();
+  }
+});
+
+it('focuses a group receipt on the affected seat without dropping public history or flows',()=>{
+ const log=entry('group','dispatch_ok',{tableJournal:[{kind:'resolution',actor:'p1',players:['p1','p2'],
+   publicSourceName:'公开技能',deltas:[{player:'p1',resource:'vp',amount:2},{player:'p2',resource:'mana',amount:-1},
+     {player:'p2',resource:'command_seals',amount:-1},{player:'p2',resource:'power',amount:-3}],
+   moves:[{player:'p2',from:'shinto',to:'recon',pawn:'phantom'}],defeatedPlayers:['p2']}]});
+ const rows=read(log);
+ const beat=(viewerPlayerId?:string)=>readBeats(match([log],2),[log],
+   {players:ctx.playerLabelById,locations:ctx.locationLabelById,viewerPlayerId},rows)[0];
+ expect(beat('p2').text).toContain('甲 · 《公开技能》 · 魔力 -1 · 令咒 -1 · 合计威力 -3');
+ expect(beat('p2').text).toContain('你的分身从新都移至侦察');
+ expect(beat('p2').text).toContain('受到效果败北');
+ expect(beat('p2').text).not.toContain('战果 +2');
+ expect(beat('p2').flows).toHaveLength(2);
+ expect(beat().text).toContain('甲 战果 +2');
+ expect(rows[0].message).toContain('乙 魔力 -1');
+});
+
+it('only narrates authorized private results to the actor',()=>{
+ const log=entry('private','dispatch_ok',{tableJournal:[
+   {kind:'resolution',actor:'p1',players:['p2'],privateAbility:'caren_cloth',deltas:[{player:'p2',resource:'power',amount:-3}]},
+   {kind:'resolution',actor:'p1',players:['p2'],privateAbility:'amor_love',rulerTransferCount:2},
+   {kind:'resolution',actor:'p1',players:['p2'],privateAbility:'alice_tesla_mana',deltas:[{player:'p2',resource:'mana',amount:1}]},
+ ]});
+ const beats=(viewerPlayerId?:string)=>readBeats(match([log],2),[log],
+   {players:ctx.playerLabelById,locations:ctx.locationLabelById,viewerPlayerId},read(log));
+ expect(beats('p1').map(b=>b.text).join()).toMatch(/乙 合计威力 -3.*2 枚裁决者令咒.*乙 魔力 \+1/);
+ expect(beats('p2')).toEqual([]);
+ expect(beats()).toEqual([]);
+});
+
+it('keeps the occurrence round in restriction history without inferring an expiry for old receipts',()=>{
+ const ban=(expiresAtRound?:number)=>read({...entry('ban','dispatch_ok',{tableJournal:[{
+   kind:'resolution',actor:'p1',privateAbility:'opponent_category_banned',players:['p2'],
+   publicSourceName:'仁王立姿',bannedCategory:'seal',expiresAtRound}]}),round:3})[0];
+ expect(ban(4).message).toContain('第 3 回合');
+ expect(ban(4).message).not.toContain('本回合');
+ expect(ban().message).not.toMatch(/本回合|到期|持续至/);
+});
+
+it('retains partial resistance and distinguishes the acting seat from the original owner',()=>{
+ const log=entry('passive','dispatch_ok',{tableJournal:[{kind:'passive',actor:'p1',
+   sourceOwnerPlayerId:'p2',publicSourceName:'公开技能',outcome:'partial',
+   deltas:[{player:'p2',resource:'mana',amount:-1}]}]});
+ const rows=read(log);
+ const [beat]=readBeats(match([log],1),[log],{players:ctx.playerLabelById,locations:ctx.locationLabelById,viewerPlayerId:'p2'},rows);
+ expect(beat.text).toContain('甲触发乙的《公开技能》');
+ expect(beat.text).toContain('部分效果被抵抗');
+ expect(beat.text).toContain('魔力 -1');
+ expect(beat.text).not.toContain('转移');
+});
+
+it('identifies a distinct automatic controller and includes that seat in related history',()=>{
+ const [row]=read(entry('auto','automatic_settlement',{automaticFacts:[{id:'a',audience:'public',
+   playerId:'p2',source:{kind:'ability'},sourceCardName:'公开技能',sourceOwnerPlayerId:'p2',
+   sourceControllerPlayerId:'p1',change:{kind:'resource',resource:'mana',before:3,after:1,delta:-2}}]}));
+ expect(row.message).toContain('甲控制 · 乙的《公开技能》');
+ expect(row.participantIds).toContain('p1');
+});
+
+it('announces a confirmed public block even for a single unnumbered ability, without exposing a hidden source',()=>{
+ const e={kind:'chain_node_updated' as const,seq:2,eventId:'e',chainId:'c',nodeId:'n',actorPlayerId:'p1',
+   cardInstanceId:'s',effectOutcome:'blocked' as const,resolutionStatus:'negated' as const,targetPlayerIds:['p2']};
+ const [row]=recentJournalEffects([e],ctx);
+ expect(row.visualSpeech).toContain('效果被抵抗');
+ expect(recentJournalEffects([{...e,visibility:'owner_only'}],ctx)[0]?.visualSpeech).toBeUndefined();
+ expect(recentJournalEffects([{...e,cardInstanceId:'hidden'}],ctx)[0]?.visualSpeech).toBeUndefined();
+ expect(recentJournalEffects([e],ctx,new Set(['n']))).toHaveLength(0);
+});
+
+it('inspects only public player-bound residuals and keeps control separate from ownership',()=>{
+ const card={...face('live','公开残留'),residual:{isResidual:true,ownerPlayerId:'p1',controllerPlayerId:'p2',
+   bindingTarget:{kind:'player',playerId:'p2'},cleanupPolicy:'close_at_round_end',hasActivePhaseAbility:false}} as InspectableCard;
+ const inspected:InspectableCard[]=[];
+ const {container}=render(<V3ActionLogTrace logs={[]} viewerPlayerId="p1"
+   impactPlayers={[{id:'p1',label:'甲'},{id:'p2',label:'乙'}]}
+   residualCards={[card,{...card,instanceId:'secret',visibility:'获准查看',name:'秘密残留'},
+     {...card,instanceId:'other',name:'地点牌',residual:{...card.residual!,bindingTarget:{kind:'location',locationId:'shinto'}}}]}
+   passiveLogs={[]} battleRecords={[]} roundSummaries={[]} freshLogIds={new Set()}
+   onInspectCard={c=>inspected.push(c)} onTraceLocate={()=>{}}/>);
+ const picker=within(container).getByLabelText('查看玩家受到的影响');
+ fireEvent.change(picker,{target:{value:'p1'}});
+ expect(container.textContent).not.toContain('公开残留');
+ fireEvent.change(picker,{target:{value:'p2'}});
+ expect(container.textContent).toContain('乙控制 · 甲持有 · 回合末关闭');
+ expect(container.textContent).not.toMatch(/秘密残留|地点牌/);
+ fireEvent.click(within(container).getByRole('button',{name:'查看公开残留'}));
+ expect(inspected).toEqual([card]);
 });

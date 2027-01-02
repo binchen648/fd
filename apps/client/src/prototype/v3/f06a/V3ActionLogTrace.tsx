@@ -8,6 +8,40 @@ import type {
 } from './f06a-types';
 import { V3InlineSettlementCard } from './V3InlineSettlementCard';
 
+import { normalizeProjectedTokens, resolveResidualFourTuple, tokenValue } from '../f05b/f05b-types';
+import './impact-history.css';
+
+type ImpactPlayer = {id:string;label:string;tokens?:unknown};
+const cleanupLabels = {
+  expire_at_round_end:'回合结束时解除', while_source_active:'来源失效时解除',
+  manual:'按能力条件移除', permanent:'持续生效',
+};
+
+function CurrentEffects({player,viewer}: {player:ImpactPlayer;viewer?:string}) {
+  const visible=normalizeProjectedTokens(player.tokens)?.filter(t=>t.visibility==='public'||player.id===viewer);
+  return <details className="v3-impact-now" open>
+    <summary>当前状态 · {visible?.length ?? '—'}</summary>
+    {visible?.map(t=><div key={t.id} data-tone={t.tone}>
+      <strong>{t.labelZh}{tokenValue(t)}</strong>
+      <small>{t.cleanup==='expire_at_round_end' && t.expiresAtRound!==undefined
+        ? '第 '+t.expiresAtRound+' 回合结束时解除' : cleanupLabels[t.cleanup]}</small>
+      {t.summaryZh && <p>{t.summaryZh}</p>}
+    </div>)}
+    {!visible?.length && <p>{visible?'暂无可见状态':'未提供当前状态'}</p>}
+  </details>;
+}
+
+function received(entry:F06ATraceableLogEntry,id:string) {
+  if (entry.presentationOnly || (entry.type==='automatic_draw' && entry.silent)) return false;
+  if (entry.impactIds?.includes(id)) return true;
+  if (entry.privateOnly && entry.targets?.some(target=>target.id===id)) return true;
+  if (entry.type==='battle_scored'||entry.type==='recon_reward_scored') return entry.actorPlayerId===id;
+  if (entry.type==='battle_reason'||entry.type==='battle_resolved'||entry.type==='battle_power')
+    return entry.participantIds?.includes(id);
+  // Legacy target selection alone does not prove an effect was applied.
+  return false;
+}
+
 type TraceHandlers = {
   onInspectCard: (card: InspectableCard) => void;
   onTraceLocate: (target: { locationId?: string; playerId?: string }) => void;
@@ -84,6 +118,8 @@ const TraceRow = memo(function TraceRow({ entry, fresh, related, onInspectCard, 
  */
 export const V3ActionLogTrace = memo(function V3ActionLogTrace({
   logs,
+  impactPlayers,
+  residualCards,
   viewerPlayerId,
   passiveLogs,
   recentEffects = NO_EFFECTS,
@@ -93,6 +129,8 @@ export const V3ActionLogTrace = memo(function V3ActionLogTrace({
   onInspectCard,
   onTraceLocate,
 }: {
+  impactPlayers?: readonly ImpactPlayer[];
+  residualCards?: readonly InspectableCard[];
   viewerPlayerId?: string;
   logs: readonly F06ATraceableLogEntry[];
   recentEffects?: readonly F06ATraceableLogEntry[];
@@ -117,14 +155,20 @@ export const V3ActionLogTrace = memo(function V3ActionLogTrace({
   }, [roundFilter, roundSummaries]);
 
   const [mine, setMine] = useState(false);
-  const mineOnly = mine && !!viewerPlayerId;
+  const [subject,setSubject]=useState('');
+  const selected=impactPlayers?.find(p=>p.id===subject);
+  const boundCards=selected && residualCards?.filter(card=>card.visibility==='公开' &&
+    card.residual?.isResidual && card.residual.bindingTarget.kind==='player' &&
+    card.residual.bindingTarget.playerId===selected.id);
+  const mineOnly = !selected && mine && !!viewerPlayerId;
   const filteredBattles = useMemo(() => {
+    if (selected) return [];
     const records = mineOnly
       ? battleRecords.filter(b => b.participants.some(p => p.playerId === viewerPlayerId))
       : battleRecords;
     if (roundFilter === 'all') return [...records].reverse();
     return records.filter((b) => b.round === roundFilter).reverse();
-  }, [battleRecords, roundFilter, mineOnly, viewerPlayerId]);
+  }, [battleRecords, roundFilter, mineOnly, viewerPlayerId, selected]);
 
   const filteredLogs = useMemo(() => {
     const list =
@@ -144,9 +188,11 @@ export const V3ActionLogTrace = memo(function V3ActionLogTrace({
   const [category, setCategory] = useState<JournalCategory | 'all'>('all');
   const accepts = (entry: F06ATraceableLogEntry) =>
     (category === 'all' || category === entry.category) && (!mineOnly || relatesTo(entry, viewerPlayerId));
-  const recent = roundFilter === 'all' ? recentEffects.filter(accepts) : [];
-  const history = filteredLogs.filter(accepts);
-  const passives = passiveLogs.filter(entry => !entry.receiptId && (roundFilter === 'all' || entry.round === roundFilter) && accepts(entry));
+  const recent = !selected && roundFilter === 'all' ? recentEffects.filter(accepts) : [];
+  const history = filteredLogs.filter(entry=>accepts(entry) && (!selected || received(entry,selected.id) ||
+    entry.type==='standard_round_end_resolved' || entry.type==='round_restarted'));
+  const boundaries={standard_round_end_resolved:'回合结束 · 本回合限定效果到期',round_restarted:'回合重开 · 原战斗已取消'};
+  const passives = passiveLogs.filter(entry => !selected && !entry.receiptId && (roundFilter === 'all' || entry.round === roundFilter) && accepts(entry));
   const showBattles = category === 'all' || category === 'battle';
 
   const [pageLimit, setPageLimit] = useState(JOURNAL_PAGE_SIZE);
@@ -156,7 +202,9 @@ export const V3ActionLogTrace = memo(function V3ActionLogTrace({
   const shownTotal = shownHistory.length + shownRecent.length;
   const total = history.length + (recentOpen ? recent.length : 0);
   const row = (entry: F06ATraceableLogEntry) => (
-    <TraceRow key={entry.id} entry={entry} related={relatesTo(entry, viewerPlayerId)} fresh={freshLogIds.has(entry.id)}
+    selected && (entry.type==='standard_round_end_resolved'||entry.type==='round_restarted')
+      ? <li key={entry.id} className="v3-impact-boundary">R{entry.round ?? '—'} · {boundaries[entry.type]}</li>
+      : <TraceRow key={entry.id} entry={entry} related={relatesTo(entry, viewerPlayerId)} fresh={freshLogIds.has(entry.id)}
       onInspectCard={onInspectCard} onTraceLocate={onTraceLocate} />
   );
   const selectRound = (round: number | 'all') => {
@@ -191,7 +239,7 @@ export const V3ActionLogTrace = memo(function V3ActionLogTrace({
             </button>
           ))}
         </div>
-        {!mineOnly && activeSummary && (
+        {!selected && !mineOnly && activeSummary && (
           <button
             type="button"
             className="v3-f06a-summary-toggle"
@@ -203,7 +251,29 @@ export const V3ActionLogTrace = memo(function V3ActionLogTrace({
         )}
       </div>
 
-      {viewerPlayerId && (
+      {!!impactPlayers?.length && <label className="v3-impact-picker">受到的影响
+        <select aria-label="查看玩家受到的影响" value={selected?.id ?? ''}
+          onChange={e=>{setSubject(e.target.value);setCategory('all');setPageLimit(JOURNAL_PAGE_SIZE);setSummaryOpen(false);}}>
+          <option value="">{selected ? '返回常规战报' : '选择玩家查看影响'}</option>
+          {impactPlayers.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}
+        </select>
+      </label>}
+      {selected && <CurrentEffects key={selected.id} player={selected} viewer={viewerPlayerId}/>}
+      {!!boundCards?.length && <details className="v3-impact-now" open>
+        <summary>当前绑定的残留牌 · {boundCards.length}</summary>
+        {boundCards.map(card=>{
+          const meta=card.residual!;
+          const controller=impactPlayers?.find(p=>p.id===meta.controllerPlayerId);
+          const owner=impactPlayers?.find(p=>p.id===meta.ownerPlayerId);
+          const cleanup=resolveResidualFourTuple(meta,new Map(),new Map()).cleanupPolicyLabel;
+          return <button type="button" className="v3-impact-residual" key={card.instanceId}
+            aria-label={'查看'+card.name} onClick={()=>onInspectCard(card)}>
+            <strong>《{card.name}》</strong>
+            <span>{controller?.label??'—'}控制 · {owner?.label??'—'}持有 · {cleanup}</span>
+          </button>;
+        })}
+      </details>}
+      {!selected && viewerPlayerId && (
         <div role="group" aria-label="按关联筛选战报" className="v3-journal-scope">
           {[false,true].map(self => (
             <button type="button" key={String(self)} aria-pressed={mineOnly === self}
@@ -214,7 +284,7 @@ export const V3ActionLogTrace = memo(function V3ActionLogTrace({
         </div>
       )}
       <div className="v3-journal-filter">
-        <span>{roundFilter === 'all' ? '近期战报' : '本回合记录'} · 显示 {shownTotal}/{total} 条</span>
+        <span>{selected ? '影响记录 · 最新在前' : roundFilter === 'all' ? '近期战报' : '本回合记录'} · 显示 {shownTotal}/{total} 条</span>
         <select aria-label="按内容筛选战报" value={category}
           onChange={event => {
             setCategory(event.target.value as JournalCategory | 'all');

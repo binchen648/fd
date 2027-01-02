@@ -71,6 +71,12 @@ describe('native source-bound Carmilla Bloodbath',()=>{
    expect(room.state.players[0]!.vp).toBe(1);
    expect(hasEffectDefeat(room.state,'p1')).toBe(false);
    expect(room.state.abilityRuntime!.effectDefeats).toHaveLength(1);
+   for (const viewer of ['p1','p2','spectator:trace']) {
+     const journal=room.projectToClientState(viewer).logs.flatMap(l=>l.payload?.tableJournal??[]);
+     expect(journal.filter(f=>f && typeof f==='object' && 'immunePlayers' in f)).toEqual([
+       {kind:'resolution',actor:'p1',players:['p1'],immunePlayers:['p1'],outcome:'applied'},
+     ]);
+   }
    expect(room.state.cards.find(c=>c.instanceId==='blood')).toMatchObject({zone:'removed_from_game',visibility:{scope:'public'}});
    expect(room.state.abilityRuntime!.revealedServants).not.toContain('p1');
    room=restoreMatchSession(room.serializeSession(),persist);

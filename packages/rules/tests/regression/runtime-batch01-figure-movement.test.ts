@@ -111,6 +111,12 @@ it('P01-03: 砰！ from a lone same-battlefield phantom uses that arrow and leav
   expect(destination.candidates).toEqual(['recon']);
   expect(m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:destination.id,selectedIds:['miyama_town']}).ok).toBe(false);
   pick(m,'p1','recon');
+  for(const viewer of ['p1','p2','spectator:move']){
+    const facts=m.projectToClientState(viewer).logs.flatMap(l=>l.payload?.tableJournal??[]);
+    expect(facts).toContainEqual(expect.objectContaining({moves:[
+      {player:'p2',from:'shinto',to:'recon',pawn:'phantom'},
+    ]}));
+  }
   expect(body(m,'p2').locationId).toBe('miyama_town');
   expect(alicePhantom(m.state,'p2')?.location).toBe('recon');
 });
