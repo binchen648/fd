@@ -7,6 +7,7 @@ import {isAcceptedMasterAscensionUnlockAbility} from './master-ascension-unlock-
 import {groupLocation} from './moon-merge';
 import {presentInExactField} from './alice-play-and-loss';
 import {doEventsOfType,doHasProcessedEvent,doFindEventOfType,processedKeysWithPrefix} from '../do-incremental-capture';
+import {hasHistoricalSakuraOwnershipTransfer} from './sakura-master';
 import {nativeRoundAttempt} from './round-attempt-event';
 import {KARIYA_MASTER,KARIYA_WORM,KARIYA_DREAM,KARIYA_NEMESIS,KARIYA_COLLAPSE,KARIYA_ASCENSION,isKariyaAbility} from './kariya-contract';
 
@@ -118,7 +119,7 @@ export function validKariyaHistory(s:GameState):boolean{
    const ix=r.events.indexOf(e),elim=elims.find(x=>x.playerId===actor);
    const def=e.details?.effectiveDefinitionId?r.pack.cards[e.details.effectiveDefinitionId]:undefined;
    const exposure=r.cardExposureLedger?.some(v=>v.instanceId===e.cardInstanceId&&v.ownerPlayerId===actor&&v.scope==='public'&&v.firstExposedRound<=round!);
-   if(!actor||!players.some(p=>p.id===actor)||!eliminated.has(actor)||!elim||r.events.indexOf(elim)>=ix||!c||c.ownerPlayerId!==actor||!def||!exposure||!Number.isSafeInteger(round)||round!<1||round!>s.round.roundNumber||
+   if(!actor||!players.some(p=>p.id===actor)||!eliminated.has(actor)||!elim||r.events.indexOf(elim)>=ix||!c||(c.ownerPlayerId!==actor&&!hasHistoricalSakuraOwnershipTransfer(s,c,actor,ix))||!def||!exposure||!Number.isSafeInteger(round)||round!<1||round!>s.round.roundNumber||
       attempt!==String(nativeRoundAttempt(s,round,ix))||!e.triggerEventId||!doHasProcessedEvent(r.processedEvents,e.triggerEventId)||
       !(/^phase-[1-9][0-9]*$/.test(e.triggerEventId)&&Number(e.triggerEventId.slice(6))<=r.sequence||Number(attempt)>0&&e.triggerEventId===`kariya-preparation-restart:${round}:${attempt}:${actor}`)||
       e.sourceCardId!==actor+'-'+KARIYA_COLLAPSE||e.abilityId!=='kariya.collapse'||!['hand','skill'].includes(e.fromZone??'')||

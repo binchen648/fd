@@ -301,3 +301,64 @@ it('production AI uses the actual owner view to complete a mandatory legal Colla
  expect(confirmed).toBe(true);
  expect(s.cards.find(c=>c.instanceId===id)?.zone).toBe('attack_area');
 },20000);
+
+it('actual Corrosion inheritance of a previously publicly sampled physical servant skill preserves the valid historical record',()=>{
+ const m=createPostOpeningSession({seed:20270102,humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,
+   startingMasterIds:['master.kariya','master.shinji','master.sakura','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+   startingServantIds:['servant.sasaki','servant.drake','servant.shakespeare','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
+ const s=m.state,actor=s.players.find(p=>p.masterCardId==='master.kariya')!.id,sakura=s.players.find(p=>p.masterCardId==='master.sakura')!.id;
+ s.round.roundNumber=4;s.round.activePhase='action';s.round.prioritySeat=s.players.find(p=>p.id===sakura)!.seat;
+ for(const p of s.players){p.mana=16;p.locationId=p.id===sakura?'miyama_town':'magic_workshop';}
+ s.modeState={...s.modeState,actionTurns:{version:1,round:4,byPlayer:{[sakura]:{movement:'skipped',regularPlay:'pending'}}}};
+ const provider=s.cards.find(c=>c.ownerPlayerId===sakura&&c.definitionId==='servant.shakespeare.skill.sc-shakespeare-2')!;
+ activate(m,sakura,provider.instanceId,'sc-shakespeare-2.role-reversal');
+ expect(s.cards.some(c=>c.ownerPlayerId===sakura&&c.definitionId==='master.sakura.skill.ascension')).toBe(true);
+ for(const [i,p] of s.players.entries()){p.vp=p.id===actor?40:p.id===sakura?39:p.masterCardId==='master.shinji'?0:20+i;delete p.locationId;}
+ s.round={roundNumber:8,activePhase:'cleanup',prioritySeat:1};
+ delete s.modeState?.actionTurns;advanceAbilityPhase(s,'round_end',8);
+ (m as unknown as {finalizeStandardRoundEnd():void}).finalizeStandardRoundEnd();
+ for(let i=0;i<10&&s.abilityRuntime!.responseWindows.length;i++){
+   const w=s.abilityRuntime!.responseWindows[0]!;
+   dispatch(m,w.controllerId,{type:'decline_this_window',windowId:w.id});
+ }
+ expect(s.cards.find(c=>c.ownerPlayerId===actor&&c.definitionId==='master.kariya.skill.s4')?.zone).toBe('skill');
+ const target=s.cards.find(c=>c.ownerPlayerId===actor&&c.zone==='skill'&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='servant_skill')!;
+ const targetId=target.instanceId;
+ const pool=s.cards.filter(c=>c.ownerPlayerId===actor&&c.controllerPlayerId===actor&&['skill','hand'].includes(c.zone)).map(c=>c.instanceId);
+ s.abilityRuntime!.randomState=seedFor(pool,targetId);
+ advanceAbilityPhase(s,'round_start',9);advanceAbilityPhase(s,'preparation',9);
+ expect(kariyaRequiredAttack(s,actor)).toBe(targetId);
+ expect(validKariyaHistory(s)).toBe(true);
+ for(const p of s.players){p.vp=p.id===actor?0:p.id===sakura?50:30;delete p.locationId;}
+ s.round.activePhase='cleanup';advanceAbilityPhase(s,'round_end',9);
+ (m as unknown as {finalizeStandardRoundEnd():void}).finalizeStandardRoundEnd();
+ expect(s.players.find(p=>p.id===actor)?.status).toBe('eliminated');
+ const w=s.abilityRuntime!.responseWindows.find(w=>w.event.playerId===actor&&w.choices.some(c=>c.abilityId==='master.sakura.skill.ascension.inherit'))!;
+ expect(w).toBeDefined();const choice=w.choices.find(c=>c.abilityId==='master.sakura.skill.ascension.inherit')!;
+ dispatch(m,sakura,{type:'resolve_response',windowId:w.id,cardInstanceId:choice.cardInstanceId,abilityId:choice.abilityId});
+ const d=s.abilityRuntime!.pendingDecision!;
+ const eligible=s.cards.filter(c=>c.ownerPlayerId===actor&&c.zone!=='removed_from_game'&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='servant_skill');
+ const index=eligible.findIndex(c=>c.instanceId===targetId);expect(index).toBeGreaterThanOrEqual(0);
+ dispatch(m,sakura,{type:'choose_target',decisionId:d.id,selectedIds:[d.candidates[index]!]});
+ expect(s.cards.find(c=>c.instanceId===targetId)?.ownerPlayerId).toBe(sakura);
+ expect(validKariyaHistory(s)).toBe(true);
+ const restored=restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession())));
+ expect(restored.state.cards.find(c=>c.instanceId===targetId)?.ownerPlayerId).toBe(sakura);
+ expect(kariyaRoundPower(restored.state,restored.state.cards.find(c=>c.instanceId===targetId)!)).toBe(0);
+ const forged=structuredClone(restored.state);
+ const transfer=forged.abilityRuntime!.events.find(e=>e.type==='sakura_corrosion_card_inherited'&&e.cardInstanceId===targetId)!;
+ transfer.details!.previousOwner=sakura;
+ expect(validKariyaHistory(forged)).toBe(false);
+},20000);
+it('owner, opponent and spectator see the exact public Nemesis relation and only the sampled public face',()=>{
+ const f=eliminated(),id=sampleBasic(f),s=f.s,actor=f.actor,enemy=s.players.find(p=>p.masterCardId==='master.shinji')!.id;
+ const unknown=s.cards.find(c=>c.ownerPlayerId===actor&&c.zone==='deck'&&c.instanceId!==id&&c.visibility.scope!=='public'&&
+   !(s.abilityRuntime!.cardExposureLedger??[]).some(e=>e.instanceId===c.instanceId&&e.scope==='public'));
+ for(const viewer of [actor,'p3','spectator:kariya']){
+   const view=f.m.getPlayerView(viewer);
+   const relation=view.players.find(p=>p.id===enemy)?.tokens?.find(t=>t.id==='kariya.nemesis');
+   expect(relation?.relatedPlayerIds).toContain(actor);
+   expect(view.exposedIntelByPlayer?.[actor]?.some(c=>c.instanceId===id&&c.scope==='public')).toBe(true);
+   if(viewer!==actor&&unknown)expect(JSON.stringify(view)).not.toContain(unknown.instanceId);
+ }
+},20000);

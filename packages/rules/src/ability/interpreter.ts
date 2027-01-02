@@ -8,7 +8,7 @@ import {originalNurseryBookSlots} from './nursery-restart-source';
 import { readRefundedTerminalReceipt, readPendingRefundedTerminalReceipt, readProcessedTerminalResults } from './battle-terminal-evidence';
 import { GARETH_PAYMENT, DISCARD_PAYMENT, SIEG_PAYMENT, LIONKING_PAYMENT, BABYLON_PAYMENT, SHIROU_MEAL_PAYMENT } from './pre-stage-payment-contract';
 import {isReinesCandidate,isReinesHandAbility} from './reines-contract';
-import {KARIYA_MASTER,KARIYA_WORM,KARIYA_DREAM,KARIYA_NEMESIS,KARIYA_COLLAPSE,KARIYA_ASCENSION,isKariyaCandidate,isKariyaAbility} from './kariya-contract';
+import {KARIYA_MASTER,KARIYA_NEMESIS,KARIYA_COLLAPSE,KARIYA_ASCENSION,isKariyaCandidate,isKariyaAbility} from './kariya-contract';
 import {KARIYA_ASSIGN_RECEIPT,KARIYA_SAMPLE_RECEIPT,KARIYA_ELIMINATION_RECEIPT,kariyaSource,kariyaRightSeat,kariyaNemesis,kariyaOwnTurnMovementLocked,kariyaRoundPower,kariyaRequiredAttack,validKariyaHistory,kariyaSampleWitness} from './kariya-abilities';
 import {isReinesNamedPhysical,reinesAbilitySource,reinesStockOptions,reinesAscensionSource,reinesPlayCount,reinesPermanentPower,validReinesHistory} from './reines-abilities';
 import {MEAL_MASTER,MEAL_PROCUREMENT,MEAL_MENU,MEAL_ASCENSION,MEAL_DISCARD,MEAL_PAYMENT,MEAL_FOODS,FOOD_LABELS,isMealFood,isMealAbility,isMealCandidate,mealSource,mealFoodPlay,isMealAttack,mealProcurementOptions,collectMealFood,mealMenuChoices,spendMealFood,protectMealRecycle,settleOrdinaryMealRecycle,foodCount,validMealHistory,type MealFood} from "./shirou-meal";
@@ -31250,6 +31250,11 @@ function projectPlayerTokens(s: GameState, playerId: PlayerId, viewerId: PlayerI
     viewerId,
     effectDefeated,
   ) ?? [])];
+  const kariyaOwners=s.players.filter(p=>p.masterCardId===KARIYA_MASTER&&kariyaNemesis(s,p.id)===playerId);
+  if(kariyaOwners.length)tokens.push({id:'kariya.nemesis',labelZh:'宿敌',stacks:kariyaOwners.length,tone:'debuff',visibility:'public',
+    cleanup:'manual',relatedPlayerIds:kariyaOwners.map(p=>p.id),summaryZh:'间桐雁夜（'+kariyaOwners.map(p=>p.seat+'号').join('、')+'）的宿敌'});
+  if(kariyaSource(s,playerId,KARIYA_COLLAPSE,'kariya.collapse'))tokens.push({id:'kariya.collapse',labelZh:'崩坏',stacks:1,tone:'neutral',
+    visibility:'public',cleanup:'while_source_active',summaryZh:'准备阶段强制随机展示一张牌；攻击本轮+3'});
   const india = currentIndiaCycle(s);
   if (india?.controllerId === playerId && india.age >= 1 && s.players.some(p => p.id === playerId && p.status === 'active') &&
       !tokens.some(t => t.id === 'peperoncino.india.size')) {
