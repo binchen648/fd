@@ -143,11 +143,12 @@ it('durably restores seven real identities and rejects stale/duplicate commands 
   // Preserve the original preparation/end-turn contract by completing new
   // opening decisions through authenticated sockets first.
   for (let i = 0; server.hub.getRoom('restart').session!.state.round.activePhase === 'round_start' && i < 12; i++) {
-    const projected = server.hub.project('restart', 's1');
-    const owner = projected.seats.find(seat => seat.playerId === projected.match!.priorityPlayerId)!.clientId!;
-    const credential = credentials.find(item => item.clientId === owner)!;
-    const responder = await connect(port, owner, credential.reconnectToken);
-    const match = server.hub.project('restart', owner).match!;
+    // A private opening decision may belong to a seat other than the phase priority.
+    const responders = credentials.map(credential => ({ credential, match: server.hub.project('restart', credential.clientId).match! }))
+      .filter(({ match }) => match.view.legalActions.some(action => action.type === 'choose_target' || action.type === 'decline_this_window'));
+    expect(responders).toHaveLength(1);
+    const { credential, match } = responders[0]!;
+    const responder = await connect(port, credential.clientId, credential.reconnectToken);
     const target = match.view.legalActions.find(action => action.type === 'choose_target');
     const command = target
       ? { type: 'choose_target', decisionId: target.decisionId, selectedIds: target.candidates.slice(0, target.min) }

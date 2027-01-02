@@ -1,3 +1,4 @@
+import {observeTohnoVp} from '../ability/shiki-tohno-native';
 import {ensureCielRoundVpLedger,observeCielRoundVpCredits} from '../ability/ciel-doctrine';
 import type { SafeEvent } from '../ability/types';
 import type { GameState } from '../schema/game';
@@ -91,6 +92,7 @@ export function commitVictoryPoints(
   const proof=setVictoryPoints(player,Math.max(0,resolvedAfter));
   ensureCielRoundVpLedger(state);
   noteRoundVp(state,playerId,proof.delta,semantic,correctionCredit);
+  observeTohnoVp(state,input,proof);
   const settleReceipt=()=>{if(!deferCielRoundReceipt&&semantic!=='ability'&&semantic!=='correction'&&proof.delta>0)observeCielRoundVpCredits(state);};
   if (!sink || (!emitZero&&proof.delta===0)) {settleReceipt();return proof;}
   const event:SafeEvent={

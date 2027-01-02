@@ -50,13 +50,18 @@ it('renders distinct server-authorized deployment destinations in the outpost ph
  room.startMatch('seat-1');
   afterRoomKiritsuguSetup(room);
  for(let i=0;room.session!.state.round.activePhase==='round_start'&&i<12;i++){
-  const owner=room.getProjection('seat-1').match!.priorityPlayerId;
-  const client=room.getProjection('seat-1').seats.find(seat=>seat.playerId===owner)!.clientId!;
-  const actions=room.getProjection(client).match!.view.legalActions;
+  // The real owner may be answering out of phase priority (e.g. Rani's private opening choice).
+  const responders=Array.from({length:7},(_,seat)=>'seat-'+(seat+1))
+   .map(client=>({client,projection:room.getProjection(client)}))
+   .filter(({projection})=>projection.match!.view.legalActions.some(action=>action.type==='choose_target'||action.type==='decline_this_window'));
+  expect(responders).toHaveLength(1);
+  const {client,projection:ownerProjection}=responders[0]!;
+  const actions=ownerProjection.match!.view.legalActions;
   const target=actions.find(action=>action.type==='choose_target');
   const action=target?{type:'choose_target' as const,decisionId:target.decisionId,selectedIds:target.candidates.slice(0,target.min)}:
    actions.find(action=>action.type==='decline_this_window');
   expect(action,'opening must have a real target selection or decline').toBeDefined();
+  expect(projectRemoteRoomFixture(ownerProjection)!.availableActions.some(a=>a.backendCommand?.type===action!.type)).toBe(true);
   expect(room.dispatchClientCommand(client,action!).ok).toBe(true);
  }
  expect(room.session!.state.round.activePhase).toBe('preparation');

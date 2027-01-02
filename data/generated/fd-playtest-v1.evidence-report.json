@@ -2,7 +2,7 @@
   "schemaVersion": "fd-playtest-evidence-report-v1",
   "packId": "fd-playtest-v1",
   "summary": {
-    "masters": 53,
+    "masters": 54,
     "servants": 123,
     "events": 80,
     "blockingIssues": 0
@@ -4938,6 +4938,94 @@
       "htmPath": "chm-extract/两仪式.htm",
       "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-ryougi/04.png",
       "imageIndex": 5,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-tohno",
+      "displayName": "远野四季",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远野四季.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-tohno/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-tohno.command-spell",
+      "displayName": "令咒",
+      "entityKind": "command_spell",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远野四季.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-tohno/05.png",
+      "imageIndex": 5,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-tohno.overview",
+      "displayName": "远野四季",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/远野四季.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-tohno/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-tohno.skill.ascension",
+      "displayName": "幡然悔悟",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远野四季.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-tohno/05.png",
+      "imageIndex": 6,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-tohno.skill.demon",
+      "displayName": "魔",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远野四季.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-tohno/03.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-tohno.skill.invasion",
+      "displayName": "侵蚀",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远野四季.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-tohno/02.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-tohno.skill.s1",
+      "displayName": "血之艺术／升格／吞噬",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远野四季.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-tohno/01.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-tohno.skill.serpent",
+      "displayName": "蛇",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远野四季.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-tohno/04.png",
+      "imageIndex": 4,
       "reviewedAgainstImage": true,
       "issueCodes": []
     },

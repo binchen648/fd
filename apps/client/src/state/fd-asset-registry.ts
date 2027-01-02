@@ -30,6 +30,7 @@ export const approvedAuthoringMasterIds = [
   'master.kariya',
   'master.shiki-nanaya',
   'master.arcueid',
+  'master.shiki-tohno',
   'master.shishigou',
   'master.kuzuki',
   'master.ciel',
