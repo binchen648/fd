@@ -126,7 +126,7 @@ function physicalProphecy(s:GameState,definitionId:string){
 }
 export function raniPredictionDecision(s:GameState):PendingDecision|undefined {
   const n=raniAstrologySource(s,false);if(!n||n.owner.status!=='active'||n.owner.masterCardId!==RANI)return;
-  const cycle=doEventsOfType(n.r.events,CYCLE).at(-1);
+  const cycle=doEventsOfType(n.r.events,CYCLE).slice(-1)[0];
   const producer=cycle?.details?.kind==='research'?researchSource(s):raniAstrologySource(s);
   if(!cycle?.triggerEventId||!producer||cycle.sourceCardId!==producer.source.instanceId||cycle.playerId!==n.owner.id||cycle.visibility!==n.owner.id||cycle.abilityId!==(cycle.details?.kind==='research'?'rani.research':ASTROLOGY))return;
   const choices=doEventsOfType(n.r.events,CHOICE).filter(e=>e.triggerEventId===cycle.triggerEventId);
@@ -151,7 +151,7 @@ export function beginRaniPredictions(s:GameState,triggerId:string,kind:'round-fo
 export function validRaniPredictionDecision(s:GameState,d:PendingDecision):boolean{return exact(raniPredictionDecision(s),d);}
 export function chooseRaniPrediction(s:GameState,d:PendingDecision,selected:readonly string[]):boolean {
   if(!validRaniPredictionDecision(s,d)||selected.length!==1||!d.candidates.includes(selected[0]!))return false;
-  const n=raniAstrologySource(s,false)!,cycle=doEventsOfType(n.r.events,CYCLE).at(-1)!;
+  const n=raniAstrologySource(s,false)!,cycle=doEventsOfType(n.r.events,CYCLE).slice(-1)[0]!;
   n.r.events.push({type:CHOICE,playerId:n.owner.id,sourceCardId:d.context.sourceCardId,abilityId:d.context.abilityId,visibility:n.owner.id,roundNumber:s.round.roundNumber,triggerEventId:cycle.triggerEventId!,details:{target:selected[0]}});
   delete n.r.pendingDecision;const next=raniPredictionDecision(s);if(next)n.r.pendingDecision=next;return true;
 }
@@ -164,7 +164,7 @@ export function settleRaniEliminationBatch(s:GameState,planned:readonly string[]
   const first=!previous.some(e=>((readArray(e.details?.eliminated) as string[]|undefined)?.length??0)>0);
   n.r.events.push({type:BATCH,playerId:n.owner.id,sourceCardId:n.source.instanceId,abilityId:ASTROLOGY,visibility:n.owner.id,roundNumber:s.round.roundNumber,triggerEventId:batchId,details:{planned:JSON.stringify(planned),eliminated:JSON.stringify(eliminated)}});
   if(n.owner.status!=='active'||n.owner.masterCardId!==RANI||n.r.preventEffects)return;
-  const cycle=doEventsOfType(n.r.events,CYCLE).at(-1);if(!cycle?.triggerEventId)return;
+  const cycle=doEventsOfType(n.r.events,CYCLE).slice(-1)[0];if(!cycle?.triggerEventId)return;
   const choices=doEventsOfType(n.r.events,CHOICE).filter(e=>e.triggerEventId===cycle.triggerEventId);
   for(let index=0;index<2;index++){
     const source=physicalProphecy(s,prophecyIds[index]!);const choice=choices.find(e=>e.sourceCardId===source?.instanceId&&e.abilityId===abilityIds[index]);
@@ -309,7 +309,7 @@ export function validRaniHistoryForRestore(s:GameState):boolean{
     }else{
       const batch=batches.get(e.triggerEventId),key=e.triggerEventId+':'+e.abilityId,index=abilityIds.indexOf(e.abilityId??'');
       const source=physicalProphecy(s,prophecyIds[index]!);
-      const cycle=allCycles.filter(c=>r.events.indexOf(c)<r.events.indexOf(batch!)).at(-1);
+      const cycle=allCycles.filter(c=>r.events.indexOf(c)<r.events.indexOf(batch!)).slice(-1)[0];
       const choice=cycle&&choices.find(c=>c.triggerEventId===cycle.triggerEventId&&c.abilityId===e.abilityId);
       if(!batch||!source||!choice||r.events.indexOf(choice)>r.events.indexOf(batch)||rewards.has(key)||e.roundNumber!==batch.roundNumber||e.playerId!==n.owner.id||e.visibility!==n.owner.id||
         e.sourceCardId!==source.instanceId||e.details?.target!==choice.details?.target||e.details?.amount!==String(index===0?2:6))return false;
