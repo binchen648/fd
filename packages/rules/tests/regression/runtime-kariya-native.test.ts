@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { createPostOpeningSession, humans, dispatch, activate, playPair } from '../acceptance/seven-roster-test-helpers';
 import { advanceAbilityPhase, initializeActionTurns, calculateCardPower, cardManaCost } from '../../src/ability/interpreter';
 import { movePlayer } from '../../src/core/movement';
+import {hasHistoricalMoriartyAmplifiedSkill,MORIARTY_S2,MORIARTY_DETACH_ABILITY} from '../../src/ability/moriarty-abilities';
 import { validKariyaHistory,kariyaRoundPower,kariyaRequiredAttack } from '../../src/ability/kariya-abilities';
 import {createAiPublicMemory,HeuristicPolicy} from '../../src/ai';
 import { restoreMatchSession } from '../../src/match-session';
@@ -361,4 +362,58 @@ it('owner, opponent and spectator see the exact public Nemesis relation and only
    expect(view.exposedIntelByPlayer?.[actor]?.some(c=>c.instanceId===id&&c.scope==='public')).toBe(true);
    if(viewer!==actor&&unknown)expect(JSON.stringify(view)).not.toContain(unknown.instanceId);
  }
+},20000);
+it('Collapse recognizes a real ability-only red skill granted attack status by Moriarty before its sample, including signed restore',()=>{
+ const m=createPostOpeningSession({seed:202718,humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,
+   startingMasterIds:['master.kariya','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+   startingServantIds:['servant.arash','servant.drake','servant.moriarty','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
+ const s=m.state,r=s.abilityRuntime!,actor='p1',moriarty='p3';
+ advanceAbilityPhase(s,'preparation',2);s.round.prioritySeat=1;
+ s.eventPlacements=[];s.currentSituationModifiers=[];s.currentSituationCardId='situation.turning_point';delete s.currentSituationColorToken;
+ Object.assign(s.modeState!,{cardPlayForbids:[],closedLocations:[]});
+ for(const p of s.players){p.locationId='miyama_town';p.mana=14;p.vp=8;}
+ const id=s.cards.find(c=>c.ownerPlayerId===actor&&c.definitionId==='servant.arash.skill.sc-arash-1')!.instanceId;
+ const ability=r.pack.cards['servant.arash.skill.sc-arash-1']!.abilities.find(a=>a.kind==='phase_action')!;
+ expect(ability).toBeDefined();
+ dispatch(m,actor,{type:'activate_ability',cardInstanceId:id,abilityId:ability.id});
+ const base=s.abilityRuntime!.pendingDecision!;expect(base?.target.id).toBe('moriarty-amplify-card');
+ dispatch(m,moriarty,{type:'choose_target',decisionId:base.id,selectedIds:[base.candidates[0]!]});
+ const skill=s.abilityRuntime!.pendingDecision!;expect(skill?.target.id).toBe('moriarty-amplify-skill');expect(skill.candidates).toContain(id);
+ dispatch(m,moriarty,{type:'choose_target',decisionId:skill.id,selectedIds:[id]});
+ expect(s.cards.some(c=>c.ownerPlayerId===moriarty&&c.zone==='attached')).toBe(true);
+ s.players.forEach((x,i)=>{x.vp=x.id==='p2'?0:x.id===actor?40:x.id===moriarty?39:20+i;});
+ s.round={roundNumber:8,activePhase:'round_end',prioritySeat:1};
+ (m as unknown as {finalizeStandardRoundEnd():void}).finalizeStandardRoundEnd();
+ const pool=s.cards.filter(c=>c.ownerPlayerId===actor&&c.controllerPlayerId===actor&&['skill','hand'].includes(c.zone)).map(c=>c.instanceId);
+ s.abilityRuntime!.randomState=seedFor(pool,id);
+ advanceAbilityPhase(s,'round_start',9);advanceAbilityPhase(s,'preparation',9);
+ const sample=s.abilityRuntime!.events.find(e=>e.type==='kariya_collapse_sampled'&&e.cardInstanceId===id);
+ expect(sample?.delta).toBe(3);
+ expect(validKariyaHistory(s)).toBe(true);
+ expect(restoreMatchSession(m.serializeSession()).state.round.roundNumber).toBe(9);
+ const hist=s.abilityRuntime!,at=hist.events.indexOf(sample!);
+ const attachAt=hist.events.findIndex(e=>e.type==='moriarty_amplify_authority'&&e.details?.stage==='attached'&&e.details.targetId===id);
+ expect(attachAt).toBeGreaterThan(0);
+ expect(hasHistoricalMoriartyAmplifiedSkill(s,id,actor,attachAt-1)).toBe(false);
+ expect(hasHistoricalMoriartyAmplifiedSkill(s,id,actor,at)).toBe(true);
+ const corrupted=structuredClone(s);
+ corrupted.abilityRuntime!.processedEvents=corrupted.abilityRuntime!.processedEvents.filter(k=>!k.startsWith('moriarty-amplify-proof:'));
+ expect(validKariyaHistory(corrupted)).toBe(false);
+ const s2=s.cards.find(c=>c.ownerPlayerId===moriarty&&c.definitionId===MORIARTY_S2)!.instanceId;
+ advanceAbilityPhase(s,'action',9);s.round.startingSeat=3;s.round.prioritySeat=3;initializeActionTurns(s);
+ const step=m.getPlayerView(moriarty).legalActions.find(a=>a.type==='skip_normal_move'||a.type==='normal_move');
+ expect(step,JSON.stringify({round:s.round,player:s.players.find(p=>p.id===moriarty),legal:m.getPlayerView(moriarty).legalActions})).toBeDefined();
+ dispatch(m,moriarty,step!);playPair(m,moriarty,s2);
+ advanceAbilityPhase(s,'battle',9);s.round.prioritySeat=3;
+ dispatch(m,moriarty,{type:'activate_ability',cardInstanceId:s2,abilityId:MORIARTY_DETACH_ABILITY});
+ const detach=s.abilityRuntime!.pendingDecision!;expect(detach.target.id).toBe('moriarty-detach-amplify');
+ dispatch(m,moriarty,{type:'choose_target',decisionId:detach.id,selectedIds:[detach.candidates[0]!]});
+ expect(hasHistoricalMoriartyAmplifiedSkill(s,id,actor,at)).toBe(true);
+ expect(hasHistoricalMoriartyAmplifiedSkill(s,id,actor,s.abilityRuntime!.events.length-1)).toBe(false);
+ expect(validKariyaHistory(s)).toBe(true);
+ advanceAbilityPhase(s,'round_end',9);
+ s.abilityRuntime!.randomState=seedFor(s.cards.filter(c=>c.ownerPlayerId===actor&&c.controllerPlayerId===actor&&['skill','hand'].includes(c.zone)).map(c=>c.instanceId),id);
+ advanceAbilityPhase(s,'round_start',10);advanceAbilityPhase(s,'preparation',10);
+ expect(s.abilityRuntime!.events.find(e=>e.type==='kariya_collapse_sampled'&&e.cardInstanceId===id&&e.roundNumber===10)?.delta).toBe(0);
+ expect(validKariyaHistory(s)).toBe(true);
 },20000);

@@ -8,6 +8,7 @@ import {groupLocation} from './moon-merge';
 import {presentInExactField} from './alice-play-and-loss';
 import {doEventsOfType,doHasProcessedEvent,doFindEventOfType,processedKeysWithPrefix} from '../do-incremental-capture';
 import {hasHistoricalSakuraOwnershipTransfer} from './sakura-master';
+import {hasHistoricalMoriartyAmplifiedSkill} from './moriarty-abilities';
 import {nativeRoundAttempt} from './round-attempt-event';
 import {KARIYA_MASTER,KARIYA_WORM,KARIYA_DREAM,KARIYA_NEMESIS,KARIYA_COLLAPSE,KARIYA_ASCENSION,isKariyaAbility} from './kariya-contract';
 
@@ -123,7 +124,7 @@ export function validKariyaHistory(s:GameState):boolean{
       attempt!==String(nativeRoundAttempt(s,round,ix))||!e.triggerEventId||!doHasProcessedEvent(r.processedEvents,e.triggerEventId)||
       !(/^phase-[1-9][0-9]*$/.test(e.triggerEventId)&&Number(e.triggerEventId.slice(6))<=r.sequence||Number(attempt)>0&&e.triggerEventId===`kariya-preparation-restart:${round}:${attempt}:${actor}`)||
       e.sourceCardId!==actor+'-'+KARIYA_COLLAPSE||e.abilityId!=='kariya.collapse'||!['hand','skill'].includes(e.fromZone??'')||
-      (def.playTiming.mode!=='ability_only'&&'playKind' in def&&def.playKind==='attack'?3:0)!==e.delta||e.details?.definitionId!==e.revealedCards?.[0]?.definitionId||
+      (('playKind' in def&&def.playKind==='attack'||hasHistoricalMoriartyAmplifiedSkill(s,c.instanceId,actor,ix))?3:0)!==e.delta||e.details?.definitionId!==e.revealedCards?.[0]?.definitionId||
       e.revealedCards?.length!==1||e.revealedCards[0]?.instanceId!==c.instanceId||
       e.details?.poolSize===undefined||!/^[1-9][0-9]*$/.test(e.details.poolSize))return false;
    const marker=actor+':'+round+':'+attempt;if(unique.has(marker)||!doHasProcessedEvent(r.processedEvents,kariyaSampleWitness(e)))return false;unique.add(marker);
