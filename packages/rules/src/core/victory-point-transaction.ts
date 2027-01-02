@@ -3,6 +3,7 @@ import {ensureCielRoundVpLedger,observeCielRoundVpCredits} from '../ability/ciel
 import type { SafeEvent } from '../ability/types';
 import type { GameState } from '../schema/game';
 import { akihaVictoryPointGain } from '../ability/akiha-red-vermilion';
+import { ivanBeastFormVictoryPointGain } from '../ability/ivan-mandricardo';
 import { isLocationResourceGainForbidden } from './rule-overrides';
 
 export type VictoryPointSemantic='ability'|'cost'|'refund'|'score'|'rule'|'transfer'|'correction';
@@ -80,7 +81,12 @@ export function commitVictoryPoints(
     const lionKingNoVp = state.abilityRuntime?.structuredPlayerFlagsByPlayer?.[playerId]?.lionking_no_vp_round === state.round.roundNumber;
     const effectiveDelta=(isLocationResourceGainForbidden(state,playerId,'vp') || lionKingNoVp)
       ? 0
-      : (gainPolicy==='battle_adjusted' ? rawDelta : akihaVictoryPointGain(state,playerId,rawDelta));
+      : (gainPolicy==='battle_adjusted'
+        ? rawDelta
+        : ivanBeastFormVictoryPointGain(state,playerId,akihaVictoryPointGain(state,playerId,rawDelta),{
+          ...(provenance.battlefieldId ? { battlefieldId: provenance.battlefieldId } : {}),
+          autoRevealOnBattleWin: false,
+        }));
     resolvedAfter=player.vp+effectiveDelta;
   }
   const proof=setVictoryPoints(player,Math.max(0,resolvedAfter));

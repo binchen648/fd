@@ -2,6 +2,7 @@ import { situationBenefitsSuppressed } from '../ability/situation-benefit-suppre
 import { commitExactManaBalance, commitQuotedManaDebit, commitResolvedManaLoss } from './mana-balance-writes';
 export { commitExactManaBalance, commitQuotedManaDebit, commitResolvedManaLoss } from './mana-balance-writes';
 import { hasSakuraCorruptedChalice } from '../ability/sakura-master';
+import { ivanBeastFormMovementLocked } from '../ability/ivan-mandricardo';
 import { observeActualManaDecrease } from '../ability/mana-loss-round-power';
 import { akihaManaGainAmount } from '../ability/akiha-red-vermilion';
 import {observeBeastManaGain} from '../ability/chaos-beast-deck';
@@ -217,9 +218,10 @@ export function logicalDayForPlayer(state: GameState, playerId: string): number 
 }
 
 export function movementLockedByPersistentRule(state: GameState, playerId: string): boolean {
-  return !roundSkillProfileSuppressed(state, playerId, 'movement_lock') &&
+  return ivanBeastFormMovementLocked(state, playerId) || (
+    !roundSkillProfileSuppressed(state, playerId, 'movement_lock') &&
     state.ruleOverrides?.movementLockedOwnActionCombatPlayerIds?.includes(playerId) === true &&
-    ['action', 'battle'].includes(state.round.activePhase);
+    ['action', 'battle'].includes(state.round.activePhase));
 }
 
 export function rulerSealMovementLocked(state: GameState, playerId: string): boolean {

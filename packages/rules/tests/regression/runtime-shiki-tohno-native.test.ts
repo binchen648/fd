@@ -1,11 +1,11 @@
 import {expect,it} from 'vitest';
-import {createPostOpeningSession,humans,dispatch,playPair,activate,choose} from '../acceptance/seven-roster-test-helpers';
+import {createPostOpeningSession,humans,dispatch,playPair,activate,choose,finishOpening} from '../acceptance/seven-roster-test-helpers';
 import {advanceAbilityPhase,initializeActionTurns} from '../../src/ability/interpreter';
 import {commitVictoryPoints} from '../../src/core/victory-point-transaction';
 import {settleReconRewardsAtPowerSettlement,applyOccupiedLocationRewards,applyBattleScoring} from '../../src/core/scoring-resolver';
 import {tohnoForm,tohnoRights,tohnoInvasion,validTohnoHistory} from '../../src/ability/shiki-tohno-native';
 import {getEffectiveCardAttributes} from '../../src/ability/card-instance-state';
-import {restoreMatchSession} from '../../src/match-session';
+import {createMatchSession,restoreMatchSession} from '../../src/match-session';
 import {getMasterSaintQuartz} from '../../src/core/saint-quartz';
 import {projectCurrentPlayerPowerBreakdowns,resolveBattlefield} from '../../src/core/combat-resolver';
 function fixture(){
@@ -227,6 +227,35 @@ it('real battle resolution counts the actual normal public event reward pool, ne
  expect(validTohnoHistory(scored)).toBe(true);
 },20000);
 
+it('Ivan Beast Form halves a real same-battlefield win before Tohno records exact Control Rights',()=>{
+ const m=createMatchSession({seed:20270102,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
+   startingMasterIds:['master.shiki-tohno','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+   startingServantIds:['servant.shakespeare','servant.ivan','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
+ finishOpening(m);
+ const s=m.state,actor='p1',p=s.players.find(q=>q.id===actor)!;
+ p.vp=0;p.mana=12;
+ for(const q of s.players)q.locationId=q.id===actor||q.id==='p2'?'miyama_town':'magic_workshop';
+ s.eventPlacements=[{eventCardId:'event.moon_holy_grail.inspiration',locationId:'miyama_town',ruleInstanceId:'event-rule:1',
+   visibility:{scope:'public'},battleModifiers:[],victoryPoints:3}];
+ s.currentSituationModifiers=[];s.currentSituationCardId='situation.turning_point';delete s.currentSituationColorToken;
+ Object.assign(s.modeState!,{closedLocations:[],cardPlayForbids:[]});
+ advanceAbilityPhase(s,'action',1);s.round.startingSeat=1;s.round.prioritySeat=1;initializeActionTurns(s);
+ dispatch(m,actor,{type:'skip_normal_move'});
+ const attack=s.cards.find(c=>c.ownerPlayerId===actor&&c.zone==='hand'&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack'&&
+   Number(s.abilityRuntime!.pack.cards[c.definitionId]?.cardFace.basePower)>0)!;
+ expect(attack).toBeDefined();playPair(m,actor,attack.instanceId);
+ expect(s.abilityRuntime!.attackPlayFacts?.some(f=>f.instanceId===attack.instanceId&&f.playerId===actor)).toBe(true);
+ advanceAbilityPhase(s,'battle',1);s.round.prioritySeat=1;
+ const beast=s.cards.find(c=>c.ownerPlayerId==='p2'&&c.definitionId==='servant.ivan.skill.sc-ivan-2')!;
+ expect(beast.visibility.scope).not.toBe('public');
+ const resolved=resolveBattlefield(s,{battlefieldId:'miyama_town'}).nextState;
+ const result=resolved.battleResults[resolved.battleResults.length-1]!;
+ expect(result.winnerPlayerIds).toEqual([actor]);expect(result.eventVpPool).toBe(3);expect(result.competitionVpPool).toBe(2);
+ const scored=applyBattleScoring(resolved).nextState;
+ expect(scored.cards.find(c=>c.instanceId===beast.instanceId)?.visibility.scope).toBe('public');
+ expect(scored.players.find(q=>q.id===actor)?.vp).toBe(3);
+ expect(tohnoRights(scored,actor)).toBe(3);expect(validTohnoHistory(scored)).toBe(true);
+},20000);
 it('Control Rights are public exact tokens for the controller, opponent, and spectator',()=>{
  const {m,s,p,actor}=fixture();p.vp=0;for(const q of s.players)q.locationId=q.id===actor?'recon':'miyama_town';
  s.round.activePhase='battle';settleReconRewardsAtPowerSettlement(s);

@@ -4288,14 +4288,6 @@
     "baselineLine": 237
   },
   {
-    "file": "packages/rules/tests/regression/safe-undo-and-cancel-decision.test.ts",
-    "scope": "createActionPhaseSession / session",
-    "category": "unfixed-roster",
-    "expression": "new MatchSession ( { seed , humanPlayerIds : [ 'p1' , 'p2' , 'p3' , 'p4' , 'p5' , 'p6' , 'p7' ] , manualAiSteps : true , } )",
-    "count": 1,
-    "baselineLine": 6
-  },
-  {
     "file": "packages/rules/tests/regression/saint-quartz-3x-draft-and-elimination.test.ts",
     "scope": "3X Saint Quartz draft & pseudo-VP elimination / keeps classic mode intact and rejects Saint Quartz purchases in classic mode / room",
     "category": "unfixed-roster",
