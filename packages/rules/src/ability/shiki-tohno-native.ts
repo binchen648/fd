@@ -213,3 +213,16 @@ function validTohnoRegretHistory(s:GameState):boolean{
  }
  return processedKeysWithPrefix(r.processedEvents,'tohno-regret:').length===keys.size;
 }
+
+/** Preserve the signed full native receipt; only the public transport DTO is reduced. */
+export function projectTohnoPublicEvent(event:SafeEvent):SafeEvent{
+ if(event.type==='tohno_communion_sample'){
+   const {pool:_privatePool,...details}=event.details??{};
+   return {...event,details,visibility:'public'};
+ }
+ if(event.type==='tohno_communion_finished'){
+   const {opponent,attempt,exchanged}=event.details??{};
+   return {...event,details:{opponent,attempt,exchanged},visibility:'public'};
+ }
+ return event;
+}

@@ -1,5 +1,5 @@
 import {TOHNO_MASTER,TOHNO_SOURCE,TOHNO_INVASION,TOHNO_DEMON,TOHNO_SERPENT,TOHNO_ASCENSION,TOHNO_CONTROL,TOHNO_SURGE,TOHNO_COMMUNION,TOHNO_REGRET,TOHNO_EFFECT,isTohnoCandidate,isTohnoAbility} from './shiki-tohno-contract';
-import {tohnoSource,tohnoForm,tohnoRights,tohnoInvasion,tohnoBloodCost,tohnoSerpent,historicalTohnoAscension,tohnoRegretMarker,tohnoRegretEffective,validTohnoHistory} from './shiki-tohno-native';
+import {tohnoSource,tohnoForm,tohnoRights,tohnoInvasion,tohnoBloodCost,tohnoSerpent,historicalTohnoAscension,tohnoRegretMarker,tohnoRegretEffective,validTohnoHistory,projectTohnoPublicEvent} from './shiki-tohno-native';
 import { RANI_SITUATION_TARGET, validRaniSituationDecision, chooseRaniSituation, RANI_PREDICTION_TARGET, validRaniPredictionDecision, chooseRaniPrediction, beginRaniPredictions, RANI_MARKER, RANI_RESEARCH, isRaniNativeMarker, RANI_EVENT_TARGET, validRaniEventDecision, chooseRaniEvent } from './rani-native';
 import {resolveStandardRoundEnd} from '../core/elimination-resolver';
 import {withStartingAlienElimination} from './starting-alien-god';
@@ -31650,6 +31650,11 @@ function projectPlayerTokens(s: GameState, playerId: PlayerId, viewerId: PlayerI
     viewerId,
     effectDefeated,
   ) ?? [])];
+  if(s.players.some(p=>p.id===playerId&&p.masterCardId===TOHNO_MASTER)){
+    const rights=tohnoRights(s,playerId);
+    if(rights>0)tokens.push({id:'tohno.control-rights',labelZh:'\u652f\u914d\u6743',stacks:rights,tone:'neutral',visibility:'public',
+      cleanup:'permanent',summaryZh:'\u666e\u901a\u89c4\u5219\u6218\u679c\u7d2f\u79ef\u7684\u652f\u914d\u6743'});
+  }
   const kariyaOwners=s.players.filter(p=>p.masterCardId===KARIYA_MASTER&&kariyaNemesis(s,p.id)===playerId);
   if(kariyaOwners.length)tokens.push({id:'kariya.nemesis',labelZh:'宿敌',stacks:kariyaOwners.length,tone:'debuff',visibility:'public',
     cleanup:'manual',relatedPlayerIds:kariyaOwners.map(p=>p.id),summaryZh:'间桐雁夜（'+kariyaOwners.map(p=>p.seat+'号').join('、')+'）的宿敌'});
@@ -35976,7 +35981,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     copyBattlefieldAttackOfferServerAuthority(copy, s);
     copyBattleCloseDrawPlayServerAuthority(copy, s);
     return { ok: true, view: projectAbilityState(s, playerId),
-      events: runtime(s).events.slice(before).filter(e => e.type!==KIREI_INTEL_RECEIPT && e.type!==COLD_RECEIPT && (!e.visibility || e.visibility === playerId)).map(({ visibility: _, ...e }) => e),
+      events: runtime(s).events.slice(before).filter(e => e.type!==KIREI_INTEL_RECEIPT && e.type!==COLD_RECEIPT && (!e.visibility || e.visibility === playerId)).map(projectTohnoPublicEvent).map(({ visibility: _, ...e }) => e),
       calculations: runtime(s).calculations.slice(beforeCalculations).filter(c => c.controllerId === playerId).flatMap(c => c.lines) };
   } catch (error) {
     if (isSharePaymentPrompt(error) && continuation && txn && completeShareTransaction(txn)) {

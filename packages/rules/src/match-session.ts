@@ -44,6 +44,8 @@ import { projectOwnerAscensionPreview, type OwnerAscensionPreview } from './abil
 import { borrowedInTransit, isBorrowedEvent, setBorrowedInTransit, splicePhysicalEventDeck, writePhysicalEventDeck, type PhysicalDeckEvent } from './ability/borrowed-event-identity';
 import { applyShinjiGrailVpGain } from './ability/shinji-grail-core';
 import { publicEventSource } from './projection/public-event-source';
+import {projectTohnoPublicEvent} from './ability/shiki-tohno-native';
+import {TOHNO_COMMUNION} from './ability/shiki-tohno-contract';
 import { FAIRY_ROUND_TABLE, fairyRoundTableBattleRecipients } from './ability/event-fairy-round-table';
 import { PERMAFROST_EMPIRE, permafrostTargets } from './ability/event-permafrost-empire';
 import { CREATION_DESTRUCTION, settleCreationDestructionActionEnd } from './ability/event-creation-destruction';
@@ -4723,6 +4725,7 @@ export class MatchSession {
     const privateFieldSelection = command.type === 'choose_target' && (primaryAliceChoice || isPrivateTableFieldChoice(owningDecision)||isDisputePrivateChoice(this.state,owningDecision));
     const privateInteractionMutation = privateFieldSelection || command.type === 'choose_target' &&
       (openingDeckReplacement !== undefined || [RANI_SITUATION_TARGET,RANI_PREDICTION_TARGET,RANI_EVENT_TARGET].includes(String(owningDecision?.target.id??'')) || owningDecision?.interaction?.visibility === 'owner_only' || owningDecision?.target.id === NITO_RESTORE_TARGET || owningDecision?.target.id === 'sakura-corrosion-inherit' ||
+       owningDecision?.target.id === 'tohno_exchange' && owningDecision.context.abilityId===TOHNO_COMMUNION ||
        (owningDecision?.target.visibility === 'private_to_controller' &&
          owningDecision.remainingEffects.some(effect => effect.type === 'bind_private_round_player')) ||
        owningDecision?.sharedAttackPayment !== undefined || owningDecision?.target.id === BABYLON_PAYMENT.id && owningDecision.context.abilityId === BABYLON_PAYMENT.id ||
@@ -6616,7 +6619,7 @@ export class MatchSession {
       e.type !== 'visual_card_transition_committed' && e.type !== 'master_ascension_used' &&
       e.type !== 'opponent_skill_turned_face_down' && e.type !== 'opponent_category_banned' &&
       e.type !== 'whiteout_event_offered' && e.type !== 'carmilla_torture_combat_blocked' &&
-      !(e.type === 'victory_points_committed' && e.visibility !== undefined && e.visibility !== 'public'));
+      !(e.type === 'victory_points_committed' && e.visibility !== undefined && e.visibility !== 'public')).map(projectTohnoPublicEvent);
   }
 
   /** Publish only committed private receipts; never infer from view changes. */
@@ -7156,7 +7159,8 @@ export class MatchSession {
       } else {
         payload.events = payload.events.filter((event: Record<string, unknown>) =>
           event.type!==KIREI_INTEL_RECEIPT && event.type!==COLD_RECEIPT && event.type!==ASC_FINISH && event.type!=='ruler_seal_transferred' && event.type!=='bound_opponent_round_rule_applied' &&
-          (typeof event.visibility !== 'string' || event.visibility === viewerId));
+          (typeof event.visibility !== 'string' || event.visibility === viewerId ||
+            event.visibility==='public'&&(event.type==='tohno_communion_sample'||event.type==='tohno_communion_finished')));
       }
     }
     if (entry.type === 'ai_decision' && payload.type === 'choose_target') {

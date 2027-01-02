@@ -826,7 +826,7 @@ function buildParticipantBreakdown(
   }
   if(tohnoRegretEffective(state,participant.playerId)){
     const prior=participant.totalPower+resolvedModifiers.reduce((sum,modifier)=>sum+modifier.value,0);
-    if(prior>0)resolvedModifiers.push({source:'skill',label:'Bitter Regret',value:-prior,payload:{kind:'modifier',sourceType:'skill',sourceId:TOHNO_ASCENSION,targetTag:'total_power'}});
+    if(prior>0)resolvedModifiers.push({source:'skill',label:'\u5f97\u4e0d\u507f\u5931',value:-prior,payload:{kind:'modifier',sourceType:'skill',sourceId:TOHNO_ASCENSION,targetTag:'total_power'}});
   }
   const totalModifier = resolvedModifiers.reduce((sum, modifier) => sum + modifier.value, 0);
 

@@ -184,6 +184,7 @@ it('genuine Shakespeare ascension awards Control Rights next logical round and t
  dispatch(m,actor,{type:'confirm_staged_attack'});advanceAbilityPhase(s,'battle',next);
  const power=projectCurrentPlayerPowerBreakdowns(s,[actor])[actor]!;
  expect(power.basePower).toBeGreaterThan(0);expect(power.effectivePower).toBe(0);
+ expect(power.modifiers.some(row=>row.label==='\u5f97\u4e0d\u507f\u5931')).toBe(true);
  expect(()=>restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession())))).not.toThrow();
  const bad=structuredClone(s);
  bad.abilityRuntime!.events=bad.abilityRuntime!.events.filter(e=>e.type!=='tohno_regret_settled');
@@ -223,4 +224,44 @@ it('real battle resolution counts the actual normal public event reward pool, ne
    sourceCardId:actor+'-master.shiki-tohno.command-spell',abilityId:'command-spell.victory-vp'});
  expect(tohnoRights(scored,actor)).toBe(rights);
  expect(validTohnoHistory(scored)).toBe(true);
+},20000);
+
+it('Control Rights are public exact tokens for the controller, opponent, and spectator',()=>{
+ const {m,s,p,actor}=fixture();p.vp=0;for(const q of s.players)q.locationId=q.id===actor?'recon':'miyama_town';
+ s.round.activePhase='battle';settleReconRewardsAtPowerSettlement(s);
+ for(const viewer of [actor,'p2','spectator:tohno']){
+   const projected=m.projectToClientState(viewer).view.players.find(q=>q.id===actor)!;
+   expect(projected.tokens?.find(t=>t.id==='tohno.control-rights')).toMatchObject({labelZh:'\u652f\u914d\u6743',stacks:2,visibility:'public'});
+ }
+},20000);
+it('Communion publishes only actual sampled physical cards and a redacted exchange fact to all three audiences',()=>{
+ const {m,s,actor,invasion}=readyCommunion();
+ const pool=s.cards.filter(c=>c.ownerPlayerId==='p2'&&c.zone==='deck').slice(0,5);
+ for(const c of pool){c.zone='discard';c.visibility={scope:'public'};}
+ const own=s.cards.find(c=>c.ownerPlayerId===actor&&c.zone==='deck'&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack')!;
+ own.zone='hand';own.visibility={scope:'owner_only',ownerPlayerId:actor};
+ const viewers=[actor,'p2','spectator:tohno'],baselines=viewers.map(v=>m.projectToClientState(v).logs.length);
+ activate(m,actor,invasion.instanceId,'shiki-tohno.communion');const result=choose(m,actor,['p2']);
+ const sample=s.abilityRuntime!.events.find(e=>e.type==='tohno_communion_sample')!;
+ expect(sample.revealedCards).toHaveLength(3);
+ expect(result.events.find(e=>e.type==='tohno_communion_sample')?.details?.pool).toBeUndefined();
+ const inId=m.getPlayerView(actor).pendingDecision!.candidates[0]!;
+ choose(m,actor,[inId]);const done=choose(m,actor,[own.instanceId]);
+ const event=done.events.find(e=>e.type==='tohno_communion_finished')!;
+ expect(event?.details).toMatchObject({exchanged:'true'});expect(event.details?.outgoing).toBeUndefined();
+ const actual=s.abilityRuntime!.events.find(e=>e.type==='tohno_communion_finished')!;
+ expect(actual.details?.outgoing).toBe(own.instanceId);expect(JSON.parse(sample.details!.pool!)).toHaveLength(5);
+ expect(validTohnoHistory(s)).toBe(true);
+ expect(()=>restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession())))).not.toThrow();
+ for(let i=0;i<viewers.length;i++){
+   const logs=m.projectToClientState(viewers[i]!).logs.slice(baselines[i]);
+   const events=logs.flatMap(l=>Array.isArray(l.payload?.events)?l.payload.events:[]);
+   const publicSample=events.find(e=>e.type==='tohno_communion_sample');
+   expect(publicSample?.revealedCards).toEqual(sample.revealedCards);expect(publicSample?.details?.pool).toBeUndefined();
+   const exchange=events.find(e=>e.type==='tohno_communion_finished');
+   expect(exchange?.details?.exchanged).toBe('true');expect(exchange?.details?.outgoing).toBeUndefined();
+   if(viewers[i]!==actor){
+      expect(logs.some(l=>JSON.stringify(l.payload?.command??{}).includes(own.instanceId))).toBe(false);
+   }
+ }
 },20000);
