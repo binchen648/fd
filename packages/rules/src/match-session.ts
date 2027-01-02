@@ -249,6 +249,12 @@ import { commitFouRescueChoice, fouRescuedPlayerId, fouSharedWinners, isFouRescu
 import { settleShirouAvalon } from './ability/shirou-elimination-rescue';
 import type { CompiledPlaytestContentLibrary } from '@fd/content';
 import { deriveBattleParticipantsFromState, resolveBattlefield, projectCurrentPlayerPowerBreakdowns } from './core/combat-resolver';
+import {
+  MANDRICARDO_DURANDAL_ROUND_FLAG,
+  MANDRICARDO_REMOVED_POWER_FLAG,
+  MANDRICARDO_SETTLED_LOG_TYPE,
+  MANDRICARDO_WOOD_SWORD_CARD,
+} from './ability/ivan-mandricardo';
 import { applyBattleScoring, settleReconRewardsAtPowerSettlement } from './core/scoring-resolver';
 import { commitVictoryPoints, HASSAN_ROUND_VP } from './core/victory-point-transaction';
 import { commitObservedAbilityVictoryPoints, settleDefinitionResourceAuditEvents } from './ability/definition-resource-binding-capability';
@@ -2819,6 +2825,23 @@ function isRestoreDeferredBattleProvenance(
     if (!actual || actual.battlefieldId !== battlefieldId || !actual.winnerPlayerIds.includes(victory.playerId)) return false;
     if (!logs.some(log => log.type === 'battle_result_event_dispatched' && log.round === victory.round &&
         log.message === victory.resultId && log.payload?.resultId === victory.resultId)) return false;
+  }
+  if (runtime.structuredPlayerFlagsByPlayer) {
+    for (const [playerId, bag] of Object.entries(runtime.structuredPlayerFlagsByPlayer)) {
+      const recordedPower = bag?.[MANDRICARDO_REMOVED_POWER_FLAG];
+      if (recordedPower === undefined) continue;
+      if (!Number.isSafeInteger(recordedPower) || recordedPower < 0) return false;
+      const ownsWoodSword = state.cards.some(c =>
+        c.ownerPlayerId === playerId && c.definitionId === MANDRICARDO_WOOD_SWORD_CARD,
+      );
+      if (!ownsWoodSword) return false;
+      const hasMatchingReceipt = logs.some(log =>
+        log.type === MANDRICARDO_SETTLED_LOG_TYPE &&
+        log.payload?.playerId === playerId &&
+        log.payload?.settledPower === recordedPower,
+      );
+      if (!hasMatchingReceipt) return false;
+    }
   }
   if (runtime.battleTerminalRefundEventId !== undefined) {
     const terminalId = `battle-phase:${state.round.roundNumber}:after_battle_ended`;
@@ -9138,6 +9161,14 @@ export class MatchSession {
             if (nativeRestart) tezcatS2PutMode(this.state, undefined); // No cards joined or VP paid for this battlefield.
             else tezcatS2PutMode(this.state, {...mode, blocker:'unverified_round_restart'});
           }
+          if (this.state.abilityRuntime?.structuredPlayerFlagsByPlayer) {
+            for (const p of this.state.players) {
+              const flags = this.state.abilityRuntime.structuredPlayerFlagsByPlayer[p.id];
+              if (flags?.[MANDRICARDO_DURANDAL_ROUND_FLAG] === this.state.round.roundNumber) {
+                delete flags[MANDRICARDO_DURANDAL_ROUND_FLAG];
+              }
+            }
+          }
           this.record('round_restarted', `round ${this.state.round.roundNumber} restarted from preparation`);
           return;
         }
@@ -9184,6 +9215,28 @@ export class MatchSession {
         return;
       }
       const scoringLogStart = this.state.log.length;
+      // Record Mandricardo Wood Sword power at battle power settlement when Durandal removes it this round.
+      if (this.state.abilityRuntime?.structuredPlayerFlagsByPlayer) {
+        for (const p of this.state.players) {
+          const flags = this.state.abilityRuntime.structuredPlayerFlagsByPlayer[p.id];
+          if (flags?.[MANDRICARDO_DURANDAL_ROUND_FLAG] === this.state.round.roundNumber) {
+            const ws = this.state.cards.find(c =>
+              c.controllerPlayerId === p.id &&
+              c.definitionId === MANDRICARDO_WOOD_SWORD_CARD &&
+              c.zone === 'attack_area' &&
+              this.state.abilityRuntime?.cardState[c.instanceId]?.active === true,
+            );
+            const settledPower = ws ? Math.max(0, calculateCardPower(this.state, ws.instanceId).value) : 0;
+            flags[MANDRICARDO_REMOVED_POWER_FLAG] = settledPower;
+            this.record(MANDRICARDO_SETTLED_LOG_TYPE, `${p.id}:${settledPower}`, {
+              playerId: p.id,
+              cardInstanceId: ws?.instanceId ?? null,
+              settledPower,
+              round: this.state.round.roundNumber,
+            });
+          }
+        }
+      }
       const akihaRemainders = new Map<number, Map<string, 0 | 1>>();
       const specialByField = new Map<string,Map<string,ScoringReasonBreakdown[]>>();
       const committedByField=new Map<string,AutomaticReceipt[]>();

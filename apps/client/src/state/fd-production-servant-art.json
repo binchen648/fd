@@ -121,7 +121,9 @@
     "servant.chloe": "/assets/fd/real/production-servants/servant.chloe.png",
     "servant.arash": "/assets/fd/real/production-servants/servant.arash.png",
     "servant.sei-shonagon": "/assets/fd/real/production-servants/servant.sei-shonagon.png",
-    "servant.moriarty": "/assets/fd/real/production-servants/servant.moriarty.png"
+    "servant.moriarty": "/assets/fd/real/production-servants/servant.moriarty.png",
+    "servant.ivan": "/assets/fd/real/production-servants/servant.ivan.png",
+    "servant.mandricardo": "/assets/fd/real/production-servants/servant.mandricardo.png"
   },
   "cards": {
     "servant.herc": "/assets/fd/real/production-servants/servant.herc.png",
@@ -686,6 +688,16 @@
     "servant.moriarty": "/assets/fd/real/production-servants/servant.moriarty.png",
     "servant.moriarty.skill.sc-moriarty-1": "/assets/fd/real/production-servants/servant.moriarty.skill.sc-moriarty-1.png",
     "servant.moriarty.skill.sc-moriarty-2": "/assets/fd/real/production-servants/servant.moriarty.skill.sc-moriarty-2.png",
-    "servant.moriarty.skill.sc-moriarty-3": "/assets/fd/real/production-servants/servant.moriarty.skill.sc-moriarty-3.png"
+    "servant.moriarty.skill.sc-moriarty-3": "/assets/fd/real/production-servants/servant.moriarty.skill.sc-moriarty-3.png",
+    "servant.ivan.overview": "/assets/fd/real/production-servants/servant.ivan.png",
+    "servant.ivan": "/assets/fd/real/production-servants/servant.ivan.png",
+    "servant.ivan.skill.sc-ivan-1": "/assets/fd/real/production-servants/servant.ivan.skill.sc-ivan-1.png",
+    "servant.ivan.skill.sc-ivan-2": "/assets/fd/real/production-servants/servant.ivan.skill.sc-ivan-2.png",
+    "servant.ivan.skill.sc-ivan-3": "/assets/fd/real/production-servants/servant.ivan.skill.sc-ivan-3.png",
+    "servant.mandricardo.overview": "/assets/fd/real/production-servants/servant.mandricardo.png",
+    "servant.mandricardo": "/assets/fd/real/production-servants/servant.mandricardo.png",
+    "servant.mandricardo.skill.sc-mandricardo-1": "/assets/fd/real/production-servants/servant.mandricardo.skill.sc-mandricardo-1.png",
+    "servant.mandricardo.skill.sc-mandricardo-2": "/assets/fd/real/production-servants/servant.mandricardo.skill.sc-mandricardo-2.png",
+    "servant.mandricardo.skill.sc-mandricardo-3": "/assets/fd/real/production-servants/servant.mandricardo.skill.sc-mandricardo-3.png"
   }
 }

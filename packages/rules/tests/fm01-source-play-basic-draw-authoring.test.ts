@@ -158,7 +158,11 @@ describe('P3-FM01 source-play/basic-attack draw authoring migration', () => {
       expect(raw.id).toBe(ownerId);
       const expectedArchiveIds = ownerId === 'servant.medusa'
         ? [cardId, 'servant.medusa.skill.sc-medusa-2'] // Separately admitted R95 migration.
-        : [cardId];
+        : ownerId === 'servant.ivan'
+          ? ['servant.ivan.skill.sc-ivan-1', 'servant.ivan.skill.sc-ivan-2', cardId]
+          : ownerId === 'servant.mandricardo'
+            ? ['servant.mandricardo.skill.sc-mandricardo-1', 'servant.mandricardo.skill.sc-mandricardo-2', cardId]
+            : [cardId];
       expect(raw.cards.map((candidate: { id: string }) => candidate.id)).toEqual(expectedArchiveIds);
       const selected = raw.cards.find((candidate: { id: string }) => candidate.id === cardId)!;
       expect(selected.phase3Evidence).toMatchObject({
