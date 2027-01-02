@@ -188,6 +188,12 @@ export function validShikiCaptureHistory(s:GameState):boolean {
        loss.triggerEventId!==e.triggerEventId||loss.roundNumber!==round||typeof loss.before!=='number'||loss.after!==Math.max(0,loss.before-damage)||loss.delta!==loss.after-loss.before)return false;
     deaths.add(key);
   }
+  // A committed VP transaction also owns the reverse edge to its one settlement.
+  for(const [i,loss] of r.events.entries())if(loss.type==='shiki_death_vp_loss'){
+    const settled=r.events[i+1];
+    if(settled?.type!=='shiki_death_settled'||settled.playerId!==loss.playerId||settled.sourceCardId!==loss.sourceCardId||
+      settled.abilityId!==loss.abilityId||settled.roundNumber!==loss.roundNumber||settled.triggerEventId!==loss.triggerEventId)return false;
+  }
   return true;
 }
 
@@ -261,7 +267,10 @@ export function shikiPrintedPower(print:unknown):string {
   if(typeof print==='string'&&print.length)return print;
   if(print&&typeof print==='object'&&!Array.isArray(print)){
     const row=print as Record<string,unknown>;
-    return typeof row.printedExpression==='string'&&row.printedExpression.length?row.printedExpression:'X';
+    // An authored formula description is not the face's printed symbol. A
+    // literal multi-value printed rank may be retained, never evaluated here.
+    const label=row.printedExpression;
+    return typeof label==='string'&&/^[0-9]+(?:\/[0-9]+)+$/.test(label)?label:'X';
   }
   return '无威力';
 }
@@ -391,12 +400,27 @@ export function validShikiAdditionalHistory(s:GameState):boolean {
     const key=JSON.stringify([e.playerId,e.sourceCardId,e.abilityId,e.resultId]);if(seenDamage.has(key)||!damageKeys.has(key))return false;seenDamage.add(key);
   }
   if(seenDamage.size!==damageKeys.size)return false;
-  const stockActors=new Set<string>();
+  const stockActors=new Set<string>(),matchedStockMoves=new Set<SafeEvent>();
+  const stockMoves=r.events.filter(e=>e.type==='visual_card_transition_committed'&&e.abilityId===SHIKI_ASC_STOCK&&e.fromZone==='outside_game'&&e.toZone==='deck');
   for(const e of r.events.filter(e=>e.type==='shiki_stock_committed')){
     const actor=e.playerId,source=e.sourceCardId,stock=exactStringList(e.details?.stock),open=r.events.find(row=>row.type==='shiki_opening_committed'&&row.playerId===actor),selected=exactStringList(open?.details?.selected);
     if(!actor||!source||stockActors.has(actor)||!stock||!selected||e.abilityId!==SHIKI_ASC_STOCK||e.visibility!==actor||!e.triggerEventId||!doHasProcessedEvent(r.processedEvents,e.triggerEventId)||!historicalShikiAscension(s,actor,source))return false;
     const remaining=SHIKI_FLASH_STOCK.flatMap(def=>[1,2,3].map(n=>shikiStockInstanceId(actor,def,n))).filter(id=>!selected.includes(id)).sort();
-    if(JSON.stringify(stock)!==JSON.stringify(remaining)||stock.some(id=>s.cards.find(c=>c.instanceId===id)?.zone==='outside_game'))return false;stockActors.add(actor);
+    const grant=r.events.find(row=>row.type==='card_created'&&row.cardInstanceId===source&&row.playerId===actor);
+    const members=stockMoves.filter(row=>row.playerId===actor&&row.sourceCardId===source);
+    if(JSON.stringify(stock)!==JSON.stringify(remaining)||stock.some(id=>s.cards.find(c=>c.instanceId===id)?.zone==='outside_game')||
+      !grant||members.length!==stock.length||members.some(row=>!row.cardInstanceId||matchedStockMoves.has(row)||r.events.indexOf(row)<=r.events.indexOf(grant)||r.events.indexOf(row)>=r.events.indexOf(e))||
+      JSON.stringify(members.map(row=>row.cardInstanceId).sort())!==JSON.stringify(stock))return false;
+    members.forEach(row=>matchedStockMoves.add(row));stockActors.add(actor);
+  }
+  // Unused opening stock physically leaves reserve only through this grant.
+  // A legitimate unavailable/unresolved stock is still in outside_game.
+  if(matchedStockMoves.size!==stockMoves.length)return false;
+  for(const open of r.events.filter(e=>e.type==='shiki_opening_committed')){
+    const actor=open.playerId,selected=exactStringList(open.details?.selected);
+    if(!actor||!selected)return false;
+    const remaining=SHIKI_FLASH_STOCK.flatMap(def=>[1,2,3].map(n=>shikiStockInstanceId(actor,def,n))).filter(id=>!selected.includes(id));
+    if(!stockActors.has(actor)&&remaining.some(id=>s.cards.find(c=>c.instanceId===id)?.zone!=='outside_game'))return false;
   }
   return true;
 }

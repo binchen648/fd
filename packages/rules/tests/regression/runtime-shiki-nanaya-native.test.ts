@@ -250,3 +250,55 @@ it('Capture may legally choose self exactly once per game; a later round cannot 
  expect(shikiDamage(s,actor)).toBe(2);
  expect(validShikiCaptureHistory(restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession()))).state)).toBe(true);
 },20000);
+
+
+it('rejects a real round-nine/eleven damage deduction whose settlement receipt disappears',()=>{
+ const f=begin();capture(f);f.s.players.find(p=>p.id===f.actor)!.vp=20;
+ advanceAbilityPhase(f.s,'round_start',9);advanceAbilityPhase(f.s,'round_start',11);
+ expect(f.s.abilityRuntime!.events.filter(e=>e.type==='shiki_death_vp_loss')).toHaveLength(2);
+ expect(validShikiCaptureHistory(restoreMatchSession(JSON.parse(JSON.stringify(f.m.serializeSession()))).state)).toBe(true);
+ for(const round of [9,11]){
+   const bad=structuredClone(f.s);
+   bad.abilityRuntime!.events=bad.abilityRuntime!.events.filter(e=>!(e.type==='shiki_death_settled'&&e.roundNumber===round));
+   expect(validShikiCaptureHistory(bad)).toBe(false);
+ }
+},20000);
+
+it('rejects an actual ascension stock transfer whose committed stock or grant receipt disappears',()=>{
+ const f=begin(),{m,s,actor}=f,p=s.players.find(q=>q.id===actor)!;
+ p.locationId='miyama_town';p.mana=16;
+ s.eventPlacements=[];s.currentSituationModifiers=[];
+ advanceAbilityPhase(s,'action',s.round.roundNumber);s.round.startingSeat=p.seat;s.round.prioritySeat=p.seat;initializeActionTurns(s);
+ dispatch(m,actor,{type:'skip_normal_move'});
+ const remain=shikiRemainingStock(s,actor),source=s.cards.find(c=>c.ownerPlayerId===actor&&c.definitionId==='servant.shakespeare.skill.sc-shakespeare-2')!;
+ activate(m,actor,source.instanceId,'sc-shakespeare-2.role-reversal');
+ const asc=s.cards.find(c=>c.ownerPlayerId===actor&&c.definitionId==='master.shiki-nanaya.skill.ascension')!;
+ expect(asc.generatedBy).toBe(source.instanceId);expect(remain.every(id=>s.cards.find(c=>c.instanceId===id)?.zone==='deck')).toBe(true);
+ const transfers=s.abilityRuntime!.events.filter(e=>e.type==='visual_card_transition_committed'&&e.sourceCardId===asc.instanceId&&e.abilityId==='shiki.kagetsu.stock'&&e.fromZone==='outside_game'&&e.toZone==='deck');
+ expect(transfers.map(e=>e.cardInstanceId).sort()).toEqual([...remain].sort());
+ expect(validShikiAdditionalHistory(restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession()))).state)).toBe(true);
+ for(const remove of ['stock','grant','transfer','stock-and-transfer']){
+   const bad=structuredClone(s);
+   bad.abilityRuntime!.events=bad.abilityRuntime!.events.filter(e=>!((remove==='stock'||remove==='stock-and-transfer')&&e.type==='shiki_stock_committed'||
+     remove==='grant'&&e.type==='card_created'&&e.cardInstanceId===asc.instanceId||
+     (remove==='transfer'||remove==='stock-and-transfer')&&e.type==='visual_card_transition_committed'&&e.sourceCardId===asc.instanceId&&e.abilityId==='shiki.kagetsu.stock'&&e.fromZone==='outside_game'));
+   expect(validShikiAdditionalHistory(bad),remove).toBe(false);
+ }
+},20000);
+
+it('Division compares the actual printed white power of admitted X cards and separates the green cost from 15 power',()=>{
+ const {s}=begin(),pack=s.abilityRuntime!.pack;
+ const actual=[
+   ['servant.artoriac.skill.sc-artoriac-3','真圆集结誓约之星','X'],
+   ['servant.tristan.skill.sc-tristan-2','高声颂爱','X'],
+   ['servant.drake.skill.sc-drake-3','暴风雨的航海家','X'],
+   ['servant.gil.skill.sc-gil-np','天地乖离开辟之星','15'],
+   ['servant.altera.skill.sc-altera-2','军神之剑·泪之星','15']
+ ] as const;
+ for(const [id,name,power] of actual){
+   const def=pack.cards[id]!;
+   expect(JSON.parse(decodeURIComponent(shikiGuessKey(def as Parameters<typeof shikiGuessKey>[0])))).toEqual([name,power]);
+ }
+ expect(pack.cards['servant.gil.skill.sc-gil-np']!.cardFace.cost).toBe(9);
+ expect(pack.cards['servant.altera.skill.sc-altera-2']!.cardFace.cost).toBe(12);
+},20000);
