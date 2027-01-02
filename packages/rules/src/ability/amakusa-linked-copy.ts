@@ -189,6 +189,20 @@ function validPair(s:GameState,e:SafeEvent,historicalTransfer=false){
     provider.definitionId===root+'.skill.s1a'&&provider.ownerPlayerId===p.id&&provider.controllerPlayerId===p.id&&!provider.generatedBy&&provider.instanceId===p.id+'-'+provider.definitionId&&
     (historicalTransfer||original.ownerPlayerId===e.details?.owner)&&redCopyDefinition(def)&&!!e.details?.owner&&originalRedSkill(s,original,e.details.owner,historicalTransfer);
 }
+/** Authenticate the physical copy itself, also before its first use or after
+ * an earlier round's removal. The same existing copy pair authority applies. */
+export function authenticatedAmakusaCopiedPhysical(s:GameState,physical:CardInstance):boolean {
+  const r=s.abilityRuntime;
+  if(!r||!/^amakusa-public-copy:[1-9][0-9]*$/.test(physical.instanceId))return false;
+  const rows=doEventsOfType(r.events,pairType).filter(e=>e.type===pairType&&e.cardInstanceId===physical.instanceId);
+  const e=rows[0],round=Number(e?.details?.round);
+  if(rows.length!==1||!e||!e.playerId||e.visibility!==e.playerId||
+    !Number.isSafeInteger(round)||round<1||round>s.round.roundNumber||String(round)!==e.details?.round||
+    (round!==s.round.roundNumber&&physical.zone!=='removed_from_game')||
+    !eq(Object.keys(e).sort(),['type','playerId','sourceCardId','abilityId','cardInstanceId','visibility','details'].sort())||
+    !eq(Object.keys(e.details).sort(),['original','owner','round'].sort()))return false;
+  return validPair(s,e)||isHistoricalAmakusaCopiedSource(s,e.playerId,physical.instanceId,physical.definitionId,round,r.events.length);
+}
 /** A historical copied-source witness, independent of whether the copied card
  * is currently active or has already expired. Do not treat the instance prefix
  * or the current relationship as authority for a past successful use. */

@@ -1,3 +1,4 @@
+import {validReinesHistory,isReinesNamedPhysical} from '../../src/ability/reines-abilities';
 import {getEffectiveCardAttributes} from '../../src/ability/card-instance-state';
 import {expect,it} from 'vitest';
 import {createPostOpeningSession,humans,activate,choose,dispatch,playPair} from '../acceptance/seven-roster-test-helpers';
@@ -198,4 +199,75 @@ it('a real opponent true-name declaration makes Confession award +4 instead of p
  s.round.prioritySeat=p.seat;playPair(m,p.id,magic.instanceId);
  s.round.prioritySeat=p.seat;activate(m,p.id,magic.instanceId,'reines.confession');choose(m,p.id,[opp.id]);
  expect(s.abilityRuntime!.ongoingEffects.some(e=>e.sourceCardId===magic.instanceId&&e.abilityId==='reines.confession'&&e.ruleModifiers[0]?.definition.value===4)).toBe(true);
+},20000);
+
+it('restores the real Amakusa copy of a member Reines ascension without treating it as original stock',()=>{
+ const m=createPostOpeningSession({seed:20270102,humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,
+   startingMasterIds:['master.amakusa','master.reines','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+   startingServantIds:['servant.drake','servant.shakespeare','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
+ const s=m.state,amakusa=s.players.find(p=>p.masterCardId==='master.amakusa')!,reines=s.players.find(p=>p.masterCardId==='master.reines')!;
+ expect(s.abilityRuntime!.structuredPlayerFlagsByPlayer?.[reines.id]?.['amakusa.memberSeat']).toBe(amakusa.seat);
+ for(const pl of s.players){pl.mana=16;pl.locationId='miyama_town';}
+ s.currentSituationModifiers=[];s.eventPlacements=[];
+ advanceAbilityPhase(s,'action',s.round.roundNumber);initializeActionTurns(s);s.round.prioritySeat=reines.seat;
+ dispatch(m,reines.id,{type:'skip_normal_move'});
+ const shakes=s.cards.find(c=>c.ownerPlayerId===reines.id&&c.definitionId==='servant.shakespeare.skill.sc-shakespeare-2')!;
+ activate(m,reines.id,shakes.instanceId,'sc-shakespeare-2.role-reversal');
+ const asc=s.cards.find(c=>c.ownerPlayerId===reines.id&&c.definitionId==='master.reines.skill.ascension')!;
+ expect(asc.generatedBy).toBe(shakes.instanceId);
+ expect(restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession()))).state.cards.some(c=>c.instanceId===asc.instanceId)).toBe(true);
+ s.round.prioritySeat=amakusa.seat;dispatch(m,amakusa.id,{type:'skip_normal_move'});
+ const provider=s.cards.find(c=>c.ownerPlayerId===amakusa.id&&c.definitionId==='master.amakusa.skill.s1a')!;
+ activate(m,amakusa.id,provider.instanceId,'amakusa.s1a.copy');
+ expect(m.getPlayerView(amakusa.id).pendingDecision!.candidates).toContain(asc.instanceId);
+ choose(m,amakusa.id,[asc.instanceId]);
+ const copy=s.cards.find(c=>c.ownerPlayerId===amakusa.id&&c.definitionId===asc.definitionId&&c.generatedBy===provider.instanceId)!;
+ expect(copy).toBeDefined();
+ expect(copy.instanceId).not.toBe(asc.instanceId);
+ expect(restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession()))).state.cards.some(c=>c.instanceId===copy.instanceId)).toBe(true);
+ expect(isReinesNamedPhysical(s,copy)).toBe(false);
+ const malformed=structuredClone(s);
+ const physical=malformed.cards.find(c=>c.instanceId===copy.instanceId)!;
+ physical.generatedBy=shakes.instanceId;
+ expect(validReinesHistory(malformed)).toBe(false);
+ const missing=structuredClone(s);
+ missing.abilityRuntime!.events=missing.abilityRuntime!.events.filter(e=>e.cardInstanceId!==copy.instanceId||e.type!=='amakusa_public_skill_copied');
+ expect(validReinesHistory(missing)).toBe(false);
+ advanceAbilityPhase(s,'round_end',s.round.roundNumber);
+ expect(s.cards.find(c=>c.instanceId===copy.instanceId)?.zone).toBe('removed_from_game');
+ advanceAbilityPhase(s,'preparation',s.round.roundNumber+1);
+ expect(validReinesHistory(s)).toBe(true);
+ expect(restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession()))).state.cards.find(c=>c.instanceId===copy.instanceId)?.zone).toBe('removed_from_game');
+},20000);
+it('restores a real Atalanta temporary attack copying formally played Trimmau without increasing native stock or play history',()=>{
+ const m=createPostOpeningSession({seed:20270102,humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,
+   startingMasterIds:['master.reines','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+   startingServantIds:['servant.atalanta','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
+ const s=m.state,p=s.players[0]!;
+ for(const pl of s.players){pl.mana=16;pl.locationId=pl.id===p.id?'miyama_town':'magic_workshop';}
+ s.currentSituationModifiers=[];s.eventPlacements=[];
+ Object.assign(s.modeState!,{terrainAssignments:{miyama_town:[p.id]}});
+ s.map.locations.find(l=>l.id==='miyama_town')!.terrainBonuses=[3];
+ advanceAbilityPhase(s,'action',s.round.roundNumber);initializeActionTurns(s);s.round.prioritySeat=p.seat;
+ dispatch(m,p.id,{type:'skip_normal_move'});
+ const slash=obtain(m,ids[0]!);
+ const arrow=s.cards.find(c=>c.ownerPlayerId===p.id&&c.definitionId==='servant.atalanta.skill.sc-atalanta-2')!;
+ for(const c of [arrow,slash])dispatch(m,p.id,{type:'stage_attack_card',cardInstanceId:c.instanceId,faceDown:false});
+ dispatch(m,p.id,{type:'confirm_staged_attack'});s.round.prioritySeat=p.seat;
+ expect(s.abilityRuntime!.attackPlayFacts).toContainEqual(expect.objectContaining({instanceId:slash.instanceId,playerId:p.id,faceDown:false}));
+ expect(restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession()))).state.cards.some(c=>c.instanceId===slash.instanceId)).toBe(true);
+ activate(m,p.id,arrow.instanceId,'sc-atalanta-2.copy');
+ expect(m.getPlayerView(p.id).pendingDecision!.candidates).toContain(slash.instanceId);
+ choose(m,p.id,[slash.instanceId]);
+ const copy=s.cards.find(c=>c.generatedBy===arrow.instanceId&&c.definitionId===slash.definitionId)!;
+ expect(copy).toBeDefined();expect(copy.instanceId).not.toBe(slash.instanceId);
+ expect(s.abilityRuntime!.events.filter(e=>e.type==='reines_card_play_committed'&&e.playerId===p.id)).toHaveLength(1);
+ expect(restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession()))).state.cards.some(c=>c.instanceId===copy.instanceId)).toBe(true);
+ expect(isReinesNamedPhysical(s,copy)).toBe(false);
+ const malformed=structuredClone(s);
+ malformed.abilityRuntime!.cardState[copy.instanceId]!.temporaryAttack!.copiedPlayIndex=999;
+ expect(validReinesHistory(malformed)).toBe(false);
+ const missing=structuredClone(s);
+ delete missing.abilityRuntime!.cardState[copy.instanceId]!.temporaryAttack;
+ expect(validReinesHistory(missing)).toBe(false);
 },20000);

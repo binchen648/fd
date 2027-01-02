@@ -2,6 +2,8 @@ import type {GameState} from '../schema/game';
 import type {CardInstance} from '../schema/card';
 import type {AuthoringAbility} from './types';
 import {isActiveAbilitySource,isActiveCardSource} from '../core/card-source-state';
+import {validTemporaryAttackState} from './temporary-attacks';
+import {authenticatedAmakusaCopiedPhysical} from './amakusa-linked-copy';
 import {isAcceptedMasterAscensionUnlockAbility} from './master-ascension-unlock-capability';
 import {REINES_MASTER,REINES_MAIN,REINES_STOCK,REINES_ASCENSION,isReinesAbility,isReinesHandAbility} from './reines-contract';
 
@@ -50,10 +52,19 @@ export function reinesPermanentPower(s:GameState,c:CardInstance):number{
 }
 export function validReinesHistory(s:GameState):boolean{
  const r=s.abilityRuntime;if(!r)return true;
- if(s.cards.some(c=>REINES_STOCK.some(id=>id===c.definitionId)&&!isReinesStock(s,c)||c.definitionId===REINES_ASCENSION&&!isReinesAscension(s,c)))return false;
+ // The canonical definitions also identify legitimate generated attacks. They are
+ // never native stock or growth participants; their own existing provenance is
+ // authoritative, including the original actual-play fact or Amakusa copy pair.
+ for(const c of s.cards.filter(c=>REINES_STOCK.some(id=>id===c.definitionId)||c.definitionId===REINES_ASCENSION)){
+   if(isReinesNamedPhysical(s,c))continue;
+   const copy=r.cardState[c.instanceId]?.temporaryAttack;
+   if(copy?.copiedFrom&&validTemporaryAttackState(s))continue;
+   if(authenticatedAmakusaCopiedPhysical(s,c))continue;
+   return false;
+ }
  for(const p of s.players.filter(p=>p.masterCardId===REINES_MASTER)){
    for(const def of REINES_STOCK){
-     const cards=s.cards.filter(c=>c.ownerPlayerId===p.id&&c.definitionId===def);
+     const cards=s.cards.filter(c=>c.instanceId===p.id+'-'+def);
      if(cards.length!==1||!isReinesStock(s,cards[0]))return false;
    }
  }
