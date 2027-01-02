@@ -721,14 +721,22 @@ export function getTotalPowerBreakdowns(
         continue;
       }
       if (blocksOpponentPowerReduction(state,participant.playerId,modifier.controllerId,0,raw)) continue;
+      // This hand-stage effect has a private physical source. The ongoing
+      // authority keeps its instance internally; historical public result
+      // rows must not reveal (or later backfill) that hand identity.
+      const privateReinesHandPower=ongoing.abilityId==='reines.hand-power'&&
+        ongoing.controllerId===modifier.controllerId&&
+        ongoing.sourceCardId===modifier.sourceCardId&&
+        state.cards.some(c=>c.instanceId===ongoing.sourceCardId&&c.definitionId==='master.reines.skill.trimmau-slash'&&c.ownerPlayerId===ongoing.controllerId);
+      const publicLabel=privateReinesHandPower?'total_power.self_buff':`${ongoing.sourceCardId}.total_power`;
       out.push({
         source: "skill",
-        label: `${ongoing.sourceCardId}.total_power`,
+        label: publicLabel,
         value: raw,
         payload: {
           kind: "modifier",
           sourceType: "skill",
-          sourceId: `${ongoing.sourceCardId}.total_power`,
+          sourceId: publicLabel,
           targetTag: "total_power",
         },
       });

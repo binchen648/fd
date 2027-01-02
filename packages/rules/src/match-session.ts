@@ -1,3 +1,4 @@
+import {isReinesNamedPhysical} from './ability/reines-abilities';
 import { SEI_S1, SEI_INHERIT_ABILITY_TARGET, SEI_FULL_MOON_TARGET, validSeiBasicHistory, validSeiPillowHistory, validSeiFullMoonHistory, validSeiStoredValues, validSeiSpringChoices } from './ability/sei-shonagon-abilities';
 import { BABYLON_PAYMENT, SIEG_PAYMENT } from './ability/pre-stage-payment-contract';
 import {settleOrdinaryMealRecycle} from "./ability/shirou-meal";
@@ -2321,7 +2322,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
     const source=physicalCards.get(id);
     // Exact generated shape only here; the typed state's Pillow creation and use receipts are required below.
     const pillow=count===1&&source?.definitionId===SEI_S1&&typeof source.generatedBy==='string'&&id.includes('-'+SEI_S1+'-copy-');
-    if (count < 1 || !pillow && !abilitiesFor(id).some(ability =>
+    if (count < 1 || !pillow && !isReinesNamedPhysical(value as unknown as GameState,source) && !abilitiesFor(id).some(ability =>
       isAcceptedPhysicalCardReplayGrowthAbility(ability) || isSourcePlayVpLossAbility(ability) ||
       sourceReplayCostStep(ability) > 0 && Number.isSafeInteger(count * sourceReplayCostStep(ability)))) return false;
   }
@@ -3229,7 +3230,7 @@ function actionFingerprint(state: GameState): string {
     responseWindow: state.abilityRuntime?.responseWindows[0]?.id,
     hostRequests: state.abilityRuntime?.hostRequests.length ?? 0,
     cards: state.cards.map((card) => [card.instanceId, card.zone, card.visibility.scope]).sort(),
-    players: state.players.map((player) => [player.id, player.mana, player.vp, player.locationId]),
+    players: state.players.map((player) => [player.id, player.mana, player.vp, player.locationId, Number((player as {commandSpells?:number}).commandSpells??3)]),
     stagedAttacks: modeStateOf(state).stagedAttacks,
     actionTurns: modeStateOf(state).actionTurns,
   });
@@ -7402,7 +7403,8 @@ export class MatchSession {
           if(openingApostle && (!('ownerId' in card)||card.ownerId!==ALIEN_GOD_MASTER||
              card.cardType!=='master_skill'||card.initialPlacement!=='outside_game'))
             throw new Error('Invalid starting Alien God apostle registration');
-          const zoneName = openingApostle ? 'skill' : card.initialZone;
+          const reinesStock = character===pairing.master && pairing.master.id==='master.reines' && ['master.reines.skill.trimmau-slash','master.reines.skill.trimmau-confession','master.reines.skill.trimmau-wings'].includes(card.id);
+          const zoneName = openingApostle ? 'skill' : reinesStock ? 'outside_game' : card.initialZone;
           if (!zoneName) continue;
           const instanceId = `${pairing.playerId}-${card.id}`;
           const replacementId=sionMashStartingReplacement(pack,pairing.master.id,pairing.servant.id,card.id);

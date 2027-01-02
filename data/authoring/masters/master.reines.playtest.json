@@ -1,0 +1,678 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "master_skill_card_archive",
+  "id": "master.reines",
+  "name": "莱妮丝·阿奇佐尔缇",
+  "class": "Master",
+  "publicInformation": {
+    "type": "master_package",
+    "initialMana": 4
+  },
+  "cards": [
+    {
+      "id": "master.reines.skill.s1",
+      "name": "莱妮丝·阿奇佐尔缇",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.reines"
+      },
+      "printedText": "炼金术师-行动阶段：将一张游戏外的【特里姆玛乌】加入你的手牌（不展示）。\n小恶魔-当你获胜并计算战果后，从你的战斗中的一名下次淘汰结算时会被淘汰的败者处偷取1点战果。当你战败时，弃置所有手牌。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "reines.alchemist",
+          "kind": "phase_action",
+          "printedClause": "炼金术师-行动阶段：将一张游戏外的【特里姆玛乌】加入你的手牌（不展示）。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "reines_stock",
+              "type": "card_instance",
+              "scope": {
+                "zone": "outside_game",
+                "owner": "controller",
+                "controller": "self"
+              },
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "reines_alchemist", "target": "reines_stock"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "reines.devil-steal",
+          "kind": "forced_trigger",
+          "printedClause": "当你获胜并计算战果后，从你的战斗中的一名下次淘汰结算时会被淘汰的败者处偷取1点战果。",
+          "activation": {
+            "trigger": "after_controller_wins_battle"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "reines_loser",
+              "type": "player",
+              "selector": "all_opponents",
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "reines_devil_steal", "target": "reines_loser"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "reines.devil-loss",
+          "kind": "forced_trigger",
+          "printedClause": "当你战败时，弃置所有手牌。",
+          "activation": {
+            "trigger": "after_controller_loses_battle"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "reines_devil_loss"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-reines/00.png",
+        "imageSha256": "98d3eccdff27d72b3c3697533d73a232b4d3da2a28445921da3601d643c98f3e",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.reines.skill.trimmau-slash",
+      "name": "特里姆玛乌",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.reines"
+      },
+      "printedText": "斩击-行动阶段：打出一张攻击。\n被动/战斗阶段：若此牌在你的手牌中，获得+2合计威力。",
+      "cardFace": {
+        "typeLabel": "迅捷/魔术",
+        "attributes": [
+          "迅捷",
+          "魔术"
+        ],
+        "cost": 1,
+        "basePower": 3
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
+      },
+      "playRequirements": [{"type": "skill_zone_mana_at_least", "value": 8}],
+      "initialPlacement": "outside_game",
+      "abilities": [
+        {
+          "id": "reines.slash",
+          "kind": "phase_action",
+          "printedClause": "斩击-行动阶段：打出一张攻击。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "reines_extra",
+              "type": "card_instance",
+              "scope": {
+                "zone": [
+                  "hand",
+                  "skill"
+                ],
+                "owner": "controller",
+                "controller": "self"
+              },
+              "constraints": [
+                {
+                  "type": "is_attack"
+                }
+              ],
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "reines_slash", "target": "reines_extra"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "reines.hand-power",
+          "kind": "phase_action",
+          "printedClause": "被动/战斗阶段：若此牌在你的手牌中，获得+2合计威力。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "reines_hand_power"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-reines/01.png",
+        "imageSha256": "56bbd3f331eec0e85e718b3d69571036acca1fd6e7a2af2a34ec1d399593edcc",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.reines.skill.trimmau-confession",
+      "name": "特里姆玛乌",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.reines"
+      },
+      "printedText": "指令：告解-行动阶段：查看一名与你位于同一地点的对手的技能区，若你使用此效果时其已【真名解放】，你改为获得+4合计威力。\n被动/战斗阶段：若此牌在你的手牌中，获得1点魔力。",
+      "cardFace": {
+        "typeLabel": "魔术",
+        "attributes": [
+          "魔术"
+        ],
+        "cost": 1,
+        "basePower": 2
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
+      },
+      "playRequirements": [{"type": "skill_zone_mana_at_least", "value": 8}],
+      "initialPlacement": "outside_game",
+      "abilities": [
+        {
+          "id": "reines.confession",
+          "kind": "phase_action",
+          "printedClause": "指令：告解-行动阶段：查看一名与你位于同一地点的对手的技能区，若你使用此效果时其已【真名解放】，你改为获得+4合计威力。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "reines_opponent",
+              "type": "player",
+              "selector": "all_opponents",
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "reines_confession", "target": "reines_opponent"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "reines.hand-mana",
+          "kind": "phase_action",
+          "printedClause": "被动/战斗阶段：若此牌在你的手牌中，获得1点魔力。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "reines_hand_mana"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-reines/02.png",
+        "imageSha256": "763b2c3a33026c3485fc1acb8801780296c6c6cf4102a706e971380b53405118",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.reines.skill.trimmau-wings",
+      "name": "特里姆玛乌",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.reines"
+      },
+      "printedText": "汝之骨血，化为羽翼-行动阶段：逆着箭头移动一步。\n被动/战斗阶段：若此牌在你的手牌中，沿着箭头移动一步。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 1,
+        "basePower": 4
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
+      },
+      "playRequirements": [{"type": "skill_zone_mana_at_least", "value": 8}],
+      "initialPlacement": "outside_game",
+      "abilities": [
+        {
+          "id": "reines.reverse-step",
+          "kind": "phase_action",
+          "printedClause": "汝之骨血，化为羽翼-行动阶段：逆着箭头移动一步。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "reines_destination",
+              "type": "location",
+              "constraints": [
+                {
+                  "type": "reachable_along_arrows",
+                  "maxSteps": 1
+                }
+              ],
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "reines_reverse_step", "target": "reines_destination"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "reines.hand-step",
+          "kind": "phase_action",
+          "printedClause": "被动/战斗阶段：若此牌在你的手牌中，沿着箭头移动一步。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "reines_destination",
+              "type": "location",
+              "constraints": [
+                {
+                  "type": "reachable_along_arrows",
+                  "maxSteps": 1
+                }
+              ],
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "reines_hand_step", "target": "reines_destination"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-reines/03.png",
+        "imageSha256": "7a49fe4c562c81bf3796c9f7d9e8fd7b59cf3c4e751d38c055d8c39dbce45202",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.reines.command-spell",
+      "name": "令咒",
+      "cardType": "command_spell",
+      "printedText": "行动阶段：获得4魔力。\n行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。\n行动阶段：从新都或深山町移动至任意位置，无视交战状态。",
+      "cardFace": {
+        "cost": 0,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "command-spell.gain-mana",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：获得4魔力。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "effects": [
+            {
+              "type": "adjust_mana",
+              "amount": 4
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "command-spell.power-victory",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "creates": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "operation": "add",
+                "aggregate": "total",
+                "scope": {
+                  "subject": "controller"
+                },
+                "amount": 2,
+                "duration": "this_round"
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "record_master_directive",
+              "directive": "command_spell_victory_vp"
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "command-spell.free-move",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：从新都或深山町移动至任意位置，无视交战状态。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "targets": [
+            {
+              "id": "destination",
+              "type": "location",
+              "count": 1,
+              "constraints": [
+                {
+                  "type": "any_enabled_location"
+                },
+                {
+                  "type": "from_location_in",
+                  "locationIds": [
+                    "shinto",
+                    "miyama_town"
+                  ]
+                },
+                {
+                  "type": "ignore_engagement"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_player",
+              "to": "destination"
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "owner": {
+        "type": "master",
+        "id": "master.reines"
+      },
+      "source": {
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-reines/04.png",
+        "imageSha256": "ae16dc1e5491bc2aa92572af5d8b79268ff37bb3bd2535f0351de61386578611",
+        "imageIndex": 4,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.reines.skill.ascension",
+      "name": "特里姆玛乌",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.reines"
+      },
+      "printedText": "（将此牌加入你的技能区。）\n沸腾吧，我的血液-被动：所有【特里姆玛乌】获得力量属性，你于本局游戏每打出一张【特里姆玛乌】，你的所有【特里姆玛乌】获得+1威力至游戏结束。",
+      "cardFace": {
+        "typeLabel": "力量",
+        "attributes": [
+          "力量"
+        ],
+        "cost": 4,
+        "basePower": 4
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "initialPlacement": "outside_game",
+      "abilities": [
+        {
+          "id": "reines.boiling-blood",
+          "kind": "passive",
+          "printedClause": "沸腾吧，我的血液-被动：所有【特里姆玛乌】获得力量属性，你于本局游戏每打出一张【特里姆玛乌】，你的所有【特里姆玛乌】获得+1威力至游戏结束。",
+          "activation": {},
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "reines_boiling_blood"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-reines/05.png",
+        "imageSha256": "dc40bb224d4f6bf5516284e4566cbff6ae82790290ddfcfcd8339e50179be7ef",
+        "imageIndex": 5,
+        "reviewedAgainstImage": true
+      }
+    }
+  ],
+  "sources": [
+    {
+      "id": "official_card_images",
+      "type": "development_image_set",
+      "imageOrder": [
+        "apps/client/public/assets/fd/real/chm-used/masters/master-reines/00.png",
+        "apps/client/public/assets/fd/real/chm-used/masters/master-reines/01.png",
+        "apps/client/public/assets/fd/real/chm-used/masters/master-reines/02.png",
+        "apps/client/public/assets/fd/real/chm-used/masters/master-reines/03.png",
+        "apps/client/public/assets/fd/real/chm-used/masters/master-reines/04.png",
+        "apps/client/public/assets/fd/real/chm-used/masters/master-reines/05.png"
+      ]
+    }
+  ]
+}

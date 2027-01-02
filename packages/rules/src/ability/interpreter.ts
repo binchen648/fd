@@ -1,8 +1,14 @@
+import {resolveStandardRoundEnd} from '../core/elimination-resolver';
+import {withStartingAlienElimination} from './starting-alien-god';
+import {shirouAvalonCanPrevent} from './shirou-elimination-rescue';
+import {oliveEliminationSubstitution} from './olga-olive-branch';
 import { SION_CAFETERIA_CARD, SION_FOREIGNER_EX, SION_ABYSS, SION_SABER_EX, SION_MAGIC_IMMUNITY, SION_BERSERKER_EX, SION_BERSERK, SION_LANCER_EX, SION_HUNT, SION_ARCHER_EX, SION_ASSASSIN_EX, SION_AVENGER_EX, SION_CASTER_EX, SION_RULER_EX, SION_TERRITORY_DEPLOY, SION_TERRITORY_VALUE, sionOrdinaryClassEx, isSionOrdinaryEx, trainedClassExSchoolOriginalName, trainedClassExOriginalName, retainedSionTerritoryValues } from './sion-class-ex-training-source';
 export { retainedSionTerritoryValues } from './sion-class-ex-training-source';
 import {originalNurseryBookSlots} from './nursery-restart-source';
 import { readRefundedTerminalReceipt, readPendingRefundedTerminalReceipt, readProcessedTerminalResults } from './battle-terminal-evidence';
 import { GARETH_PAYMENT, DISCARD_PAYMENT, SIEG_PAYMENT, LIONKING_PAYMENT, BABYLON_PAYMENT, SHIROU_MEAL_PAYMENT } from './pre-stage-payment-contract';
+import {isReinesCandidate,isReinesHandAbility} from './reines-contract';
+import {isReinesNamedPhysical,reinesAbilitySource,reinesStockOptions,reinesAscensionSource,reinesPlayCount,reinesPermanentPower,validReinesHistory} from './reines-abilities';
 import {MEAL_MASTER,MEAL_PROCUREMENT,MEAL_MENU,MEAL_ASCENSION,MEAL_DISCARD,MEAL_PAYMENT,MEAL_FOODS,FOOD_LABELS,isMealFood,isMealAbility,isMealCandidate,mealSource,mealFoodPlay,isMealAttack,mealProcurementOptions,collectMealFood,mealMenuChoices,spendMealFood,protectMealRecycle,settleOrdinaryMealRecycle,foodCount,validMealHistory,type MealFood} from "./shirou-meal";
 import {ASC_CAST,ASC_EFFECT,shishigouAscensionProvider,shishigouAscensionGrantedAbility,hasPendingAscSpell,startAscSpell,ascPendingSpells,commitAscSpell,COLD_STORE,COLD_EFFECT,COLD_TARGET,COLD_RECEIPT,COLD_REVEAL,COLD_REVEAL_EFFECT,COLD_REVEAL_SLOT,COLD_ATTRIBUTE,COLD_POWER_TARGET,COLD_DESTINATION,isColdStorageAbility,coldStorageCandidates,captureColdStorageLifecycle,recordColdStorage,validColdStorageForRestore,coldRevealCandidates,coldSpellOptions,commitColdReveal,commitColdCast,coldRevealSpells,shishigouSpecialApplied,type ColdAgilityProof} from './shishigou-cold-storage';
 import {JULIUS_AGING,JULIUS_AGING_EFFECT,JULIUS_AGING_MODE,JULIUS_AGING_DISCARD,JULIUS_AGING_REMOVE,JULIUS_AGING_RANDOM} from './julius-aging-contract';
@@ -4558,6 +4564,8 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
     if(n){result.value+=n;result.lines.push({label:MEAL_ASCENSION,value:result.value});}
   }
   if(ryougiAscensionAttack(s,sourceId,battleLocation)){result.value+=2;result.lines.push({label:RYOUGI_ASCENSION_ABILITY,value:result.value});}
+  const reinesBonus=reinesPermanentPower(s,source);
+  if(reinesBonus){result.value+=reinesBonus;result.lines.push({label:'reines.boiling-blood',value:result.value});}
   const rocheBonus=rocheBetrayalUpgrade(s,source);if(rocheBonus!==undefined&&rocheBonus>0){result.value+=3*rocheBonus;result.lines.push({label:'roche.ascension.sublime-sacrifice',value:result.value});}
   const swordBonus=tokiomiSwordCardBonus(s,source);
   if(swordBonus){result.value+=swordBonus;result.lines.push({label:'水银剑 +2',value:result.value});}
@@ -5429,7 +5437,76 @@ function frankBasicCloseOptions(s: GameState, ctx: EffectContext, a: AuthoringAb
       !isCardCloseForbidden(s,c.instanceId,actor.id);
   }).map(c=>c.instanceId);
 }
+function reinesEliminationCandidates(s:GameState):string[]{
+ if(s.round.roundNumber>10)return [];
+ const round=Math.max(8,s.round.roundNumber),prediction:GameState={...s,round:{...s.round,roundNumber:round,activePhase:'round_end'}};
+ return withStartingAlienElimination(prediction,resolveStandardRoundEnd(s.players,round)).eliminatedPlayerIds
+ .filter(id=>!shirouAvalonCanPrevent(prediction,id)&&!oliveEliminationSubstitution(prediction,id));
+}
+function commitReinesGrowth(s:GameState,actor:string):void{
+ const asc=reinesAscensionSource(s,actor);if(!asc||cardTextSuppressionSource(s,asc.instanceId)||runtime(s).preventEffects)return;
+ const before=reinesPermanentPower(s,asc),after=reinesPlayCount(s,actor);
+ if(after>before)runtime(s).events.push({type:'reines_growth_committed',playerId:actor,sourceCardId:asc.instanceId,abilityId:'reines.boiling-blood',visibility:actor,before,after,roundNumber:s.round.roundNumber});
+}
+function reinesTargets(s:GameState,ctx:EffectContext,target:RuleNode):string[]{
+ const source=s.cards.find(c=>c.instanceId===ctx.sourceCardId),a=definition(s,ctx.sourceCardId)?.abilities.find(a=>a.id===ctx.abilityId);
+ if(!a||!source||source.controllerPlayerId!==ctx.controllerId||!reinesAbilitySource(s,source,a)||cardTextSuppressionSource(s,source.instanceId)||!exactRestoreValue(target,a.targets[0])||
+   a.activation.phase&&(a.activation.phase!==phase(s)||s.round.prioritySeat!==player(s,ctx.controllerId).seat))return [];
+ const actor=ctx.controllerId,p=player(s,actor),from=p.locationId;
+ switch(a.id){
+ case 'reines.alchemist':return reinesStockOptions(s,actor);
+ case 'reines.slash':return s.cards.filter(c=>c.controllerPlayerId===actor&&c.instanceId!==source.instanceId&&['hand','skill'].includes(c.zone)&&isAttack(definition(s,c.instanceId))&&
+   effectPlayModeQuote(s,actor,effectPlayOriginalFace(c.instanceId),effectPlayPolicyFor(['hand','skill']))!==undefined).map(c=>c.instanceId);
+ case 'reines.confession':return s.players.filter(q=>q.id!==actor&&q.status==='active'&&!!from&&presentInExactField(s,q.id,q.locationId,from)&&!isProtectedFromEffectContext(s,ctx,q.id)).map(q=>q.id);
+ case 'reines.devil-steal':{
+   const result=trustedBattleOutcome(s,ctx.event,actor,'win'),risk=reinesEliminationCandidates(s);
+   return result?.loserIds.filter(id=>risk.includes(id)&&player(s,id).vp>0&&!isProtectedFromEffectContext(s,ctx,id))??[];
+ }
+ case 'reines.reverse-step':case 'reines.hand-step':{
+   if(!from||movementLockAt(s,from,actor).blocksExit||goredolfOwnTurnMovementLocked(s,actor))return [];
+   const locations=getEnabledLocations(effectiveMovementMap(s),s.locationConfig);
+   const direct=locations.find(l=>l.id===from)?.movementLinks??[];
+   const links=a.id==='reines.reverse-step'?locations.filter(l=>l.movementLinks.includes(from)).map(l=>l.id):direct;
+   return [...new Set(links)].filter(to=>to!==from&&locations.some(l=>l.id===to)&&!isClosedBattlefield(s,to)&&
+      !isMovementEdgeForbidden(s,actor,from,to)&&!movementLockAt(s,to,actor).blocksEntry&&
+      quoteAmakusaVoluntaryEntry(s,actor,to,actor)?.affordable!==false&&
+      canOccupyLocationInState(s,{map:s.map,config:s.locationConfig,locationId:to,movingPlayerId:actor,
+        occupyingPlayerIds:s.players.filter(q=>q.id!==actor&&q.status==='active'&&presentInExactField(s,q.id,q.locationId,to)).map(q=>q.id),...(s.ruleOverrides?{ruleOverrides:s.ruleOverrides}:{})}));
+ }
+ default:return [];
+ }
+}
+function resolveReinesEffect(s:GameState,ctx:EffectContext,effect:RuleNode):void{
+ const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId),source=card(s,ctx.sourceCardId),actor=ctx.controllerId;
+ if(source.controllerPlayerId!==actor||!reinesAbilitySource(s,source,a)||cardTextSuppressionSource(s,source.instanceId)||!exactRestoreValue(effect,a.effects[0])||
+    a.activation.phase&&(a.activation.phase!==phase(s)||s.round.prioritySeat!==player(s,actor).seat))reject('invalid_source','Invalid Reines authority');
+ const target=a.targets[0],selected=target?ctx.selections[str(target.id)]??[]:[];
+ if(target&&(selected.length!==1||!reinesTargets(s,ctx,target).includes(selected[0]!)))reject('illegal_target','Reines candidate changed');
+ switch(a.id){
+ case 'reines.alchemist':moveCard(s,selected[0]!,'hand',{sourceCardId:source.instanceId,abilityId:a.id});return;
+ case 'reines.slash':playSelectedAbilityCards(s,ctx,{type:'play_selected_cards',target:'reines_extra'});return;
+ case 'reines.hand-power':installTargetedTotalPower(s,ctx,[actor],2);return;
+ case 'reines.hand-mana':resolveEffect(s,ctx,{type:'adjust_mana',amount:1});return;
+ case 'reines.confession':
+   if(runtime(s).revealedServants.includes(selected[0]!)){installTargetedTotalPower(s,ctx,[actor],4);return;}
+   for(const c of s.cards.filter(c=>c.controllerPlayerId===selected[0]&&c.zone==='skill'))
+     recordCardExposure(s,c.instanceId,'private_viewers',[actor],false);
+   return;
+ case 'reines.reverse-step':case 'reines.hand-step':resolveEffect(s,ctx,{type:'move_player',to:'reines_destination'});return;
+ case 'reines.devil-steal':
+   if(!trustedBattleOutcome(s,ctx.event,actor,'win'))reject('invalid_event','Reines requires a real settled win');
+   resolveEffect(s,ctx,{type:'steal_vp',target:'reines_loser',amount:1});return;
+ case 'reines.devil-loss':
+   if(!trustedBattleOutcome(s,ctx.event,actor,'lose'))reject('invalid_event','Reines requires a real settled loss');
+   for(const c of s.cards.filter(c=>c.controllerPlayerId===actor&&c.zone==='hand'))moveCard(s,c.instanceId,'discard',{sourceCardId:source.instanceId,abilityId:a.id});
+   return;
+ case 'reines.boiling-blood':return;
+ }
+ reject('unsupported','Invalid Reines effect');
+}
+
 function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[] {
+  if(ctx.abilityId.startsWith('reines.'))return reinesTargets(s,ctx,target);
   if(ctx.abilityId===MEAL_MENU&&target.id==='food_selection')return mealSource(s,ctx.controllerId,MEAL_MENU)?.instanceId===ctx.sourceCardId?mealMenuChoices(s,ctx.controllerId):[];
   if(ctx.abilityId===RYOUGI_GRANTED_DISCARD&&target.id===RYOUGI_DISCARD_PLAYER)return ryougiBottomDiscardCandidates(s,ctx);
   if (ctx.abilityId===CUTTING_ABILITY && target.id==='selected_attack') return cuttingCandidates(s,ctx);
@@ -8475,6 +8552,13 @@ export function settleRyuunosukeBlasphemerBattle(s:GameState,field:LocationId,pa
   }
 }
 function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if(isReinesCandidate(a)){
+    const source=s.cards.find(c=>c.instanceId===sourceId);const ctx=context(s,sourceId,a.id,event);
+    if(!reinesAbilitySource(s,source,a)||cardTextSuppressionSource(s,sourceId))return false;
+    if(a.id==='reines.devil-loss'&&!trustedBattleOutcome(s,event,ctx.controllerId,'lose'))return false;
+    if(a.id==='reines.devil-steal'&&!trustedBattleOutcome(s,event,ctx.controllerId,'win'))return false;
+    if(a.targets.length&&!hasMandatoryTargetAvailability(s,ctx,a))return false;
+  }
   if(isMealCandidate(a)){
     const c=s.cards.find(c=>c.instanceId===sourceId);if(!c||!isMealAbility(a,c.definitionId)||mealSource(s,c.controllerPlayerId,a.id)?.instanceId!==sourceId)return false;
     if(a.id===MEAL_PROCUREMENT&&!mealProcurementOptions(s,c.controllerPlayerId).length)return false;
@@ -12073,6 +12157,7 @@ export function ordinaryRedSkillSourceEligible(s:GameState, source:CardInstance,
   if (a.activation.requiresSourceState==='active') return true;
   const d=definition(s,source.instanceId,source);
   if (!isRedSkillCard(d)) return true;
+  if(isReinesHandAbility(a,source.definitionId)&&reinesAbilitySource(s,source,a))return true;
   const {playKind}=classifyCardPlay(d);
   if (playKind!=='attack' && playKind!=='support') return true;
   if (isActiveCardSource(s,source.instanceId)) return true;
@@ -12962,6 +13047,8 @@ export function enterSkillZone(s: GameState, cardInstanceId: string): void {
   emitSkillZoneEntry(s, cardInstanceId);
 }
 function emitSkillZoneEntry(s: GameState, cardInstanceId: string): void {
+  const src=card(s,cardInstanceId);
+  if(reinesAscensionSource(s,src.controllerPlayerId)?.instanceId===cardInstanceId)commitReinesGrowth(s,src.controllerPlayerId);
   processEvent(s, {
     id: nextId(s, 'skill_enter'), type: 'on_card_enters_skill_zone',
     playerId: card(s, cardInstanceId).controllerPlayerId, sourceCardId: cardInstanceId,
@@ -14636,6 +14723,7 @@ function activateTemporaryAttack(s: GameState, ctx: EffectContext, definitionId:
 }
 
 function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode): void {
+  if(String(effect.type).startsWith('reines_')){resolveReinesEffect(s,ctx,effect);return;}
   if(String(effect.type).startsWith('shirou_meal_')){
     const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId),src=mealSource(s,ctx.controllerId,a.id);
     if(!src||src.instanceId!==ctx.sourceCardId||!isMealAbility(a,src.definitionId)||!exactRestoreValue(effect,a.effects[0]))reject('invalid_source','Invalid meal source');
@@ -15168,6 +15256,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       r.events.push({type:'source_card_revealed',playerId:p.id,sourceCardId:source.instanceId,abilityId:a.id});
       const granted=grantMasterAscension(s,ctx,a);if(!granted)reject('invalid_source','Master ascension unavailable');
       const ascension=card(s,granted);
+      if(reinesAscensionSource(s,p.id)?.instanceId===granted)commitReinesGrowth(s,p.id);
       if (p.masterCardId==='master.sion' && ascension.definitionId==='master.sion.skill.ascension' &&
           ascension.ownerPlayerId===p.id && ascension.controllerPlayerId===p.id && ascension.zone==='skill' &&
           definition(s,granted)?.abilities.some(entry=>entry.id==='sion.ascension.provision' &&
@@ -20161,7 +20250,7 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
   // Reject malformed nested decision records before any reader dereferences them.
   const paymentParent=s.abilityRuntime?.pendingDecision?.sharedAttackPayment?.previousDecision;
   if(paymentParent!==undefined&&!hasPendingDecisionReadShape(paymentParent))return false;
-  if(!validMealHistory(s))return false;
+  if(!validMealHistory(s)||!validReinesHistory(s))return false;
   if(!validColdStorageForRestore(s,d=>d.target.id===AMAKUSA_ENTRY_TARGET&&validBitenPaymentDecision(s,d)))return false;
   if(!validParvatiTrishulaHistory(s,d=>validBitenPaymentDecision(s,d))||!validParvatiDrawHistory(s)||!validParvatiAroundHistory(s))return false;
   if(!validLionKingRemovalHistory(s)||!validLionKingBlessingHistory(s))return false;
@@ -25142,6 +25231,17 @@ export function recordMasterAscensionUsage(s: GameState, instanceId: string, pla
 }
 
 function recordPhysicalCardPlayCount(s: GameState, instanceId: string, faceDown: boolean): void {
+  const playedReines=card(s,instanceId);
+  if(isReinesNamedPhysical(s,playedReines)&&playedReines.ownerPlayerId===playedReines.controllerPlayerId){
+    const sequence=runtime(s).cardState[instanceId]?.playedAtSequence;
+    if(!Number.isSafeInteger(sequence))reject('invalid_state','Missing physical Reines play sequence');
+    const actor=playedReines.controllerPlayerId;
+    const counts=runtime(s).cardPlayCountByInstance??={};
+    counts[instanceId]=(counts[instanceId]??0)+1;
+    if(!Number.isSafeInteger(counts[instanceId]))reject('invalid_state','Invalid Reines physical play count');
+    runtime(s).events.push({type:'reines_card_play_committed',playerId:actor,cardInstanceId:instanceId,visibility:actor,roundNumber:s.round.roundNumber,details:{sequence:String(sequence),playedFace:faceDown?'dark':'open'}});
+    commitReinesGrowth(s,actor);
+  }
   if (!faceDown && (s.lostbeltEventPile || s.eventPlacements.some(p=>p.eventCardId.startsWith('event.alien_god.'))))
     recordCreationDestructionNobleUse(s,card(s,instanceId).controllerPlayerId,getEffectiveCardAttributes(s,instanceId));
   if (!faceDown && instanceId.startsWith('master-ascension:')) {
