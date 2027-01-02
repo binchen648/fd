@@ -5,7 +5,9 @@ const sourceId = 'fixture.water-demon';
 const drawId = 'fixture.same-batch-magecraft-draw';
 
 function setup(companionAttributes: string[], companionType: 'basic_attack' | 'servant_deck_card' = 'servant_deck_card', initActionTurn = true) {
-  const session = createMatchSession({ restorePackKind: 'trusted_authoring_fixture', seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'] });
+  const session = createMatchSession({ restorePackKind: 'trusted_authoring_fixture', seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'],
+    preserveRosterOrder:true, randomizeInitialSeats:false, startingMasterIds:['master.shirou-emiya','master.goredolf','master.fiore','master.irisviel','master.sion','master.celenike','master.caules'],
+    startingServantIds:['servant.carmilla','servant.meltryllis','servant.gawain','servant.hijikata','servant.donquixote','servant.passionlip','servant.romulus'] });
   const state = session.state;
   const loaded = loadAuthoringJson({ schemaVersion: 'fd-card-authoring-v1', id: 'fixture.gilles', cards: [
     { id: sourceId, name: 'Water Demon fixture', cardType: 'servant_skill', cardFace: { cost: 0, basePower: 1, attributes: ['宝具'] },

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import * as rules from '../../src/index';
-import { referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import archive from '../../../../data/authoring/servants/servant.nobunaga.playtest.json';
 
 const source = 'nobu-s2';
@@ -9,7 +8,9 @@ const activation = { type: 'activate_ability', cardInstanceId: source, abilityId
 
 function setup() {
   const session = rules.createMatchSession({
-    startingServantIds: referenceSevenServants, humanPlayerIds: ['p1', 'p2'],
+    startingMasterIds:['master.goredolf','master.irisviel','master.shiki-ryougi','master.zouken','master.olga-marie','master.amakusa','master.sion'],
+    startingServantIds:['servant.kintoki','servant.artoriac','servant.tomoe','servant.achilles','servant.ereshkigal','servant.drake','servant.artoria-alt'],
+    humanPlayerIds: ['p1', 'p2'], preserveRosterOrder:true, randomizeInitialSeats:false,
     seed: 20261212, restorePackKind: 'trusted_authoring_fixture',
   });
   const state = session.state;
