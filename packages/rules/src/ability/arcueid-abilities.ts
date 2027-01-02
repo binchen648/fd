@@ -4,10 +4,14 @@ import type {SafeEvent} from './types';
 import {isActiveAbilitySource} from '../core/card-source-state';
 import {isAcceptedMasterAscensionUnlockAbility} from './master-ascension-unlock-capability';
 import {nativeRoundAttempt} from './round-attempt-event';
+import {doHasProcessedEvent,processedKeysWithPrefix} from '../do-incremental-capture';
+import {trustedBattleOutcome} from './trusted-battle-outcome';
 import {ARCUEID_MASTER,ARCUEID_ANCESTOR,ARCUEID_FANTASY,ARCUEID_BLOOD,ARCUEID_CASTLE,ARCUEID_MOON,ARCUEID_DECLARE,ARCUEID_RESPONSE,isArcueidAbility} from './arcueid-contract';
 
 export const ARCUEID_GRANTED='arcueid_fantasy_granted',ARCUEID_MOON_USED='arcueid_moon_committed',ARCUEID_DECLARED='arcueid_fantasy_declared',ARCUEID_CLOSED='arcueid_fantasy_closed',ARCUEID_DRAWN='arcueid_fantasy_drawn',ARCUEID_FINISHED='arcueid_fantasy_finished',ARCUEID_DECLINED='arcueid_fantasy_declined',ARCUEID_BLOOD_ENDED='arcueid_blood_ended',ARCUEID_BLOOD_LOSS='arcueid_blood_loss';
 const nativeIds=[ARCUEID_ANCESTOR,ARCUEID_MOON,ARCUEID_FANTASY,ARCUEID_BLOOD];
+const declarationWitnessPrefix='arcueid-fantasy-declared:';
+export function arcueidDeclarationWitness(e:SafeEvent):string{return declarationWitnessPrefix+JSON.stringify([e.playerId,e.sourceCardId,e.roundNumber,e.details?.attempt,e.triggerEventId]);}
 export function arcueidPhysical(s:GameState,actor:string,def:string):CardInstance|undefined{
  if(!s.players.some(p=>p.id===actor&&p.masterCardId===ARCUEID_MASTER))return;
  const r=s.abilityRuntime;if(!r||!r.pack.cards[def]?.abilities.some(a=>isArcueidAbility(a,def)))return;
@@ -24,7 +28,7 @@ export function arcueidSource(s:GameState,actor:string,def:string):CardInstance|
 export function arcueidCurrentDeclaration(s:GameState,actor:string):SafeEvent|undefined{
  const r=s.abilityRuntime,c=arcueidSource(s,actor,ARCUEID_FANTASY);if(!r||!c)return;
  const row=r.events.filter(e=>e.type===ARCUEID_DECLARED&&e.playerId===actor&&e.sourceCardId===c.instanceId&&e.abilityId===ARCUEID_DECLARE&&e.roundNumber===s.round.roundNumber&&e.details?.attempt===String(nativeRoundAttempt(s))).slice(-1)[0];
- if(!row||!row.triggerEventId)return;
+ if(!row||!row.triggerEventId||!doHasProcessedEvent(r.processedEvents,arcueidDeclarationWitness(row)))return;
  const acquired=r.events.filter(e=>[ARCUEID_GRANTED,ARCUEID_MOON_USED].includes(e.type)&&e.playerId===actor).slice(-1)[0];
  return acquired&&r.events.indexOf(acquired)<r.events.indexOf(row)?row:undefined;
 }
@@ -55,6 +59,8 @@ export function arcueidDrawParent(s:GameState,actor:string,source:string,sourceA
 export function validArcueidHistory(s:GameState):boolean{
  const r=s.abilityRuntime;if(!r)return true;
  const owners=s.players.filter(p=>p.masterCardId===ARCUEID_MASTER);
+ const proofs=r.events.filter(e=>e.type===ARCUEID_DECLARED).map(arcueidDeclarationWitness);
+ const witnesses=processedKeysWithPrefix(r.processedEvents,declarationWitnessPrefix);if(new Set(proofs).size!==proofs.length||proofs.length!==witnesses.length||proofs.some(key=>!witnesses.includes(key)))return false;
  for(const p of owners){
    const f=arcueidPhysical(s,p.id,ARCUEID_FANTASY),b=arcueidPhysical(s,p.id,ARCUEID_BLOOD);
    if(!f||!b||s.cards.filter(c=>c.definitionId===ARCUEID_FANTASY&&c.ownerPlayerId===p.id&&!c.generatedBy).length!==1||s.cards.filter(c=>c.definitionId===ARCUEID_BLOOD&&c.ownerPlayerId===p.id&&!c.generatedBy).length!==1)return false;
@@ -66,7 +72,8 @@ export function validArcueidHistory(s:GameState):boolean{
      if(!e.roundNumber||e.roundNumber>s.round.roundNumber)return false;
      if(e.type===ARCUEID_GRANTED){if(obtained||e.sourceCardId!==p.id+'-'+ARCUEID_ANCESTOR||e.cardInstanceId!==f.instanceId||e.triggerEventId!=='match-session-game-start')return false;obtained=true;}
      else if(e.type===ARCUEID_MOON_USED){if(!obtained||e.sourceCardId!==p.id+'-'+ARCUEID_MOON||e.cardInstanceId!==b.instanceId||Number(e.details?.attempt)!==nativeRoundAttempt(s,e.roundNumber,index))return false;used=false;blood=true;}
-     else if(e.type===ARCUEID_BLOOD_ENDED){if(!blood||e.sourceCardId!==b.instanceId||!e.resultId||!e.triggerEventId)return false;blood=false;}
+     else if(e.type===ARCUEID_BLOOD_ENDED){if(!blood||e.sourceCardId!==b.instanceId||!e.resultId||!e.triggerEventId||!e.battleId||!e.battlePhaseResolutionId||!e.battlefieldId||!trustedBattleOutcome(s,{type:'after_controller_wins_battle',id:e.triggerEventId,playerId:p.id,resultId:e.resultId,battleId:e.battleId,battlePhaseResolutionId:e.battlePhaseResolutionId,battlefieldId:e.battlefieldId},p.id,'win'))return false;blood=false;}
+     else if(e.type===ARCUEID_BLOOD_LOSS){if(!blood||e.sourceCardId!==b.instanceId||e.abilityId!=='arcueid.blood-loss'||e.resource!=='victory_points'||typeof e.before!=='number'||e.after!==Math.max(0,e.before-2)||e.delta!==e.after-e.before||r.events.slice(0,index).some(q=>q.type===ARCUEID_BLOOD_LOSS&&q.playerId===p.id&&q.roundNumber===e.roundNumber))return false;}
      else if(e.type===ARCUEID_DECLARED){if(!obtained||used||blood||!e.triggerEventId||declIds.has(e.triggerEventId)||e.sourceCardId!==f.instanceId||e.abilityId!==ARCUEID_DECLARE||Number(e.details?.attempt)!==nativeRoundAttempt(s,e.roundNumber,index))return false;used=true;declIds.add(e.triggerEventId);}
      else if(e.type===ARCUEID_CLOSED){const d=e.details?.declaration;if(!d||!declIds.has(d)||!e.triggerEventId||!arcueidDrawParent(s,p.id,f.instanceId,ARCUEID_RESPONSE,e.details?.recipient,e.triggerEventId,e.roundNumber))return false;const n=(steps.get(d)??0)+1;if(n>2||e.details?.step!==String(n))return false;steps.set(d,n);}
      else if(e.type===ARCUEID_DRAWN){if(!e.triggerEventId||finished.has(e.triggerEventId)||!r.events.slice(0,index).some(q=>q.type===ARCUEID_CLOSED&&q.triggerEventId===e.triggerEventId&&q.playerId===p.id))return false;}

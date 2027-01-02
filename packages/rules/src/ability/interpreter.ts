@@ -10,7 +10,7 @@ import { readRefundedTerminalReceipt, readPendingRefundedTerminalReceipt, readPr
 import { GARETH_PAYMENT, DISCARD_PAYMENT, SIEG_PAYMENT, LIONKING_PAYMENT, BABYLON_PAYMENT, SHIROU_MEAL_PAYMENT } from './pre-stage-payment-contract';
 import {isReinesCandidate,isReinesHandAbility} from './reines-contract';
 import {ARCUEID_MASTER,ARCUEID_ANCESTOR,ARCUEID_FANTASY,ARCUEID_MOON,ARCUEID_BLOOD,ARCUEID_CASTLE,ARCUEID_DECLARE,ARCUEID_RESPONSE,ARCUEID_CLOSE_TARGET,ARCUEID_STEAL_TARGET,ARCUEID_REQUIREMENT,isArcueidAbility,isArcueidCandidate} from './arcueid-contract';
-import {arcueidPhysical,arcueidSource,arcueidCurrentDeclaration,arcueidBloodMultiplier,arcueidStepRows,arcueidCurrentStep,validArcueidHistory,ARCUEID_GRANTED,ARCUEID_MOON_USED,ARCUEID_DECLARED,ARCUEID_CLOSED,ARCUEID_DRAWN,ARCUEID_FINISHED,ARCUEID_DECLINED,ARCUEID_BLOOD_ENDED,ARCUEID_BLOOD_LOSS} from './arcueid-abilities';
+import {arcueidPhysical,arcueidSource,arcueidCurrentDeclaration,arcueidDeclarationWitness,arcueidBloodMultiplier,arcueidStepRows,arcueidCurrentStep,validArcueidHistory,ARCUEID_GRANTED,ARCUEID_MOON_USED,ARCUEID_DECLARED,ARCUEID_CLOSED,ARCUEID_DRAWN,ARCUEID_FINISHED,ARCUEID_DECLINED,ARCUEID_BLOOD_ENDED,ARCUEID_BLOOD_LOSS} from './arcueid-abilities';
 import {KARIYA_MASTER,KARIYA_NEMESIS,KARIYA_COLLAPSE,KARIYA_ASCENSION,isKariyaCandidate,isKariyaAbility} from './kariya-contract';
 import {KARIYA_ASSIGN_RECEIPT,KARIYA_SAMPLE_RECEIPT,KARIYA_ELIMINATION_RECEIPT,kariyaSource,kariyaRightSeat,kariyaNemesis,kariyaOwnTurnMovementLocked,kariyaRoundPower,kariyaRequiredAttack,validKariyaHistory,kariyaSampleWitness} from './kariya-abilities';
 import {isReinesNamedPhysical,reinesAbilitySource,reinesStockOptions,reinesAscensionSource,reinesPlayCount,reinesPermanentPower,validReinesHistory} from './reines-abilities';
@@ -5612,10 +5612,10 @@ function resolveArcueidEffect(s:GameState,ctx:EffectContext,effect:RuleNode):voi
  }
  case ARCUEID_DECLARE:
    if(phase(s)!=='action'||s.round.prioritySeat!==p.seat||arcueidBloodPower(s,actor)||arcueidCurrentDeclaration(s,actor))reject('illegal_action','Fantasy cannot be declared now');
-   r.events.push({...frame,type:ARCUEID_DECLARED,triggerEventId:nextId(s,'arcueid-fantasy-declaration'),details:{attempt}});return;
+   {const receipt:SafeEvent={...frame,type:ARCUEID_DECLARED,triggerEventId:nextId(s,'arcueid-fantasy-declaration'),details:{attempt}};r.events.push(receipt);appendProcessedKey(r.processedEvents,arcueidDeclarationWitness(receipt));}return;
  case ARCUEID_RESPONSE:{
    const d=arcueidCurrentDeclaration(s,actor),chosen=ctx.selections[ARCUEID_CLOSE_TARGET]??[];
-   if(!d||chosen.length>1||arcueidStepRows(s,actor).length>=2||arcueidCurrentStep(s,actor)||chosen.some(id=>!arcueidFantasyTargets(s,ctx).includes(id)))reject('illegal_target','Invalid Fantasy battle target');
+   if(!d?.triggerEventId||chosen.length>1||arcueidStepRows(s,actor).length>=2||arcueidCurrentStep(s,actor)||chosen.some(id=>!arcueidFantasyTargets(s,ctx).includes(id)))reject('illegal_target','Invalid Fantasy battle target');
    if(!chosen.length){r.events.push({...frame,type:ARCUEID_DECLINED,triggerEventId:d.triggerEventId});return;}
    const target=card(s,chosen[0]!),recipient=target.controllerPlayerId,step=arcueidStepRows(s,actor).length+1;
    closeOwnAttack(s,recipient,target.instanceId,false,ARCUEID_RESPONSE);
@@ -5627,7 +5627,7 @@ function resolveArcueidEffect(s:GameState,ctx:EffectContext,effect:RuleNode):voi
    if(!proof||!ctx.event||!arcueidBloodPower(s,actor)||chosen.length>1||chosen.some(id=>!arcueidWinTargets(s,ctx).includes(id)))reject('invalid_source','Invalid Blood Thirst win');
    const donor=chosen[0]?player(s,chosen[0]):undefined;
    if(donor){const amount=Math.min(2,donor.mana);if(amount&&canTransferManaUnderBalancePolicy(s,donor.id,actor)){const receive=grantMana(s,actor,amount,{source:'generic'});if(receive.actualAmount>0){const debit=loseMana(s,donor.id,receive.actualAmount);notifyManaAdjusted(s,donor.id,debit.before,debit.after,{sourceCardId:src.instanceId,abilityId:a.id,requestedDelta:-receive.actualAmount});notifyManaAdjusted(s,actor,receive.before,receive.after,{sourceCardId:src.instanceId,abilityId:a.id,requestedDelta:amount});}}}
-   moveCard(s,src.instanceId,'outside_game',ctx);r.events.push({...frame,type:ARCUEID_BLOOD_ENDED,resultId:proof.resultId,triggerEventId:ctx.event.id,battleId:proof.battleId,battlefieldId:proof.battlefieldId});return;
+   moveCard(s,src.instanceId,'outside_game',{...ctx,arcueidBloodWin:ctx.event});r.events.push({...frame,type:ARCUEID_BLOOD_ENDED,resultId:proof.resultId,triggerEventId:ctx.event.id,battleId:proof.battleId,battlePhaseResolutionId:proof.battlePhaseResolutionId,battlefieldId:proof.battlefieldId});return;
  }
  case 'arcueid.blood-loss':
    if(ctx.event?.type!=='round_end'||!roundEndDispatchInProgress.has(s)||s.round.activePhase!=='round_end'||!arcueidBloodPower(s,actor)||r.events.some(e=>e.type===ARCUEID_BLOOD_LOSS&&e.playerId===actor&&e.roundNumber===round))return;
@@ -13154,7 +13154,7 @@ export function settleMoriartyPhysicalDeparture(s:GameState,id:string,fromZone:s
   recordMoriartyAmplifyExit(s,att,id,fromZone,toZone);delete amps[id];
   if(attached){moveCard(s,attached.instanceId,'discard');attached.visibility={scope:'public'};}
 }
-function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardId: string; abilityId: string; coldStorage?: true; preservePrivateExile?: true; preserveHiddenGravityPayment?: true; ordinaryDraw?: {claim:OrdinaryDrawChain;context:EffectContext;suffix:RuleNode[]} }): number {
+function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardId: string; abilityId: string; coldStorage?: true; preservePrivateExile?: true; preserveHiddenGravityPayment?: true; ordinaryDraw?: {claim:OrdinaryDrawChain;context:EffectContext;suffix:RuleNode[]}; arcueidBloodWin?:AbilityEvent }): number {
   const physical=card(s,id);
   const coldStorage=origin?.coldStorage===true;
   if(coldStorage&&(zone!=='removed_from_game'||origin?.abilityId!==COLD_STORE||!coldStorageTargets(s,origin.sourceCardId,physical.controllerPlayerId).some(c=>c.instanceId===id)))reject('invalid_source','Unauthorized hidden cold storage move');
@@ -13180,7 +13180,8 @@ function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardI
     removeCommanderRoundEffectsOnSourceExit(s, id);
   if (!['field', 'attack_area'].includes(zone) && runtime(s).logicalDayCounterArms)
     delete runtime(s).logicalDayCounterArms![id];
-  if (!['hand', 'deck', 'discard', 'field', 'skill', 'attack_area', 'removed_from_game', 'looked_cards', 'attached'].includes(zone)) reject('unsupported', 'Unmapped destination zone');
+  const arcueidStockReturn=zone==='outside_game'&&physical.definitionId===ARCUEID_BLOOD&&physical.zone==='skill'&&origin?.sourceCardId===id&&origin.abilityId==='arcueid.blood-win'&&arcueidSource(s,physical.controllerPlayerId,ARCUEID_BLOOD)?.instanceId===id&&!!trustedBattleOutcome(s,origin.arcueidBloodWin,physical.controllerPlayerId,'win');
+  if (!arcueidStockReturn&&!['hand', 'deck', 'discard', 'field', 'skill', 'attack_area', 'removed_from_game', 'looked_cards', 'attached'].includes(zone)) reject('unsupported', 'Unmapped destination zone');
   const c = card(s, id); const fromZone = c.zone; const prevVisibility = c.visibility; const moved = fromZone === zone ? 0 : 1; const enteredSkillZone = moved === 1 && zone === 'skill'; c.zone = zone;
   const privateGravityPayment = origin?.preserveHiddenGravityPayment===true && origin.abilityId==='uolga.gravity-circle.unlock' &&
     zone==='removed_from_game' && (prevVisibility.scope!=='public' || runtime(s).cardState[id]?.faceDown===true);

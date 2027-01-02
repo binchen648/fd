@@ -8,7 +8,7 @@ export function validOrdinaryDrawCallbackState(s:GameState):boolean {
  const r=s.abilityRuntime;if(!r)return true;
  const rows=doEventPositionsOfTypesInOrder(r.events,[DRAW_BONUS_FACT,DRAW_CALLBACK_FACT,'visual_card_transition_committed','ability_attack_route_feedback','battle_opponent_attack_closed_with_refund_draw',ARCUEID_DRAWN,'participant_dispute_parent_move','participant_dispute_done']);
  const routed=rows.filter(({value:e})=>e.type===DRAW_BONUS_FACT&&e.details?.operation!==undefined);
- const callbacks=rows.filter(({value:e})=>e.type===DRAW_CALLBACK_FACT),used=new Set<number>();
+ const callbacks=rows.filter(({value:e})=>e.type===DRAW_CALLBACK_FACT),used=new Set<number>(),usedArcueid=new Set<number>();
  for(const chain of new Set(routed.map(x=>x.value.triggerEventId))){
   const draws=routed.filter(x=>x.value.triggerEventId===chain),first=draws[0]?.value;
   if(!first?.playerId||!first.sourceCardId||!first.abilityId||!chain||!first.details||!first.roundNumber)return false;
@@ -32,12 +32,15 @@ export function validOrdinaryDrawCallbackState(s:GameState):boolean {
    if(matches.length===0){const m=r.pendingDecision?.interaction;if(i===draws.length-1&&m?.kind==='participant_dispute_v1'&&m.drawChain?.chain===chain&&m.sourceCardInstanceId===v.cardInstanceId)continue;return false;}
    if(matches.length!==1)return false;const q=matches[0]!,e=q.value;
    if(q.position<=draw.position||q.position>=next||Object.keys(e).length!==10||Object.keys(e.details??{}).length!==3+Number(claim.parentTransactionId!==undefined)||e.details?.operation!==claim.operation||e.details?.parentTransactionId!==claim.parentTransactionId||e.playerId!==v.playerId||e.controllerId!==v.controllerId||e.visibility!==v.visibility||e.sourceCardId!==v.sourceCardId||e.abilityId!==v.abilityId||e.roundNumber!==v.roundNumber||e.cardInstanceId!==v.cardInstanceId)return false;
+   if(claim.operation==='arcueid_fantasy_draw'&&(e.details?.outcome==='retained'||e.details?.outcome==='joined')){
+    const actual=rows.filter(x=>x.position>draw.position&&x.position<q.position&&x.value.type===ARCUEID_DRAWN&&x.value.cardInstanceId===v.cardInstanceId&&x.value.triggerEventId===parentTransactionId&&x.value.details?.outcome===e.details?.outcome&&x.value.playerId===source?.ownerPlayerId&&x.value.controllerId===v.playerId&&x.value.sourceCardId===v.sourceCardId&&x.value.abilityId===v.abilityId&&x.value.roundNumber===v.roundNumber&&x.value.visibility===(e.details?.outcome==='joined'?'public':v.playerId));
+    if(actual.length!==1||usedArcueid.has(actual[0]!.position))return false;usedArcueid.add(actual[0]!.position);
+   }
    if(e.details?.outcome==='joined'){
     if(claim.operation!=='hidden_attack_join'&&claim.operation!=='arcueid_fantasy_draw')return false;
-    if(claim.operation==='arcueid_fantasy_draw'&&!rows.some(x=>x.position>draw.position&&x.position<q.position&&x.value.type===ARCUEID_DRAWN&&x.value.cardInstanceId===v.cardInstanceId&&x.value.triggerEventId===parentTransactionId&&x.value.details?.outcome==='joined'))return false;
     const moved=rows.some(x=>x.position>draw.position&&x.position<q.position&&x.value.type==='visual_card_transition_committed'&&x.value.cardInstanceId===v.cardInstanceId&&x.value.fromZone==='hand'&&x.value.toZone==='attack_area'&&x.value.playerId===v.playerId);if(!moved)return false;
    }else if(e.details?.outcome==='retained'){
-    if(claim.operation!=='arcueid_fantasy_draw'||!rows.some(x=>x.position>draw.position&&x.position<q.position&&x.value.type===ARCUEID_DRAWN&&x.value.cardInstanceId===v.cardInstanceId&&x.value.triggerEventId===parentTransactionId&&x.value.details?.outcome==='retained'))return false;
+    if(claim.operation!=='arcueid_fantasy_draw')return false;
    }else if(e.details?.outcome==='recorded'){
     if(claim.operation!=='battle_close_draw')return false;
    }else if(e.details?.outcome==='admitted'){
@@ -51,5 +54,5 @@ export function validOrdinaryDrawCallbackState(s:GameState):boolean {
    used.add(q.position);
   }
  }
- return used.size===callbacks.length;
+ return used.size===callbacks.length&&usedArcueid.size===rows.filter(x=>x.value.type===ARCUEID_DRAWN).length;
 }
