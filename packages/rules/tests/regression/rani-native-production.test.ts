@@ -1,7 +1,8 @@
 import {expect,it} from 'vitest';
+import {execFileSync} from 'node:child_process';
 import {createMatchSession,restoreMatchSession} from '../../src/match-session';
 import {finishOpeningSession} from '../../../../e2e/support/fixed-roster-fixture';
-import { RANI_SURVIVAL,RANI_FIRST,RANI_RESEARCH,RANI_SITUATION_TARGET,RANI_PREDICTION_TARGET,RANI_EVENT_TARGET,raniSituationPool,validRaniHistoryForRestore} from '../../src/ability/rani-native';
+import { RANI_SURVIVAL,RANI_FIRST,RANI_RESEARCH,RANI_SITUATION_TARGET,RANI_PREDICTION_TARGET,RANI_EVENT_TARGET,raniSituationPool,validRaniHistoryForRestore,validRaniSessionHistory} from '../../src/ability/rani-native';
 import type {AbilityCommand} from '../../src/ability/types';
 const auth={persistenceSecret:'rani-native-production',persistenceScope:'rani-native-production'};
 function room(){
@@ -79,6 +80,9 @@ it('round-four actual settlement grants exactly two private physical predictions
  const choices=m.state.abilityRuntime!.events.filter(e=>e.type==='rani_prediction_choice');
  expect(choices.map(e=>[e.abilityId,e.details?.target])).toEqual([['rani.survival','p3'],['rani.first-elimination','p3']]);
  expect(m.state.cards.filter(c=>[RANI_SURVIVAL,RANI_FIRST].includes(c.definitionId))).toHaveLength(2);
+ const missing=structuredClone(m.state);missing.abilityRuntime!.events=missing.abilityRuntime!.events.filter(e=>e.type!=='rani_prediction_cycle'&&e.type!=='rani_prediction_choice');
+ expect(validRaniHistoryForRestore(missing)).toBe(false);
+ expect(validRaniSessionHistory(missing,m.serializeSession().logs)).toBe(false);
 });
 it('real Shakespeare ascension before round four obtains and reselects the same two predictions',()=>{
  let m=room();finishOpeningSession(m);
@@ -114,6 +118,12 @@ it('native elimination resolution awards only actual planned nonempty batches an
  expect(state.players[0]!.vp).toBe(before+8);
  const awards=()=>m.state.abilityRuntime!.events.filter(e=>e.type==='rani_prediction_awarded');
  expect(awards().map(e=>[e.abilityId,e.details?.amount])).toEqual([['rani.survival','2'],['rani.first-elimination','6']]);
+ const missingAward=structuredClone(m.state);
+ const removedAward=missingAward.abilityRuntime!.events.find(e=>e.type==='rani_prediction_awarded')!;
+ missingAward.abilityRuntime!.events=missingAward.abilityRuntime!.events.filter(e=>e!==removedAward);
+ expect(missingAward.abilityRuntime!.events.some(e=>e.resource==='victory_points'&&e.sourceCardId===removedAward.sourceCardId&&e.triggerEventId===removedAward.triggerEventId)).toBe(true);
+ expect(validRaniHistoryForRestore(missingAward)).toBe(false);
+
  finishRound(m,8);expect(awards()).toHaveLength(2);
  m=restoreMatchSession(m.serializeSession(),auth);
  finishRound(m,9);
@@ -144,6 +154,15 @@ it('real ascension climax chooses a remaining actual physical event before the s
  expect(m.state.eventDeck!.length).toBe(count-1);
  expect(m.state.eventPlacements.length).toBe(placements+1);
  expect(m.state.eventPlacements.at(-1)?.eventCardId).toBe(selectedCard);
+ const swappedChoice=structuredClone(m.state);
+ const chosenFact=swappedChoice.abilityRuntime!.events.find(e=>e.type==='rani_research_event_choice'&&e.triggerEventId===d.id)!;
+ const offeredFact=swappedChoice.abilityRuntime!.events.find(e=>e.type==='rani_research_event_offer'&&e.triggerEventId===d.id)!;
+ const alternatives=JSON.parse(offeredFact.details!.candidates!) as Array<{token:string;eventCardId:string;ruleInstanceId?:string}>;
+ const other=alternatives.find(c=>c.eventCardId!==chosenFact.details!.eventCardId)!;
+ expect(other).toBeDefined();
+ chosenFact.details={token:other.token,eventCardId:other.eventCardId,ruleInstanceId:other.ruleInstanceId};
+ expect(validRaniHistoryForRestore(swappedChoice)&&validRaniSessionHistory(swappedChoice,m.serializeSession().logs)).toBe(false);
+
  expect(m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:[selected]}).ok).toBe(false);
  expect(validRaniHistoryForRestore(m.state)).toBe(true);
 });
@@ -185,4 +204,44 @@ it('an actual Fou rescue of the only planned elimination is still survival, not 
  expect(m.state.players[2]!.status).toBe('eliminated');expect(m.state.players[0]!.vp).toBe(36);
  expect(m.state.abilityRuntime!.events.filter(e=>e.type==='rani_prediction_awarded').map(e=>e.abilityId)).toEqual(['rani.survival','rani.first-elimination']);
  expect(validRaniHistoryForRestore(m.state)).toBe(true);
+});
+
+
+it('standard CommonJS tsx loader can import the actual public MatchSession entry',()=>{
+ const output=execFileSync(process.execPath,['--import','tsx','--input-type=commonjs','-e',
+   "const {createMatchSession}=require('./packages/rules/src/match-session.ts'); console.log(typeof createMatchSession);"],{encoding:'utf8'});
+ expect(output.trim()).toBe('function');
+},20000);
+
+it('a real Chaldeas event swap after the native Rani draw preserves both actual choice and actual placement evidence',()=>{
+ let m=createMatchSession({persistenceSecret:auth.persistenceSecret,persistenceScope:auth.persistenceScope,
+   seed:20270104,preserveRosterOrder:true,randomizeInitialSeats:false,
+   humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],
+   startingMasterIds:['master.rani','master.olga-marie','master.sieg','master.maiya','master.gatou','master.irisviel','master.amakusa'],
+   startingServantIds:['servant.shakespeare','servant.billy','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo']});
+ finishOpeningSession(m);
+ const s=m.state,actor=s.players[0]!;
+ actor.mana=12;actor.locationId='miyama_town';
+ s.eventPlacements=[];s.currentSituationModifiers=[];s.round.activePhase='action';s.round.prioritySeat=actor.seat;
+ s.modeState={...s.modeState,closedLocations:[],cardPlayForbids:[],actionTurns:{version:1,round:s.round.roundNumber,byPlayer:{[actor.id]:{movement:'skipped',regularPlay:'pending'}}}};
+ const source=s.cards.find(c=>c.ownerPlayerId===actor.id&&c.definitionId==='servant.shakespeare.skill.sc-shakespeare-2')!;
+ send(m,'p1',{type:'activate_ability',cardInstanceId:source.instanceId,abilityId:'sc-shakespeare-2.role-reversal'});
+ choose(m,RANI_PREDICTION_TARGET,'p2');choose(m,RANI_PREDICTION_TARGET,'p3');
+ nextOpening(m,9);
+ const d=pauseAt(m,RANI_EVENT_TARGET);
+ const bottom=m.state.eventDeck!.at(-1)!;
+ const selected=d.candidates.find(id=>id.split(':')[3]!==bottom)!;
+ const selectedCard=selected.split(':')[3]!;
+ send(m,'p1',{type:'choose_target',decisionId:d.id,selectedIds:[selected]});
+ const pending=m.projectToClientState('p2').pendingReveal;
+ expect(pending).toMatchObject({kind:'event',id:selectedCard});
+ m=restoreMatchSession(m.serializeSession(),auth);
+ const swap=m.getPlayerView('p2').legalActions.find(a=>a.type==='resolve_response'&&a.abilityId==='chaldeas.swap-before-resolve');
+ expect(swap).toBeDefined();send(m,'p2',swap as AbilityCommand);
+ expect(m.state.eventPlacements.some(e=>e.eventCardId===bottom)).toBe(true);
+ expect(m.state.eventDeck).toContain(selectedCard);
+ expect(validRaniHistoryForRestore(m.state)).toBe(true);
+ expect(validRaniSessionHistory(m.state,m.serializeSession().logs)).toBe(true);
+ m=restoreMatchSession(m.serializeSession(),auth);
+ expect(m.state.eventPlacements.some(e=>e.eventCardId===bottom)).toBe(true);
 });

@@ -1,6 +1,6 @@
 import type {GameState} from '../schema/game';
-import type {AuthoringAbility,ExecutableCardDefinition,PendingDecision,RuleNode,SafeEvent} from './types';
-import {hasDefaultResponse,isInnateMasterAbilityDefinition} from './native-master-contracts';
+import type {ExecutableCardDefinition,PendingDecision,RuleNode,SafeEvent} from './types';
+import {isInnateMasterAbilityDefinition} from './native-master-contracts';
 import {isActiveAbilitySource} from '../core/card-source-state';
 import {doEventsOfType,doEventsOfTypesInOrder} from '../do-incremental-capture';
 import {nativeRoundAttempt} from './round-attempt-event';
@@ -13,27 +13,13 @@ import {isClimaxRound} from '../core/rule-overrides';
 import {listEventRuleCandidates} from './event-rule';
 import {splicePhysicalEventDeck,type PhysicalDeckEvent} from './borrowed-event-identity';
 
-export const RANI='master.rani';
-export const RANI_ASTROLOGY=RANI+'.skill.s1';
-export const RANI_SURVIVAL=RANI+'.skill.s2';
-export const RANI_FIRST=RANI+'.skill.s3';
-export const RANI_RESEARCH=RANI+'.skill.ascension';
-export const RANI_MARKER='rani_native';
+import {RANI,RANI_ASTROLOGY,RANI_SURVIVAL,RANI_FIRST,RANI_RESEARCH,isRaniNativeMarker} from './rani-contract';
+export {RANI,RANI_ASTROLOGY,RANI_SURVIVAL,RANI_FIRST,RANI_RESEARCH,RANI_MARKER,isRaniNativeMarker} from './rani-contract';
 export const RANI_SITUATION_TARGET='rani-astrology-situation';
 const ASTROLOGY='rani.astrology';
 const INIT='rani_astrology_initial_pool', OFFER='rani_astrology_offer', SWAP='rani_astrology_swap';
-const operations:Record<string,string>={[RANI_ASTROLOGY]:'astrology',[RANI_SURVIVAL]:'survival',[RANI_FIRST]:'first-elimination',[RANI_RESEARCH]:'research'};
 const nativeOrdinary=new Set(nonClimaxSituations.map(s=>s.id));
 
-/** Only this printed native marker is registered; its host rule entry is separate. */
-export function isRaniNativeMarker(a:AuthoringAbility|undefined,definitionId:string):boolean {
-  const operation=operations[definitionId],trigger=operation==='research'?'after_master_ascension_unlocked':'while_active';
-  if(!a||!operation||a.id!=='rani.'+operation||a.kind!==(operation==='research'?'forced_trigger':'passive')||
-    !exact(a.activation,{trigger})||a.execution.mode!=='automatic'||a.execution.allowedOperations.length!==0||
-    a.conditions.length||a.targets.length||a.cost.length||a.creates.length||a.ruleModifiers.length||a.bindings?.length||
-    Object.keys(a.lifecycle).length||Object.keys(a.limit).length||Object.keys(a.visibility).length||!hasDefaultResponse(a))return false;
-  return a.effects.length===1&&exact(a.effects[0],{type:RANI_MARKER,operation});
-}
 export function raniAstrologySource(s:GameState,live=true){
   const r=s.abilityRuntime;
   const nativeCard=s.cards.find(c=>c.definitionId===RANI_ASTROLOGY&&c.instanceId===c.ownerPlayerId+'-'+RANI_ASTROLOGY&&!c.generatedBy);
@@ -220,17 +206,23 @@ export function raniEventDecision(s:GameState,slot=openingSlot(s)):PendingDecisi
     target:{id:RANI_EVENT_TARGET,type:'choice',label:'阿特拉斯院科研：选择一张事件牌',visibility:'private_to_controller',options:options.map(x=>({id:x.token,label:n.r.pack.eventCatalog?.[x.eventCardId]?.name??x.eventCardId})),count:{min:1,max:1}},
     candidates:ids,min:1,max:1,remainingEffects:[]};
 }
-export function offerRaniEvent(s:GameState,slot:number):boolean {
+export function offerRaniEvent(s:GameState,slot:number,locationId:string,visibility:'public'|'hidden'):boolean {
   const n=researchSource(s);
   if(!n||!isClimaxRound(s)||!s.eventDeck?.length||n.r.pendingDecision)return false;
   const id=eventDecisionId(s,slot);
   if(doEventsOfType(n.r.events,EVENT_CHOICE).some(e=>e.triggerEventId===id))return false;
   const options=listEventRuleCandidates(s,n.r.pack,['event_deck']);
   if(!options.length)return false;
-  n.r.events.push({type:EVENT_OFFER,playerId:n.owner.id,sourceCardId:n.source.instanceId,abilityId:'rani.research',visibility:n.owner.id,roundNumber:s.round.roundNumber,triggerEventId:id,details:{candidates:JSON.stringify(options)}});
+  n.r.events.push({type:EVENT_OFFER,playerId:n.owner.id,sourceCardId:n.source.instanceId,abilityId:'rani.research',visibility:n.owner.id,roundNumber:s.round.roundNumber,triggerEventId:id,details:{candidates:JSON.stringify(options),locationId,visibility}});
   const d=raniEventDecision(s,slot);if(!d)throw Error('Rani event offer cannot be authenticated');n.r.pendingDecision=d;return true;
 }
 export function validRaniEventDecision(s:GameState,d:PendingDecision):boolean{return exact(raniEventDecision(s),d);}
+export function raniEventOfferMatchesSlot(s:GameState,slot:number,locationId:string,visibility:'public'|'hidden'):boolean{
+  const r=s.abilityRuntime;
+  const offers=r?doEventsOfType(r.events,EVENT_OFFER).filter(e=>e.triggerEventId===eventDecisionId(s,slot)):[];
+  return offers.length===1&&offers[0]!.details?.locationId===locationId&&offers[0]!.details?.visibility===visibility;
+}
+
 export function chooseRaniEvent(s:GameState,d:PendingDecision,selected:readonly string[]):boolean{
   if(!validRaniEventDecision(s,d)||selected.length!==1||!d.candidates.includes(selected[0]!))return false;
   const n=researchSource(s)!;
@@ -242,12 +234,14 @@ export function chooseRaniEvent(s:GameState,d:PendingDecision,selected:readonly 
   n.r.events.push({type:EVENT_CHOICE,playerId:n.owner.id,sourceCardId:n.source.instanceId,abilityId:'rani.research',visibility:n.owner.id,roundNumber:s.round.roundNumber,triggerEventId:d.id,details:{token:option.token,eventCardId:draw.eventCardId,ruleInstanceId:draw.ruleInstanceId}});
   delete n.r.pendingDecision;return true;
 }
-export function resolvedRaniEvent(s:GameState,slot:number):PhysicalDeckEvent|undefined{
-  const n=researchSource(s);if(!n)return;
+export function resolvedRaniEvent(s:GameState,slot:number):(PhysicalDeckEvent&{selectionId:string})|undefined{
+  const native=raniAstrologySource(s,false);if(!native)return;
+  const source=historicalGrantedMasterSource(s,native.owner.id,RANI_RESEARCH,a=>isRaniNativeMarker(a,RANI_RESEARCH));if(!source)return;
+  const n={...native,source};
   const id=eventDecisionId(s,slot),choices=doEventsOfType(n.r.events,EVENT_CHOICE).filter(e=>e.triggerEventId===id);
   if(choices.length!==1||!researchEventFact(choices[0]!,n)||choices[0]!.roundNumber!==s.round.roundNumber)return;
   const details=choices[0]!.details;if(!details?.eventCardId)return;
-  return {eventCardId:details.eventCardId,...(details.ruleInstanceId?{ruleInstanceId:details.ruleInstanceId}:{})};
+  return {selectionId:id,eventCardId:details.eventCardId,...(details.ruleInstanceId?{ruleInstanceId:details.ruleInstanceId}:{})};
 }
 
 
@@ -288,6 +282,18 @@ export function validRaniHistoryForRestore(s:GameState):boolean{
         e.visibility!==n.owner.id||e.roundNumber!==cycle.roundNumber||r.events.indexOf(e)<=r.events.indexOf(cycle)||!validTargets.has(e.details?.target??''))return false;
     }
   }
+  const nativeProphecies=s.cards.filter(c=>prophecyIds.includes(c.definitionId)&&c.ownerPlayerId===n.owner.id);
+  if(nativeProphecies.length!==0&&nativeProphecies.length!==2)return false;
+  if((nativeProphecies.length===2)!==(allCycles.length>0))return false;
+  if(nativeProphecies.length===2){
+    const first=allCycles[0]!;
+    for(const definitionId of prophecyIds){
+      const source=physicalProphecy(s,definitionId);
+      if(!source||source.generatedBy!==first.sourceCardId)return false;
+      const grants=doEventsOfType(r.events,'card_created').filter(e=>e.cardInstanceId===source.instanceId&&e.sourceCardId===first.sourceCardId&&e.abilityId===first.abilityId);
+      if(grants.length!==1||r.events.indexOf(grants[0]!)>=r.events.indexOf(first))return false;
+    }
+  }
   if(choices.some(e=>!cycleIds.has(e.triggerEventId??'')))return false;
   if(previous&&choices.filter(e=>e.triggerEventId===previous!.triggerEventId).length!==2&&r.pendingDecision?.target.id!==RANI_PREDICTION_TARGET)return false;
   const batches=new Map<string,SafeEvent>();const rewards=new Set<string>();
@@ -315,12 +321,20 @@ export function validRaniHistoryForRestore(s:GameState):boolean{
       rewards.add(key);
     }
   }
+  // Reverse direction: a native actual VP write is not authentic without its one corresponding private completion.
+  for(const proof of doEventsOfTypesInOrder(r.events,['victory_points_adjusted','victory_points_committed'])){
+    const index=abilityIds.indexOf(proof.abilityId??'');
+    if(index===-1)continue;
+    const source=physicalProphecy(s,prophecyIds[index]!);
+    if(source&&proof.sourceCardId===source.instanceId&&proof.playerId===n.owner.id&&proof.resource==='victory_points'&&
+      (!proof.triggerEventId||!rewards.has(proof.triggerEventId+':'+proof.abilityId)))return false;
+  }
   const eventOffers=new Map<string,SafeEvent>();const consumed=new Set<string>();
   for(const e of doEventsOfTypesInOrder(r.events,[EVENT_OFFER,EVENT_CHOICE])){
     if(!historicalGrant||e.sourceCardId!==historicalGrant.instanceId||e.playerId!==n.owner.id||e.abilityId!=='rani.research'||e.visibility!==n.owner.id||
       !Number.isSafeInteger(e.roundNumber)||e.roundNumber!<1||e.roundNumber!>s.round.roundNumber||!e.triggerEventId?.startsWith('rani-event:'+e.roundNumber+':'+nativeRoundAttempt(s,e.roundNumber,r.events.indexOf(e))+':'))return false;
     if(e.type===EVENT_OFFER){
-      if(eventOffers.has(e.triggerEventId)||!Array.isArray(readArray(e.details?.candidates)))return false;
+      if(eventOffers.has(e.triggerEventId)||!Array.isArray(readArray(e.details?.candidates))||!e.details?.locationId||!['public','hidden'].includes(e.details?.visibility??''))return false;
       eventOffers.set(e.triggerEventId,e);
     }else{
       const offer=eventOffers.get(e.triggerEventId);
@@ -340,12 +354,39 @@ export function validRaniHistoryForRestore(s:GameState):boolean{
 
 
 /** Cross-check the private native history against the actual session's public round settlement and setup seed. */
-export function validRaniSessionHistory(s:GameState,logs:readonly {type:string;round:number;payload?:Record<string,unknown>}[],initial?:readonly string[]):boolean{
+export function validRaniSessionHistory(s:GameState,logs:readonly {type:string;round:number;message:string;payload?:Record<string,unknown>}[],initial?:readonly string[]):boolean{
   const n=raniAstrologySource(s,false);if(!n)return true;
   const receipt=doEventsOfType(n.r.events,INIT)[0];
   if(initial&&!exact(readArray(receipt?.details?.pool),initial))return false;
   const cycles=doEventsOfType(n.r.events,CYCLE);
-  if(cycles.some(e=>e.details?.kind==='round-four')&&!logs.some(e=>e.type==='standard_round_end_resolved'&&e.round===4))return false;
+  const fourth=logs.filter(e=>e.type==='standard_round_end_resolved'&&e.round===4);
+  const fourthCycle=cycles.some(e=>e.details?.kind==='round-four');
+  if(fourth.length>1||fourthCycle!==fourth.some(e=>e.payload?.raniRoundFourPredictionRequired===true)||
+    fourth.some(e=>typeof e.payload?.raniRoundFourPredictionRequired!=='boolean'))return false;
+  const choices=doEventsOfType(n.r.events,EVENT_CHOICE),offers=doEventsOfType(n.r.events,EVENT_OFFER);
+  const draws=logs.filter(e=>e.type==='event_drawn'&&typeof e.payload?.raniSelectionId==='string');
+  const placements=logs.filter(e=>e.type==='event_placed'&&typeof e.payload?.raniSelectionId==='string');
+  if(draws.length!==choices.length||draws.some(e=>!choices.some(c=>c.triggerEventId===e.payload?.raniSelectionId)))return false;
+  for(const choice of choices){
+    const offer=offers.find(e=>e.triggerEventId===choice.triggerEventId);
+    const drawn=draws.filter(e=>e.payload?.raniSelectionId===choice.triggerEventId);
+    const placed=placements.filter(e=>e.payload?.raniSelectionId===choice.triggerEventId);
+    if(!offer||drawn.length!==1||drawn[0]!.round!==choice.roundNumber||drawn[0]!.message!==choice.details?.eventCardId||
+      drawn[0]!.payload?.raniRuleInstanceId!==choice.details?.ruleInstanceId||placed.length>1)return false;
+    if(!placed.length){
+      const active=(s as GameState & {modeState?:{matchReveal?:{kind?:string;originalId?:string;locationId?:string;round?:number}}}).modeState?.matchReveal;
+      if(!active||active.kind!=='event'||active.round!==choice.roundNumber||active.originalId!==choice.details?.eventCardId||active.locationId!==offer.details?.locationId)return false;
+      continue;
+    }
+    const row=placed[0]!,physical=row.payload?.placement as {eventCardId?:string;locationId?:string;visibility?:{scope?:string};ruleInstanceId?:string}|undefined;
+    const replacement=row.payload?.raniChaldeasRevealId;
+    if(row.round!==choice.roundNumber||!physical||physical.locationId!==offer.details?.locationId||
+      physical.visibility?.scope!==(offer.details?.visibility==='public'?'public':'hidden_until_trigger'))return false;
+    if(replacement!==undefined){
+      if(typeof replacement!=='string'||!replacement.startsWith('chaldeas-reveal:'+row.round+':')||!n.r.processedEvents.includes(replacement)||physical.visibility?.scope!=='public')return false;
+    }else if(physical.eventCardId!==choice.details?.eventCardId||choice.details?.ruleInstanceId!==undefined&&physical.ruleInstanceId!==choice.details.ruleInstanceId)return false;
+  }
+  if(placements.some(e=>!choices.some(c=>c.triggerEventId===e.payload?.raniSelectionId)))return false;
   const batches=doEventsOfType(n.r.events,BATCH);
   for(const batch of batches){
     const rows=logs.filter(e=>e.type==='standard_round_end_resolved'&&e.round===batch.roundNumber);

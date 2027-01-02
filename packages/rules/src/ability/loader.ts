@@ -1,4 +1,4 @@
-import {RANI_MARKER,isRaniNativeMarker} from './rani-native';
+import {RANI_MARKER,isRaniNativeMarker} from './rani-contract';
 import { BABYLON_PAYMENT } from './pre-stage-payment-contract';
 import { REINES_EFFECTS, isReinesAbility, isReinesCandidate } from "./reines-contract";
 import { MEAL_EFFECTS } from "./shirou-meal-contract";

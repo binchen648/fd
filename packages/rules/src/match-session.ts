@@ -1,4 +1,4 @@
-import { initializeRaniSituationPool, offerRaniSituation, resolvedRaniSituation, RANI_SITUATION_TARGET, validRaniSituationDecision, RANI_PREDICTION_TARGET, beginRaniPredictions, settleRaniEliminationBatch, raniSituationPool, raniAstrologySource, RANI_EVENT_TARGET, offerRaniEvent, resolvedRaniEvent, validRaniEventDecision, validRaniHistoryForRestore, validRaniSessionHistory } from './ability/rani-native';
+import { initializeRaniSituationPool, offerRaniSituation, resolvedRaniSituation, RANI_SITUATION_TARGET, validRaniSituationDecision, RANI_PREDICTION_TARGET, beginRaniPredictions, settleRaniEliminationBatch, raniSituationPool, raniAstrologySource, RANI_EVENT_TARGET, offerRaniEvent, resolvedRaniEvent, validRaniEventDecision, raniEventOfferMatchesSlot, validRaniHistoryForRestore, validRaniSessionHistory } from './ability/rani-native';
 import {isReinesNamedPhysical} from './ability/reines-abilities';
 import { SEI_S1, SEI_INHERIT_ABILITY_TARGET, SEI_FULL_MOON_TARGET, validSeiBasicHistory, validSeiPillowHistory, validSeiFullMoonHistory, validSeiStoredValues, validSeiSpringChoices } from './ability/sei-shonagon-abilities';
 import { BABYLON_PAYMENT, SIEG_PAYMENT } from './ability/pre-stage-payment-contract';
@@ -2542,7 +2542,9 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
       const ashwatthamaExtra = expansion?.target.id === ASHWATTHAMA_EXTRA_SITUATION_TARGET && opening.nextEvent === 0 &&
         isCanonicalGenericPendingDecisionForRestore(restoredState, expansion);
       const raniSituation=expansion?.target.id===RANI_SITUATION_TARGET&&opening.nextEvent===0&&validRaniSituationDecision(restoredState,expansion);
-      const raniEvent=expansion?.target.id===RANI_EVENT_TARGET&&opening.nextEvent<openingSchedule.length&&validRaniEventDecision(restoredState,expansion);
+      const raniSlot=openingSchedule[opening.nextEvent];
+      const raniEvent=expansion?.target.id===RANI_EVENT_TARGET&&!!raniSlot&&!raniSlot.dedicatedLostbelt&&validRaniEventDecision(restoredState,expansion)&&
+        raniEventOfferMatchesSlot(restoredState,opening.nextEvent,raniSlot.locationId,raniSlot.visibility);
       if (!reveal && !preDraw && !ashwatthamaExtra && !raniSituation && !raniEvent) {
         // Placement may already be public while its own reaction (e.g. Challenge)
         // is waiting or has just settled. No Chaldeas replacement is needed here.
@@ -7536,7 +7538,7 @@ export class MatchSession {
   }
 
   private recordEventPlacement(targetState: GameState, eventCardId: string, locationId: LocationId,
-    visibility: 'public' | 'hidden', placementIndex?: number, extraSituationId?: string, borrowedId?:string): void {
+    visibility: 'public' | 'hidden', placementIndex?: number, extraSituationId?: string, borrowedId?:string,raniSelection?:{id:string;chaldeasRevealId?:string}): void {
     const isRuin = !!civilizationRuin(eventCardId);
     const placement = isRuin
       ? {
@@ -7571,7 +7573,8 @@ export class MatchSession {
     const historicalSameDefinitionHidden = visibility === 'public' && targetState.eventPlacements.some(other =>
       other !== placement && other.eventCardId === eventCardId && other.visibility.scope !== 'public');
     if (placementIndex === undefined) this.record('event_placed', `${locationId}:${eventCardId}`, { placement: recordedPlacement,
-      historicalSameDefinitionHidden, ...(visibility==='public' && extraSituationId ? {extraSituationId} : {}) }, targetState);
+      historicalSameDefinitionHidden, ...(visibility==='public' && extraSituationId ? {extraSituationId} : {}),
+      ...(raniSelection?{raniSelectionId:raniSelection.id,...(raniSelection.chaldeasRevealId?{raniChaldeasRevealId:raniSelection.chaldeasRevealId}:{})}:{}) }, targetState);
     else this.record('event_revealed', 'shinto action start reveal', {
       locationId, count: 1, placement: recordedPlacement, historicalSameDefinitionHidden,
     }, targetState);
@@ -8245,8 +8248,10 @@ export class MatchSession {
         this.applySituation(targetState,situation);this.applySituationModeState(targetState,situation);
       } else if (pending?.kind === 'event') {
         const prior = fullRoundEventSchedule(targetState)[opening.nextEvent - 1];
+        const raniDraw=resolvedRaniEvent(targetState,opening.nextEvent-1);
         this.recordEventPlacement(targetState, pending.chosenId, pending.locationId, 'public', undefined,
-          prior?.locationId===pending.locationId ? prior.extraSituationId : undefined,borrowedInTransit(targetState,pending.eventId));
+          prior?.locationId===pending.locationId ? prior.extraSituationId : undefined,borrowedInTransit(targetState,pending.eventId),
+          raniDraw?{id:raniDraw.selectionId,...(pending.chosenId!==pending.originalId?{chaldeasRevealId:pending.eventId}:{})}:undefined);
         setBorrowedInTransit(targetState,pending.eventId);
       }
       delete modeStateOf(targetState).matchReveal;
@@ -8279,23 +8284,23 @@ export class MatchSession {
         continue;
       }
       const raniDraw = event.dedicatedLostbelt ? undefined : resolvedRaniEvent(targetState,opening.nextEvent-1);
-      if(!event.dedicatedLostbelt&&!raniDraw&&offerRaniEvent(targetState,opening.nextEvent-1)){
+      if(!event.dedicatedLostbelt&&!raniDraw&&offerRaniEvent(targetState,opening.nextEvent-1,event.locationId,event.visibility)){
         opening.nextEvent--;
         return;
       }
       if (event.visibility === 'hidden') {
         if(raniDraw){
-          this.record('event_drawn',raniDraw.eventCardId,{remaining:targetState.eventDeck?.length??0},targetState);
-          this.recordEventPlacement(targetState,raniDraw.eventCardId,event.locationId,'hidden',undefined,event.extraSituationId,raniDraw.ruleInstanceId);
+          this.record('event_drawn',raniDraw.eventCardId,{remaining:targetState.eventDeck?.length??0,raniSelectionId:raniDraw.selectionId,...(raniDraw.ruleInstanceId?{raniRuleInstanceId:raniDraw.ruleInstanceId}:{})},targetState);
+          this.recordEventPlacement(targetState,raniDraw.eventCardId,event.locationId,'hidden',undefined,event.extraSituationId,raniDraw.ruleInstanceId,{id:raniDraw.selectionId});
         }else this.placeEvent(targetState, event.locationId, 'hidden');
         continue;
       }
       const dedicated = event.dedicatedLostbelt ? drawLostbeltEvent(targetState) : undefined;
       const draw:PhysicalDeckEvent|undefined = event.dedicatedLostbelt ? (dedicated?{eventCardId:dedicated}:undefined) : raniDraw??this.drawEventCard(targetState);
-      if(raniDraw)this.record('event_drawn',raniDraw.eventCardId,{remaining:targetState.eventDeck?.length??0},targetState);
+      if(raniDraw)this.record('event_drawn',raniDraw.eventCardId,{remaining:targetState.eventDeck?.length??0,raniSelectionId:raniDraw.selectionId,...(raniDraw.ruleInstanceId?{raniRuleInstanceId:raniDraw.ruleInstanceId}:{})},targetState);
       if (!draw) continue;
       if (!event.dedicatedLostbelt && this.openMatchReveal(targetState, draw.eventCardId, { kind: 'event', locationId: event.locationId },draw.ruleInstanceId)) return;
-      this.recordEventPlacement(targetState, draw.eventCardId, event.locationId, 'public', undefined, event.extraSituationId, draw.ruleInstanceId);
+      this.recordEventPlacement(targetState, draw.eventCardId, event.locationId, 'public', undefined, event.extraSituationId, draw.ruleInstanceId,raniDraw?{id:raniDraw.selectionId}:undefined);
       if (this.hasPendingInteraction(targetState)) return;
     }
     while (!this.hasPendingInteraction(targetState)) {
@@ -9749,8 +9754,9 @@ export class MatchSession {
       commitObservedAbilityVictoryPoints(this.state,{playerId:actor,controllerId:actor,after:owner.vp+amount,requestedDelta:amount,emitZero:true,sourceCardId,abilityId,triggerEventId});
     });
     this.publishAutomaticEvents(this.state,'elimination',eventStart);
-    this.record('standard_round_end_resolved', `standard-end:${round}`, {...result,eliminatedPlayerIds,...(raniAstrologySource(this.state,false)?{raniPlannedEliminationIds:result.eliminatedPlayerIds}:{}),automaticReceipts:eliminated});
-    if(round===4&&!result.outcome) beginRaniPredictions(this.state,'rani-round-four:'+round,'round-four');
+    const raniRoundFourRequired=round===4&&!result.outcome&&!!raniAstrologySource(this.state);
+    this.record('standard_round_end_resolved', `standard-end:${round}`, {...result,eliminatedPlayerIds,...(raniAstrologySource(this.state,false)?{raniPlannedEliminationIds:result.eliminatedPlayerIds,...(round===4?{raniRoundFourPredictionRequired:raniRoundFourRequired}:{})}:{}),automaticReceipts:eliminated});
+    if(raniRoundFourRequired) beginRaniPredictions(this.state,'rani-round-four:'+round,'round-four');
     if (runtime) runtime.revision++;
     if (result.outcome) this.ensureFinalScoring();
   }
