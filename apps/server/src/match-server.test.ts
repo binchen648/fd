@@ -22,7 +22,12 @@ function restoreRequest(snapshot: any) {
 const goldenEaterSourceInstanceId = 'p1-golden-transport-test';
 function prepareGoldenTransportRoom() {
   const hub = serverHandle!.hub;
-  const roomId = hub.createRoom({ roomId: 'golden-transport', hostClientId: 'host' }).roomId;
+  // This synthetic round-4 Golden Eater transport fixture skips the original
+  // opening/action history. Retain its actual successful pre-Rani roster (49c67f72).
+  const roomId = hub.createRoom({ roomId: 'golden-transport', hostClientId: 'host', seed: 20260904,
+    preserveRosterOrder: true, randomizeInitialSeats: false,
+    startingMasterIds: ['master.shirou-emiya', 'master.goredolf', 'master.fiore', 'master.irisviel', 'master.sion', 'master.celenike', 'master.caules'],
+    startingServantIds: ['servant.carmilla', 'servant.meltryllis', 'servant.gawain', 'servant.hijikata', 'servant.donquixote', 'servant.passionlip', 'servant.romulus'] }).roomId;
   hub.selectSeat(roomId, 'host', 1);
   hub.startMatch(roomId, 'host');
   const room = hub.getRoom(roomId);

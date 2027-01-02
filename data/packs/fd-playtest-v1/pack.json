@@ -181,7 +181,8 @@
     "data/authoring/masters/master.shirou-meal.playtest.json",
     "data/authoring/masters/master.shishigou.playtest.json",
     "data/authoring/masters/master.reines.playtest.json",
-    "data/authoring/masters/master.julius.playtest.json"
+    "data/authoring/masters/master.julius.playtest.json",
+    "data/authoring/masters/master.rani.playtest.json"
   ],
   "authoringMasterSupportFiles": [],
   "eventSetFiles": [

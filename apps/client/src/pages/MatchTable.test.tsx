@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { createMatchSession } from '@fd/rules/match-session';
 
 import MatchTable from './MatchTable';
 import type { PlaytestClientFixture } from '../state/playtest-fixture-loader';
@@ -568,7 +569,13 @@ const fixture: PlaytestClientFixture = {
 
 describe('DR-P01 action-turn projection', () => {
   it('shows the real local Session public power including zero only after ordinary play completes', () => {
-    const session = createSevenAuthoringMatchSession();
+    // Exact successful pre-Rani main 49c67f72 assignment: this projection assertion
+    // requires no pending global refill and must not depend on the growing roster pool.
+    const session = createMatchSession({ humanPlayerId: 'p1', seed: 20260904,
+      preserveRosterOrder: true, randomizeInitialSeats: false,
+      startingMasterIds: ['master.shirou-emiya', 'master.goredolf', 'master.fiore', 'master.irisviel', 'master.sion', 'master.celenike', 'master.caules'],
+      startingServantIds: ['servant.carmilla', 'servant.meltryllis', 'servant.gawain', 'servant.hijikata', 'servant.donquixote', 'servant.passionlip', 'servant.romulus'] });
+    session.runUntilHumanInputOrRoundEnd();
     session.state.round.activePhase = 'action';
     session.state.round.prioritySeat = 1;
     session.state.players[0]!.locationId = 'magic_workshop';

@@ -1,3 +1,4 @@
+import { RANI_SITUATION_TARGET, validRaniSituationDecision, chooseRaniSituation, RANI_PREDICTION_TARGET, validRaniPredictionDecision, chooseRaniPrediction, beginRaniPredictions, RANI_MARKER, RANI_RESEARCH, isRaniNativeMarker, RANI_EVENT_TARGET, validRaniEventDecision, chooseRaniEvent } from './rani-native';
 import {resolveStandardRoundEnd} from '../core/elimination-resolver';
 import {withStartingAlienElimination} from './starting-alien-god';
 import {shirouAvalonCanPrevent} from './shirou-elimination-rescue';
@@ -11702,6 +11703,9 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
       return validAshwatthamaCurseDecision(s, pending, (st, id) => Boolean(cardTextSuppressionSource(st, id)))
         ? [{ type: 'choose_target', decisionId: pending.id, candidates: ashwatthamaCurseLiveCandidates(s, pending.controllerId), min: pending.min, max: pending.max }]
         : [];
+    if(pending.target.id===RANI_EVENT_TARGET)return validRaniEventDecision(s,pending)?[{type:'choose_target',decisionId:pending.id,candidates:[...pending.candidates],min:1,max:1}]:[];
+    if(pending.target.id===RANI_PREDICTION_TARGET)return validRaniPredictionDecision(s,pending)?[{type:'choose_target',decisionId:pending.id,candidates:[...pending.candidates],min:1,max:1}]:[];
+    if(pending.target.id===RANI_SITUATION_TARGET)return validRaniSituationDecision(s,pending)?[{type:'choose_target',decisionId:pending.id,candidates:[...pending.candidates],min:1,max:1}]:[];
     if (pending.target.id === ASHWATTHAMA_EXTRA_SITUATION_TARGET)
       return validAshwatthamaExtraSituationDecision(s, pending) ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...pending.candidates], min: pending.min, max: pending.max }] : [];
     if (pending.target.id === ASHWATTHAMA_DUST_TARGET)
@@ -14723,6 +14727,17 @@ function activateTemporaryAttack(s: GameState, ctx: EffectContext, definitionId:
 }
 
 function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode): void {
+  if(effect.type===RANI_MARKER){
+    if(effect.operation!=='research')return;
+    const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId);
+    const source=liveGrantedMasterSource(s,ctx.controllerId,RANI_RESEARCH,candidate=>isRaniNativeMarker(candidate,RANI_RESEARCH));
+    if(!source||source.instanceId!==ctx.sourceCardId||!isRaniNativeMarker(a,RANI_RESEARCH)||!ctx.event?.id||ctx.event.type!=='after_master_ascension_unlocked'||ctx.event.sourceCardId!==source.instanceId||ctx.event.playerId!==ctx.controllerId)reject('invalid_source','Invalid Rani research grant');
+    const actor=player(s,ctx.controllerId),amount=2*s.round.roundNumber-s.players.filter(p=>p.status==='active').length;
+    commitEffectVictoryPoints(s,ctx,actor.id,Math.max(0,actor.vp+amount),{requestedDelta:amount});
+    beginRaniPredictions(s,ctx.event.id,'research');
+    return;
+  }
+
   if(String(effect.type).startsWith('reines_')){resolveReinesEffect(s,ctx,effect);return;}
   if(String(effect.type).startsWith('shirou_meal_')){
     const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId),src=mealSource(s,ctx.controllerId,a.id);
@@ -21310,6 +21325,9 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
   if (decision.target.id === MORIARTY_DETACH_TARGET) return validMoriartyDetachDecision(s, decision, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
   if (decision.target.id === MORIARTY_PEN_TARGET) return validMoriartyPenDecision(s, decision, moriartyPenHasPrintedPower,(st, id) => Boolean(cardTextSuppressionSource(st, id)));
   if (decision.target.id === ASHWATTHAMA_CURSE_TARGET) return validAshwatthamaCurseDecision(s, decision, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
+  if(decision.target.id===RANI_EVENT_TARGET)return validRaniEventDecision(s,decision);
+  if(decision.target.id===RANI_PREDICTION_TARGET)return validRaniPredictionDecision(s,decision);
+  if(decision.target.id===RANI_SITUATION_TARGET)return validRaniSituationDecision(s,decision);
   if (decision.target.id === ASHWATTHAMA_EXTRA_SITUATION_TARGET) return validAshwatthamaExtraSituationDecision(s, decision);
   if (decision.target.id === ASHWATTHAMA_DUST_TARGET) return validAshwatthamaDustDecision(s, decision, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
   if(decision.target.id===GRAVITY_CHOICE||decision.context.abilityId==='uolga.gravity-circle.unlock'){
@@ -32586,6 +32604,9 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         }
         break;
       }
+      if(d.target.id===RANI_EVENT_TARGET){if(!chooseRaniEvent(s,d,selected))reject('illegal_target','Invalid Rani event choice');break;}
+      if(d.target.id===RANI_PREDICTION_TARGET){if(!chooseRaniPrediction(s,d,selected))reject('illegal_target','Invalid Rani prophecy choice');break;}
+      if(d.target.id===RANI_SITUATION_TARGET){if(!chooseRaniSituation(s,d,selected))reject('illegal_target','Invalid Rani situation choice');break;}
       if (d.target.id === ASHWATTHAMA_EXTRA_SITUATION_TARGET) {
         if (!validAshwatthamaExtraSituationDecision(s, d) || selected.length !== 1 || !d.candidates.includes(selected[0]!)) {
           reject('illegal_target', 'Choose one situation from situation discard pile');

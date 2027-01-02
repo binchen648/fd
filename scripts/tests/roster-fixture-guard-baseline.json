@@ -880,14 +880,6 @@
     "baselineLine": 788
   },
   {
-    "file": "apps/server/src/match-server.test.ts",
-    "scope": "prepareGoldenTransportRoom / roomId",
-    "category": "unfixed-roster",
-    "expression": "hub . createRoom ( { roomId : 'golden-transport' , hostClientId : 'host' } )",
-    "count": 1,
-    "baselineLine": 25
-  },
-  {
     "file": "apps/server/src/room-store.test.ts",
     "scope": "reads pre-optimization compressed storage with full signed replay history",
     "category": "unfixed-roster",
@@ -3200,28 +3192,12 @@
     "baselineLine": 10
   },
   {
-    "file": "packages/rules/tests/regression/runtime-a-gilles-draw.test.ts",
-    "scope": "setup / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { restorePackKind : 'trusted_authoring_fixture' , seed : 20260904 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] } )",
-    "count": 1,
-    "baselineLine": 8
-  },
-  {
     "file": "packages/rules/tests/regression/runtime-a-hok-deck.test.ts",
     "scope": "A-HOK-DECK-01: strict deck mapping for card.x-foreigner (领域外生命) / strictly compiles a 12-card deck with 2x card.x-foreigner by synthesizing a per-servant outer_god_life servant_deck_card and executes it in MatchSession / session",
     "category": "unfixed-roster",
     "expression": "createMatchSession ( { restorePackKind : 'trusted_authoring_fixture' , seed : 20261125 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] } )",
     "count": 1,
     "baselineLine": 83
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-a-hok-s1-s2.test.ts",
-    "scope": "setup / session",
-    "category": "unfixed-roster",
-    "expression": "rules . createMatchSession ( { restorePackKind : 'trusted_authoring_fixture' , seed : 20261127 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] , } )",
-    "count": 1,
-    "baselineLine": 181
   },
   {
     "file": "packages/rules/tests/regression/runtime-a-ibaraki-b75-s3.test.ts",
@@ -3888,14 +3864,6 @@
     "baselineLine": 20
   },
   {
-    "file": "packages/rules/tests/regression/runtime-nobunaga-s2-optional-linked.test.ts",
-    "scope": "setup / session",
-    "category": "unfixed-roster",
-    "expression": "rules . createMatchSession ( { startingServantIds : referenceSevenServants , humanPlayerIds : [ 'p1' , 'p2' ] , seed : 20261212 , restorePackKind : 'trusted_authoring_fixture' , } )",
-    "count": 1,
-    "baselineLine": 11
-  },
-  {
     "file": "packages/rules/tests/regression/runtime-olga-round-end-substitutions.test.ts",
     "scope": "registers the authentic U-Olga as both a direct draft option and the Olive Branch identity",
     "category": "unfixed-roster",
@@ -3974,14 +3942,6 @@
     "expression": "createMatchSession ( { seed : 20261213 , humanPlayerIds : SEATS , startingServantIds , } )",
     "count": 1,
     "baselineLine": 13
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-printed-basic-attack-gating.test.ts",
-    "scope": "quotes original high attack stats to no-key AI but does not expose Basic eligibility or another seat’s concealed card / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { eventPoolId : 'event-set.midsummer' , humanPlayerIds : [ 'p2' , 'p3' , 'p4' , 'p5' , 'p6' , 'p7' ] , manualAiSteps : true , preserveRosterOrder : true , startingServantIds : [ 'servant.ibaraki' , ... referenceSevenServants . slice ( 1 ) ] , aiPolicy : { decide ( input ) { seen = input ; return { command : input . view . legalActions . find ( a => a . type === 'stage_attack_card' && a . cardInstanceId === 'ai-high' && ! a . faceDown ) ! , reasonCode : 'test' } ; } } , } )",
-    "count": 1,
-    "baselineLine": 145
   },
   {
     "file": "packages/rules/tests/regression/runtime-printed-cost-mainline.test.ts",

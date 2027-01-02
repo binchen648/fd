@@ -1,3 +1,4 @@
+import { initializeRaniSituationPool, offerRaniSituation, resolvedRaniSituation, RANI_SITUATION_TARGET, validRaniSituationDecision, RANI_PREDICTION_TARGET, beginRaniPredictions, settleRaniEliminationBatch, raniSituationPool, raniAstrologySource, RANI_EVENT_TARGET, offerRaniEvent, resolvedRaniEvent, validRaniEventDecision, raniEventOfferMatchesSlot, validRaniHistoryForRestore, validRaniSessionHistory } from './ability/rani-native';
 import {isReinesNamedPhysical} from './ability/reines-abilities';
 import { SEI_S1, SEI_INHERIT_ABILITY_TARGET, SEI_FULL_MOON_TARGET, validSeiBasicHistory, validSeiPillowHistory, validSeiFullMoonHistory, validSeiStoredValues, validSeiSpringChoices } from './ability/sei-shonagon-abilities';
 import { BABYLON_PAYMENT, SIEG_PAYMENT } from './ability/pre-stage-payment-contract';
@@ -2540,7 +2541,11 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
         isCanonicalGenericPendingDecisionForRestore(restoredState,expansion);
       const ashwatthamaExtra = expansion?.target.id === ASHWATTHAMA_EXTRA_SITUATION_TARGET && opening.nextEvent === 0 &&
         isCanonicalGenericPendingDecisionForRestore(restoredState, expansion);
-      if (!reveal && !preDraw && !ashwatthamaExtra) {
+      const raniSituation=expansion?.target.id===RANI_SITUATION_TARGET&&opening.nextEvent===0&&validRaniSituationDecision(restoredState,expansion);
+      const raniSlot=openingSchedule[opening.nextEvent];
+      const raniEvent=expansion?.target.id===RANI_EVENT_TARGET&&!!raniSlot&&!raniSlot.dedicatedLostbelt&&validRaniEventDecision(restoredState,expansion)&&
+        raniEventOfferMatchesSlot(restoredState,opening.nextEvent,raniSlot.locationId,raniSlot.visibility);
+      if (!reveal && !preDraw && !ashwatthamaExtra && !raniSituation && !raniEvent) {
         // Placement may already be public while its own reaction (e.g. Challenge)
         // is waiting or has just settled. No Chaldeas replacement is needed here.
         const priorSlot = openingSchedule[opening.nextEvent - 1];
@@ -2585,6 +2590,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   if(new Set(volumenWindows.map(w=>w.id)).size!==volumenWindows.length||
       volumenWindows.some(w=>!validKaynethVolumenWindow(restoredState,w,false,kaynethCurrentOpeningCursor(restoredState))))return false;
   if (!validShiftedRefillState(restoredState)||!validJuliusStealthForRestore(restoredState)||!validJuliusAgingForRestore(restoredState)||!validSeiPillowHistory(restoredState)||!validSeiBasicHistory(restoredState)||!validSeiFullMoonHistory(restoredState)||!validSeiStoredValues(restoredState)||!validSeiSpringChoices(restoredState)||!validMoriartyModeStateForRestore(restoredState,moriartyPenHasPrintedPower)) return false;
+  if(!validRaniHistoryForRestore(restoredState))return false;
   if (!validateManaLossPowerObligationsForRestore(restoredState)) return false;
   if (!isDeferredAbilityRuntimeProvenanceValidForRestore(restoredState) || !isCanonicalBattleStartQueueForRestore(restoredState) || !isCanonicalPostScoringCursorForRestore(restoredState) || !validSionAetherForRestore(restoredState)) return false;
   if (!isCanonicalAfterPlayBatchQueue(restoredState) || !isCanonicalCurseGuardResume(restoredState) || !isCanonicalCurseGuardPlayQueue(restoredState) ||
@@ -2983,6 +2989,7 @@ function isRestoreReplaySnapshot(value: unknown, packKind: MatchSessionRestorePa
       !Number.isSafeInteger(value.consumedDirectiveCount) || (value.consumedDirectiveCount as number) < 0) return false;
   if (value.stopReason !== undefined && (typeof value.stopReason !== 'string' || !validPauseReasons.has(value.stopReason))) return false;
   if (value.rejection !== undefined && !isRestoreRejection(value.rejection)) return false;
+  if(!validRaniSessionHistory(value.state as GameState,value.logs as MatchSessionLogEntry[]))return false;
   if (!isRestoreDeferredBattleProvenance(
     value.state as GameState,
     value.battleHistory as GameState['battleResults'],
@@ -3600,10 +3607,11 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
       });
     }
     const decisionTargetId = ownSkillChoice ? String(lawOrder?.target.id ?? '') : undefined;
+    const raniTitle=decisionTargetId&&[RANI_SITUATION_TARGET,RANI_PREDICTION_TARGET,RANI_EVENT_TARGET].includes(decisionTargetId)&&typeof lawOrder?.target.label==='string'?lawOrder.target.label:undefined;
     windows.push({
       id: view.pendingDecision.id,
       kind: 'target',
-      title: burnChoice?'燃烧：双暗置攻击后移除一枚标记':(lawOrder&&publicToolDecisionStage(lawOrder.id)?({sword:'水银剑：选择已打出的基础攻击',meter:'魔力计：选择当前战场空闲地利格','book-first':'魔导书：选择第一张弃置手牌','book-second':'魔导书：选择第二张弃置手牌','book-search':'魔导书：从自己的开局牌库中选一张加入手牌','book-owner-discard':'魔导书：时臣选择弃置一张手牌'} as const)[publicToolDecisionStage(lawOrder.id)!]:undefined) ?? skadiTitle ?? (decisionTargetId === MORIARTY_AMPLIFY_CARD_TARGET ? '邪智的魅力：选择一张基础手牌作为增幅牌' : decisionTargetId === MORIARTY_AMPLIFY_SKILL_TARGET ? '邪智的魅力：选择目标从者的一个技能进行增幅' : decisionTargetId === MORIARTY_DETACH_TARGET ? '谎味：选择一张增幅牌移除并加入你的攻击' : decisionTargetId === MORIARTY_PEN_TARGET ? '邪来之笔：选择一张未激活的增幅技能复制' : decisionTargetId === SEI_INHERIT_ABILITY_TARGET ? '尊酒重文：选择至多一种上回合基础攻击的阶段能力' : decisionTargetId === SEI_FULL_MOON_TARGET ? '月是满月：选择要从对手技能区打出的【暮云春树】' : decisionTargetId === 'ashwatthama-krishna-curse' ? '奎师那的诅咒：支付 1 点战果或关闭此牌' : decisionTargetId === ASHWATTHAMA_EXTRA_SITUATION_TARGET ? '空无边处天：选择一张弃牌堆局势生效' : decisionTargetId === 'ashwatthama-dust-situations' ? '尘归尘：选择至多 3 张非生效局势移出游戏' : isRoundEndHandLimitDecision(lawOrder) ? '回合结束：弃置超出手牌上限的牌' : isAmakusaEntryChoice ? '神仆：是否支付令咒进入天草所在战场？' : isMolayClose ? '如此漫长的巡礼之旅：选择关闭此牌或一张【领域外生命】' : isSaitouFlagClose ? '诚之旗：选择要关闭的基础攻击属性（力量或迅捷）' : isNurseryGriefCard ? '炸脖龙：选择一张手中的基础攻击作为【殇】' : isNurseryGriefRecipient ? '炸脖龙：选择一名同地点对手将【殇】洗入其牌库' : isEchoHunt ? '妖精吸血：选择分身' : isEchoCollection ? '妖精的精美收藏：选择对手' : isCopyChoice && typeof lawOrder?.target.label==='string' ? lawOrder.target.label : isStanceChoice ? '仁王立姿：选择本回合禁用项' : isAmakusaManaChoice ? '天草代付：选择支付方式' : isBitenPayment ? '毗天八相车悬之阵：选择如何支付攻击魔力' : isGilBabylon ? '巴比伦之门：选择属性与魔力消耗' : isIskandar ? (lawOrder?.target.id==='iskandar-discard-event'?'神威车轮：选择要弃置的事件':'神威车轮：选择要明置的事件') : isHijikataOrder ? '同时违反法度：选择先结算哪一条' : isMorganPayment ? '来自止境：选择支付一枚令咒' : isNitocrisRestore ? '选择要放回战场的事件牌' : isCurseGuard ?
+      title: burnChoice?'燃烧：双暗置攻击后移除一枚标记':(lawOrder&&publicToolDecisionStage(lawOrder.id)?({sword:'水银剑：选择已打出的基础攻击',meter:'魔力计：选择当前战场空闲地利格','book-first':'魔导书：选择第一张弃置手牌','book-second':'魔导书：选择第二张弃置手牌','book-search':'魔导书：从自己的开局牌库中选一张加入手牌','book-owner-discard':'魔导书：时臣选择弃置一张手牌'} as const)[publicToolDecisionStage(lawOrder.id)!]:undefined) ?? skadiTitle ?? raniTitle ?? (decisionTargetId === MORIARTY_AMPLIFY_CARD_TARGET ? '邪智的魅力：选择一张基础手牌作为增幅牌' : decisionTargetId === MORIARTY_AMPLIFY_SKILL_TARGET ? '邪智的魅力：选择目标从者的一个技能进行增幅' : decisionTargetId === MORIARTY_DETACH_TARGET ? '谎味：选择一张增幅牌移除并加入你的攻击' : decisionTargetId === MORIARTY_PEN_TARGET ? '邪来之笔：选择一张未激活的增幅技能复制' : decisionTargetId === SEI_INHERIT_ABILITY_TARGET ? '尊酒重文：选择至多一种上回合基础攻击的阶段能力' : decisionTargetId === SEI_FULL_MOON_TARGET ? '月是满月：选择要从对手技能区打出的【暮云春树】' : decisionTargetId === 'ashwatthama-krishna-curse' ? '奎师那的诅咒：支付 1 点战果或关闭此牌' : decisionTargetId === ASHWATTHAMA_EXTRA_SITUATION_TARGET ? '空无边处天：选择一张弃牌堆局势生效' : decisionTargetId === 'ashwatthama-dust-situations' ? '尘归尘：选择至多 3 张非生效局势移出游戏' : isRoundEndHandLimitDecision(lawOrder) ? '回合结束：弃置超出手牌上限的牌' : isAmakusaEntryChoice ? '神仆：是否支付令咒进入天草所在战场？' : isMolayClose ? '如此漫长的巡礼之旅：选择关闭此牌或一张【领域外生命】' : isSaitouFlagClose ? '诚之旗：选择要关闭的基础攻击属性（力量或迅捷）' : isNurseryGriefCard ? '炸脖龙：选择一张手中的基础攻击作为【殇】' : isNurseryGriefRecipient ? '炸脖龙：选择一名同地点对手将【殇】洗入其牌库' : isEchoHunt ? '妖精吸血：选择分身' : isEchoCollection ? '妖精的精美收藏：选择对手' : isCopyChoice && typeof lawOrder?.target.label==='string' ? lawOrder.target.label : isStanceChoice ? '仁王立姿：选择本回合禁用项' : isAmakusaManaChoice ? '天草代付：选择支付方式' : isBitenPayment ? '毗天八相车悬之阵：选择如何支付攻击魔力' : isGilBabylon ? '巴比伦之门：选择属性与魔力消耗' : isIskandar ? (lawOrder?.target.id==='iskandar-discard-event'?'神威车轮：选择要弃置的事件':'神威车轮：选择要明置的事件') : isHijikataOrder ? '同时违反法度：选择先结算哪一条' : isMorganPayment ? '来自止境：选择支付一枚令咒' : isNitocrisRestore ? '选择要放回战场的事件牌' : isCurseGuard ?
         (lawOrder.skillUseGuard?.stage === 'offer' ? '诅咒守卫：是否发动' : '诅咒守卫：是否支付 2 点魔力') : '选择目标'),
       controllerId: viewerId,
       min: view.pendingDecision.min,
@@ -4708,10 +4716,11 @@ export class MatchSession {
     const shiftedBefore=shiftedContinuation?new Set(this.state.cards.filter(c=>c.ownerPlayerId===shiftedContinuation.ownerId&&c.zone==='hand').map(c=>c.instanceId)):undefined;
     const shiftedDrawCursor=shiftedContinuation&&(owningDecision?.interaction?.kind==='participant_dispute_v1'||owningDecision?.interaction?.kind==='automatic_recycle_keep_v1'&&owningDecision.interaction.drawChain)?this.state.abilityRuntime!.events.length:undefined;
     const openingCrypterExpansion = command.type==='choose_target' && owningDecision?.target.id===PRE_DRAW_EXPANSION;
+    const openingRani=command.type==='choose_target'&&[RANI_SITUATION_TARGET,RANI_EVENT_TARGET].includes(String(owningDecision?.target.id??''));
     const primaryAliceChoice = command.type === 'choose_target' && owningDecision?.target.id === 'alice_primary_battlefield';
     const privateFieldSelection = command.type === 'choose_target' && (primaryAliceChoice || isPrivateTableFieldChoice(owningDecision)||isDisputePrivateChoice(this.state,owningDecision));
     const privateInteractionMutation = privateFieldSelection || command.type === 'choose_target' &&
-      (openingDeckReplacement !== undefined || owningDecision?.interaction?.visibility === 'owner_only' || owningDecision?.target.id === NITO_RESTORE_TARGET || owningDecision?.target.id === 'sakura-corrosion-inherit' ||
+      (openingDeckReplacement !== undefined || [RANI_SITUATION_TARGET,RANI_PREDICTION_TARGET,RANI_EVENT_TARGET].includes(String(owningDecision?.target.id??'')) || owningDecision?.interaction?.visibility === 'owner_only' || owningDecision?.target.id === NITO_RESTORE_TARGET || owningDecision?.target.id === 'sakura-corrosion-inherit' ||
        (owningDecision?.target.visibility === 'private_to_controller' &&
          owningDecision.remainingEffects.some(effect => effect.type === 'bind_private_round_player')) ||
        owningDecision?.sharedAttackPayment !== undefined || owningDecision?.target.id === BABYLON_PAYMENT.id && owningDecision.context.abilityId === BABYLON_PAYMENT.id ||
@@ -4909,7 +4918,7 @@ export class MatchSession {
       const extraSit = latestId ? situationById.get(latestId) : undefined;
       if (extraSit) this.applyExtraSituation(this.state, extraSit);
     }
-    if (result.ok && (resolvingReveal || openingCrypterExpansion || openingDeckReplacement || openingVolumen || openingVolumenRecycle || respondingToEventChallenge || ashwatthamaExtraSit) && !this.hasPendingInteraction(this.state)) {
+    if (result.ok && (resolvingReveal || openingRani || openingCrypterExpansion || openingDeckReplacement || openingVolumen || openingVolumenRecycle || respondingToEventChallenge || ashwatthamaExtraSit) && !this.hasPendingInteraction(this.state)) {
       if (this.state.round.activePhase === 'round_start') this.startRound(this.state.round.roundNumber, this.state, this.state.round.startingSeat);
       // An R9 event revealed during deployment pauses the already-committed seat.
       if (respondingToEventChallenge && this.state.round.activePhase === 'advance' &&
@@ -5806,7 +5815,7 @@ export class MatchSession {
       }
       if (this.state.round.activePhase === 'round_end') {
         this.finalizeStandardRoundEnd();
-        if (isFouRescueDecision(this.state.abilityRuntime?.pendingDecision) || isRoundEndHandLimitDecision(this.state.abilityRuntime?.pendingDecision)) continue;
+        if (this.state.abilityRuntime?.pendingDecision?.target.id===RANI_PREDICTION_TARGET || isFouRescueDecision(this.state.abilityRuntime?.pendingDecision) || isRoundEndHandLimitDecision(this.state.abilityRuntime?.pendingDecision)) continue;
         return this.pause(this.standardOutcome() ? 'match_complete' : 'round_end');
       }
       if (this.state.round.activePhase === 'round_start') { this.startRound(this.state.round.roundNumber, this.state, this.state.round.startingSeat ?? 1); continue; }
@@ -5897,7 +5906,7 @@ export class MatchSession {
 
   private startNextRound(): boolean {
     const round = this.state.round.roundNumber;
-    if (round >= 11 || this.standardOutcome() ||
+    if (round >= 11 || this.standardOutcome() || this.hasPendingInteraction(this.state) ||
       !this.logs.some(entry => entry.type === 'standard_round_end_resolved' && entry.round === round)) return false;
     const active = this.state.players.filter(player => player.status === 'active').sort((a, b) => a.seat - b.seat);
     const oldStarter = this.state.round.startingSeat ?? 1;
@@ -7469,6 +7478,7 @@ export class MatchSession {
     }
     state.roundVpCredits=[];
     initializeAbilityRuntime(state, pack, { seed: this.seed });
+    initializeRaniSituationPool(state);
     armOpeningDeckMembership(state);
     initializeActionTurns(state);
     processAbilityEvent(state, { id: 'match-session-game-start', type: 'game_start' });
@@ -7528,7 +7538,7 @@ export class MatchSession {
   }
 
   private recordEventPlacement(targetState: GameState, eventCardId: string, locationId: LocationId,
-    visibility: 'public' | 'hidden', placementIndex?: number, extraSituationId?: string, borrowedId?:string): void {
+    visibility: 'public' | 'hidden', placementIndex?: number, extraSituationId?: string, borrowedId?:string,raniSelection?:{id:string;chaldeasRevealId?:string}): void {
     const isRuin = !!civilizationRuin(eventCardId);
     const placement = isRuin
       ? {
@@ -7563,7 +7573,8 @@ export class MatchSession {
     const historicalSameDefinitionHidden = visibility === 'public' && targetState.eventPlacements.some(other =>
       other !== placement && other.eventCardId === eventCardId && other.visibility.scope !== 'public');
     if (placementIndex === undefined) this.record('event_placed', `${locationId}:${eventCardId}`, { placement: recordedPlacement,
-      historicalSameDefinitionHidden, ...(visibility==='public' && extraSituationId ? {extraSituationId} : {}) }, targetState);
+      historicalSameDefinitionHidden, ...(visibility==='public' && extraSituationId ? {extraSituationId} : {}),
+      ...(raniSelection?{raniSelectionId:raniSelection.id,...(raniSelection.chaldeasRevealId?{raniChaldeasRevealId:raniSelection.chaldeasRevealId}:{})}:{}) }, targetState);
     else this.record('event_revealed', 'shinto action start reveal', {
       locationId, count: 1, placement: recordedPlacement, historicalSameDefinitionHidden,
     }, targetState);
@@ -8219,6 +8230,7 @@ export class MatchSession {
       const original = round <= 8 ? targetState.situationDeck?.shift() :
         alienClimaxAtRound(targetState,round,situationById) ?? climaxSituations[round - 9]?.id;
       if (original && round <= 8 && this.openMatchReveal(targetState, original, { kind: 'situation' })) return;
+      if(original && offerRaniSituation(targetState, original)) return;
       const situation = situationById.get(original ?? '') ?? nonClimaxSituations[0]!;
       this.applySituation(targetState, situation);
       this.applySituationModeState(targetState, situation);
@@ -8226,13 +8238,20 @@ export class MatchSession {
       if (this.hasPendingInteraction(targetState)) return;
       const pending = matchReveal(targetState);
       if (pending?.kind === 'situation') {
+        if(offerRaniSituation(targetState,pending.chosenId)){delete modeStateOf(targetState).matchReveal;return;}
         const situation = situationById.get(pending.chosenId)!;
         this.applySituation(targetState, situation);
         this.applySituationModeState(targetState, situation);
+      } else if (!targetState.currentSituationCardId && resolvedRaniSituation(targetState)) {
+        const situation=situationById.get(resolvedRaniSituation(targetState)!)!;
+        this.record('rani_situation_burned','rani astrology burns and replaces one situation',{count:1},targetState);
+        this.applySituation(targetState,situation);this.applySituationModeState(targetState,situation);
       } else if (pending?.kind === 'event') {
         const prior = fullRoundEventSchedule(targetState)[opening.nextEvent - 1];
+        const raniDraw=resolvedRaniEvent(targetState,opening.nextEvent-1);
         this.recordEventPlacement(targetState, pending.chosenId, pending.locationId, 'public', undefined,
-          prior?.locationId===pending.locationId ? prior.extraSituationId : undefined,borrowedInTransit(targetState,pending.eventId));
+          prior?.locationId===pending.locationId ? prior.extraSituationId : undefined,borrowedInTransit(targetState,pending.eventId),
+          raniDraw?{id:raniDraw.selectionId,...(pending.chosenId!==pending.originalId?{chaldeasRevealId:pending.eventId}:{})}:undefined);
         setBorrowedInTransit(targetState,pending.eventId);
       }
       delete modeStateOf(targetState).matchReveal;
@@ -8264,15 +8283,24 @@ export class MatchSession {
         }
         continue;
       }
+      const raniDraw = event.dedicatedLostbelt ? undefined : resolvedRaniEvent(targetState,opening.nextEvent-1);
+      if(!event.dedicatedLostbelt&&!raniDraw&&offerRaniEvent(targetState,opening.nextEvent-1,event.locationId,event.visibility)){
+        opening.nextEvent--;
+        return;
+      }
       if (event.visibility === 'hidden') {
-        this.placeEvent(targetState, event.locationId, 'hidden');
+        if(raniDraw){
+          this.record('event_drawn',raniDraw.eventCardId,{remaining:targetState.eventDeck?.length??0,raniSelectionId:raniDraw.selectionId,...(raniDraw.ruleInstanceId?{raniRuleInstanceId:raniDraw.ruleInstanceId}:{})},targetState);
+          this.recordEventPlacement(targetState,raniDraw.eventCardId,event.locationId,'hidden',undefined,event.extraSituationId,raniDraw.ruleInstanceId,{id:raniDraw.selectionId});
+        }else this.placeEvent(targetState, event.locationId, 'hidden');
         continue;
       }
       const dedicated = event.dedicatedLostbelt ? drawLostbeltEvent(targetState) : undefined;
-      const draw:PhysicalDeckEvent|undefined = event.dedicatedLostbelt ? (dedicated?{eventCardId:dedicated}:undefined) : this.drawEventCard(targetState);
+      const draw:PhysicalDeckEvent|undefined = event.dedicatedLostbelt ? (dedicated?{eventCardId:dedicated}:undefined) : raniDraw??this.drawEventCard(targetState);
+      if(raniDraw)this.record('event_drawn',raniDraw.eventCardId,{remaining:targetState.eventDeck?.length??0,raniSelectionId:raniDraw.selectionId,...(raniDraw.ruleInstanceId?{raniRuleInstanceId:raniDraw.ruleInstanceId}:{})},targetState);
       if (!draw) continue;
       if (!event.dedicatedLostbelt && this.openMatchReveal(targetState, draw.eventCardId, { kind: 'event', locationId: event.locationId },draw.ruleInstanceId)) return;
-      this.recordEventPlacement(targetState, draw.eventCardId, event.locationId, 'public', undefined, event.extraSituationId, draw.ruleInstanceId);
+      this.recordEventPlacement(targetState, draw.eventCardId, event.locationId, 'public', undefined, event.extraSituationId, draw.ruleInstanceId,raniDraw?{id:raniDraw.selectionId}:undefined);
       if (this.hasPendingInteraction(targetState)) return;
     }
     while (!this.hasPendingInteraction(targetState)) {
@@ -9420,7 +9448,7 @@ export class MatchSession {
         count: (s.currentSituationCardId ? 1 : 0) + (s.extraActiveSituationCardIds?.length ?? 0),
         status: s.currentSituationCardId || s.extraActiveSituationCardIds?.length ? 'enabled' : 'empty' },
       { id: 'situation_discard', label: '局势弃牌/烧毁',
-        cardIds: (s.situationDiscardPile ?? []).filter(id => !s.burnedSituationCardIds?.includes(id)),
+        cardIds: (s.situationDiscardPile ?? []).filter(id => !s.burnedSituationCardIds?.includes(id)||(raniAstrologySource(s,false)?.owner.id===playerId&&raniSituationPool(s)?.includes(id))),
         count: s.situationDiscardPile?.length ?? 0, status: s.situationDiscardPile?.length ? 'enabled' : 'empty' },
       zone(s, 'generated_cards', '生成牌', (card) => card.zone === 'generated' || (card.zone === 'looked_cards' && card.ownerPlayerId === playerId)),
       { ...zone(s, 'independent_deck', '独立牌堆', (card) => card.ownerPlayerId === playerId && card.zone === 'independent_deck'), cardIds: [] },
@@ -9721,8 +9749,14 @@ export class MatchSession {
       });
     }
     if (rescuedPlayerId) settleFouRescue(this.state,result.eliminatedPlayerIds);
+    settleRaniEliminationBatch(this.state,result.eliminatedPlayerIds,eliminatedPlayerIds,(actor,amount,sourceCardId,abilityId,triggerEventId)=>{
+      const owner=this.state.players.find(p=>p.id===actor)!;
+      commitObservedAbilityVictoryPoints(this.state,{playerId:actor,controllerId:actor,after:owner.vp+amount,requestedDelta:amount,emitZero:true,sourceCardId,abilityId,triggerEventId});
+    });
     this.publishAutomaticEvents(this.state,'elimination',eventStart);
-    this.record('standard_round_end_resolved', `standard-end:${round}`, {...result,eliminatedPlayerIds,automaticReceipts:eliminated});
+    const raniRoundFourRequired=round===4&&!result.outcome&&!!raniAstrologySource(this.state);
+    this.record('standard_round_end_resolved', `standard-end:${round}`, {...result,eliminatedPlayerIds,...(raniAstrologySource(this.state,false)?{raniPlannedEliminationIds:result.eliminatedPlayerIds,...(round===4?{raniRoundFourPredictionRequired:raniRoundFourRequired}:{})}:{}),automaticReceipts:eliminated});
+    if(raniRoundFourRequired) beginRaniPredictions(this.state,'rani-round-four:'+round,'round-four');
     if (runtime) runtime.revision++;
     if (result.outcome) this.ensureFinalScoring();
   }
@@ -9956,6 +9990,7 @@ export function restoreMatchSession(
       !isRestoreDeferredBattleProvenance(snapshot.state, snapshot.battleHistory, snapshot.logs)) {
     throw new Error('Invalid MatchSession snapshot container');
   }
+  if(!validRaniSessionHistory(snapshot.state,snapshot.logs,shuffle(nonClimaxSituations.map(s=>s.id),snapshot.seed^0x51545541).slice(0,2)))throw new Error('Invalid native Rani settlement or setup history');
   const trustedDeferredContext = snapshot.deferredRuntimeStateSeal
     ? trustedDeferredRestoreContextByMac.get(snapshot.deferredRuntimeStateSeal.mac)
     : undefined;
