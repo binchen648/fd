@@ -15118,7 +15118,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if(incomingIds.length){
         const incoming=card(s,incomingIds[0]!),outgoing=card(s,ownIds[0]!),zone=outgoing.zone;
         const originalOwner=outgoing.ownerPlayerId,active=isActiveCardSource(s,outgoing.instanceId),
-          down=physicalCardFaceStateMatches(s,outgoing.instanceId,true);
+          down=zone==='attack_area'&&physicalCardFaceStateMatches(s,outgoing.instanceId,true);
         const i=s.cards.indexOf(incoming),j=s.cards.indexOf(outgoing);
         if(moveCard(s,outgoing.instanceId,'discard',ctx)!==1)reject('resolution_failed','Communion departure failed');
         outgoing.ownerPlayerId=op;outgoing.controllerPlayerId=op;outgoing.visibility={scope:'owner_only',ownerPlayerId:op};
@@ -15135,7 +15135,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           // The incoming physical entity takes the outgoing attack's exact table order.
           s.cards[i]=outgoing;s.cards[j]=incoming;
         }
-        exchangeDetails={incoming:incoming.instanceId,outgoing:outgoing.instanceId,originalOwner,zone,active:String(active),faceDown:String(down)};
+        exchangeDetails={incoming:incoming.instanceId,outgoing:outgoing.instanceId,originalOwner,zone,active:String(active),priorOrientation:down?'dark':'face_up'};
       }
       const done:SafeEvent={type:'tohno_communion_finished',playerId:actor,sourceCardId:src.instanceId,abilityId:a.id,resultId:sample.resultId!,roundNumber:s.round.roundNumber,
         details:{attempt:String(nativeRoundAttempt(s)),opponent:op,exchanged:String(incomingIds.length===1),...exchangeDetails}};

@@ -344,11 +344,12 @@ describe('FD asset registry', () => {
   it('projects Medea when one reference servant is replaced in the seven-seat roster', () => {
     // Preserve the 799d prior successful seven-seat pairing; the printed 12-card
     // servant deck is not the independent master's legal opening additions.
-    const session = afterKiritsuguSetup(createMatchSession({
+    const session = createMatchSession({
       humanPlayerId: 'p1', seed: 20261128, preserveRosterOrder: true, randomizeInitialSeats: false,
       startingMasterIds: ['master.roche','master.akasha','master.fujino','master.ciel','master.artoira','master.sion','master.chaos'],
       startingServantIds: ['servant.tomoe','servant.artoriac','servant.kintoki','servant.ereshkigal','servant.artoria-alt','servant.medea','servant.drake'],
-    }));
+    });
+    finishOpening(session);
     session.runUntilHumanInputOrRoundEnd();
     const pairing = session.pairings.find((candidate) => candidate.servant.id === 'servant.medea');
 
@@ -364,11 +365,12 @@ describe('FD asset registry', () => {
   it('projects Jeanne when one reference servant is replaced in the seven-seat roster', () => {
     // Preserve the 799d prior successful seven-seat pairing; the printed 12-card
     // servant deck is not the independent master's legal opening additions.
-    const session = afterKiritsuguSetup(createMatchSession({
+    const session = createMatchSession({
       humanPlayerId: 'p1', seed: 20261128, preserveRosterOrder: true, randomizeInitialSeats: false,
       startingMasterIds: ['master.roche','master.akasha','master.fujino','master.ciel','master.artoira','master.sion','master.chaos'],
       startingServantIds: ['servant.tomoe','servant.artoriac','servant.kintoki','servant.ereshkigal','servant.artoria-alt','servant.jeanne','servant.drake'],
-    }));
+    });
+    finishOpening(session);
     session.runUntilHumanInputOrRoundEnd();
     const pairing = session.pairings.find((candidate) => candidate.servant.id === 'servant.jeanne');
 

@@ -353,38 +353,6 @@
   },
   {
     "file": "apps/client/src/state/fd-asset-registry.test.ts",
-    "scope": "FD asset registry / projects Jeanne when one reference servant is replaced in the seven-seat roster / session",
-    "category": "partial-opening",
-    "expression": "afterKiritsuguSetup ( createMatchSession ( { humanPlayerId : 'p1' , startingServantIds , seed : 20261128 } ) )",
-    "count": 1,
-    "baselineLine": 354
-  },
-  {
-    "file": "apps/client/src/state/fd-asset-registry.test.ts",
-    "scope": "FD asset registry / projects Jeanne when one reference servant is replaced in the seven-seat roster / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { humanPlayerId : 'p1' , startingServantIds , seed : 20261128 } )",
-    "count": 1,
-    "baselineLine": 354
-  },
-  {
-    "file": "apps/client/src/state/fd-asset-registry.test.ts",
-    "scope": "FD asset registry / projects Medea when one reference servant is replaced in the seven-seat roster / session",
-    "category": "partial-opening",
-    "expression": "afterKiritsuguSetup ( createMatchSession ( { humanPlayerId : 'p1' , startingServantIds , seed : 20261128 } ) )",
-    "count": 1,
-    "baselineLine": 338
-  },
-  {
-    "file": "apps/client/src/state/fd-asset-registry.test.ts",
-    "scope": "FD asset registry / projects Medea when one reference servant is replaced in the seven-seat roster / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { humanPlayerId : 'p1' , startingServantIds , seed : 20261128 } )",
-    "count": 1,
-    "baselineLine": 338
-  },
-  {
-    "file": "apps/client/src/state/fd-asset-registry.test.ts",
     "scope": "FD asset registry / shows backend target-window notes in inspectable skill descriptions / session",
     "category": "partial-opening",
     "expression": "afterKiritsuguSetup ( createMatchSession ( { humanPlayerId : 'p1' , startingServantIds : [ ... approvedAuthoringServantIds ] } ) )",

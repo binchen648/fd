@@ -151,11 +151,20 @@ function validTohnoCommunionHistory(s:GameState):boolean{
    if(!sample||done.has(id)||sample.playerId!==actor||sample.sourceCardId!==e.sourceCardId||sample.roundNumber!==e.roundNumber||
       sample.details?.opponent!==op||sample.details.attempt!==e.details?.attempt)return false;
    if(e.details?.exchanged==='true'){
-     const {incoming,outgoing,zone,originalOwner,active,faceDown}=e.details;
+     const {incoming,outgoing,zone,originalOwner,active,priorOrientation}=e.details;
      if(!incoming||!outgoing||incoming===outgoing||!originalOwner||!s.players.some(p=>p.id===originalOwner)||
-        !['hand','attack_area'].includes(zone??'')||!['true','false'].includes(active??'')||!['true','false'].includes(faceDown??'')||
+        !['hand','attack_area'].includes(zone??'')||!['true','false'].includes(active??'')||!['dark','face_up'].includes(priorOrientation??'')||
+        priorOrientation==='dark'&&active!=='false'||zone==='hand'&&(priorOrientation!=='face_up'||active!=='false')||
         !sample.revealedCards?.some(c=>c.instanceId===incoming&&r.pack.cards[c.definitionId]?.cardType==='basic_attack')||
         !s.cards.some(c=>c.instanceId===outgoing&&r.pack.cards[c.definitionId]?.cardType==='basic_attack'))return false;
+     // The original actual move's audience encodes the incoming physical orientation.
+     // This is a historical movement receipt, not a live card-state predicate.
+     if(zone==='attack_area'){
+       const between=r.events.slice(r.events.indexOf(sample)+1,r.events.indexOf(e));
+       const moves=between.filter(row=>row.type==='visual_card_transition_committed'&&row.sourceCardId===e.sourceCardId&&
+         row.abilityId===TOHNO_COMMUNION&&row.cardInstanceId===incoming&&row.fromZone==='discard'&&row.toZone==='attack_area');
+       if(moves.length!==1||moves[0]?.visibility!==(priorOrientation==='dark'?actor:'public'))return false;
+     }
    }else if(e.details?.exchanged!=='false')return false;
    done.add(id);
   }

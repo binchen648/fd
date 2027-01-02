@@ -76,7 +76,7 @@ it.each(['original','empty','demon','serpent'] as const)('native Invasion is an 
  expect(s.players.find(q=>q.id===actor)!.mana).toBe(mana-1);
 },20000);
 
-function readyCommunion(demon=false){
+function readyCommunion(demon=false,darkBasic=false){
  const f=fixture(),{m,s,p,actor,invasion}=f;
  if(demon){
    p.vp=0;for(const q of s.players)q.locationId=q.id===actor?'recon':'miyama_town';
@@ -88,7 +88,7 @@ function readyCommunion(demon=false){
  advanceAbilityPhase(s,'action',s.round.roundNumber);s.round.startingSeat=1;s.round.prioritySeat=1;initializeActionTurns(s);
  dispatch(m,actor,{type:'skip_normal_move'});
  const basic=s.cards.filter(c=>c.ownerPlayerId===actor&&['hand','deck'].includes(c.zone)&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack'&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardFace.cost===0).slice(0,2);
- for(const c of basic){c.zone='hand';c.visibility={scope:'owner_only',ownerPlayerId:actor};dispatch(m,actor,{type:'stage_attack_card',cardInstanceId:c.instanceId});}
+ for(const [i,c] of basic.entries()){c.zone='hand';c.visibility={scope:'owner_only',ownerPlayerId:actor};dispatch(m,actor,{type:'stage_attack_card',cardInstanceId:c.instanceId,...(darkBasic&&i===0?{faceDown:true}:{})});}
  dispatch(m,actor,{type:'stage_attack_card',cardInstanceId:invasion.instanceId});
  dispatch(m,actor,{type:'confirm_staged_attack'});
  advanceAbilityPhase(s,'battle',s.round.roundNumber);s.round.prioritySeat=1;
@@ -264,5 +264,27 @@ it('Communion publishes only actual sampled physical cards and a redacted exchan
    if(viewers[i]!==actor){
       expect(logs.some(l=>JSON.stringify(l.payload?.command??{}).includes(own.instanceId))).toBe(false);
    }
+ }
+},20000);
+
+it('real dark basic exchange keeps the incoming physical card dark, and rejects forged historical orientation',()=>{
+ const {m,s,actor,invasion}=readyCommunion(false,true);
+ const outgoing=s.cards.find(c=>c.ownerPlayerId===actor&&c.zone==='attack_area'&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack'&&s.abilityRuntime!.cardState[c.instanceId]?.faceDown)!;
+ expect(outgoing).toBeDefined();
+ const incoming=s.cards.find(c=>c.ownerPlayerId==='p2'&&c.zone==='deck'&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack')!;
+ incoming.zone='discard';incoming.visibility={scope:'public'};
+ activate(m,actor,invasion.instanceId,'shiki-tohno.communion');choose(m,actor,['p2']);choose(m,actor,[incoming.instanceId]);choose(m,actor,[outgoing.instanceId]);
+ const physical=s.cards.find(c=>c.instanceId===incoming.instanceId)!;
+ expect(physical).toMatchObject({zone:'attack_area',ownerPlayerId:actor,visibility:{scope:'owner_only',ownerPlayerId:actor}});
+ expect(s.abilityRuntime!.cardState[physical.instanceId]).toMatchObject({active:false,faceDown:true});
+ const receipt=s.abilityRuntime!.events.find(e=>e.type==='tohno_communion_finished')!;
+ expect(receipt.details?.priorOrientation).toBe('dark');
+ expect(validTohnoHistory(restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession()))).state)).toBe(true);
+ for(const value of [undefined,'face_up','invalid']){
+   const bad=structuredClone(s),row=bad.abilityRuntime!.events.find(e=>e.type==='tohno_communion_finished')!;
+   const old='tohno-communion:'+JSON.stringify(row);
+   if(value===undefined)delete row.details!.priorOrientation;else row.details!.priorOrientation=value;
+   bad.abilityRuntime!.processedEvents=bad.abilityRuntime!.processedEvents.map(k=>k===old?'tohno-communion:'+JSON.stringify(row):k);
+   expect(validTohnoHistory(bad)).toBe(false);
  }
 },20000);
