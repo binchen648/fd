@@ -29,6 +29,7 @@ import { PUBLIC_TOOL_TARGET, publicToolDecisionStage } from './ability/tokiomi-p
 import { armOpeningDeckMembership, finalizeOpeningDeckMembership, isOpeningDeckMembershipShape, validateOpeningDeckMembership,nativeStarterDeckMemberId } from './ability/opening-deck-members';
 import {observeCielRoundVpCredits} from './ability/ciel-doctrine';
 import { requireJinakoNativeOpeningComposition } from './ability/jinako-opening-power';
+import { SHIKI_MASTER, SHIKI_FLASH_STOCK, SHIKI_OPENING, shikiStockInstanceId } from './ability/shiki-nanaya-native';
 import { validatePlayerHabitProfile } from './ai/telemetry-types';
 import {DISPUTE_OPEN,DISPUTE_DONE,DISPUTE_PARENT_MOVE,isDisputePrivateChoice,validParticipantDisputeState} from './ability/participant-dispute';
 import {planMasterDeckBonusDraw,bonusDrawFact,DRAW_BONUS_FACT,DRAW_CALLBACK_FACT,provenMasterDeckDrawBonus,ordinaryDrawStepFact} from './ability/master-deck-draw-bonus';
@@ -3811,7 +3812,7 @@ function withReplayPack(state: GameState, pack: ReplayPack | null): GameState {
 }
 
 function isKnownMandatoryOpeningChoice(state:GameState): boolean {
-  const d=state.abilityRuntime?.pendingDecision;return d?.context.event?.type==='game_start' && ['magus-killer.setup','sion.s1.training','goredolf.opening'].includes(d.context.abilityId);
+  const d=state.abilityRuntime?.pendingDecision;return d?.context.event?.type==='game_start' && ['magus-killer.setup','sion.s1.training','goredolf.opening',SHIKI_OPENING].includes(d.context.abilityId);
 }
 function pendingMandatoryOpeningChoice(state: GameState) {
   const decision = state.abilityRuntime?.pendingDecision;
@@ -7415,6 +7416,13 @@ export class MatchSession {
              card.cardType!=='master_skill'||card.initialPlacement!=='outside_game'))
             throw new Error('Invalid starting Alien God apostle registration');
           const reinesStock = character===pairing.master && pairing.master.id==='master.reines' && ['master.reines.skill.trimmau-slash','master.reines.skill.trimmau-confession','master.reines.skill.trimmau-wings'].includes(card.id);
+          const shikiStock=character===pairing.master && pairing.master.id===SHIKI_MASTER && SHIKI_FLASH_STOCK.some(id=>id===card.id);
+          if(shikiStock){
+            if(card.cardType!=='master_deck_card'||card.ownerId!==SHIKI_MASTER||card.initialZone!==undefined)throw new Error('Invalid Shiki stock definition');
+            for(let copy=1;copy<=3;copy++)state.cards.push({instanceId:shikiStockInstanceId(pairing.playerId,card.id,copy),definitionId:card.id,
+              ownerPlayerId:pairing.playerId,controllerPlayerId:pairing.playerId,zone:'outside_game',visibility:visibleScope('outside_game',pairing.playerId)});
+            continue;
+          }
           const kariyaStock = character===pairing.master && pairing.master.id==='master.kariya' && ['master.kariya.skill.s3','master.kariya.skill.s4'].includes(card.id);
           const arcueidStock = character===pairing.master && pairing.master.id==='master.arcueid' && ['master.arcueid.skill.s2','master.arcueid.skill.s3'].includes(card.id);
           const zoneName = openingApostle ? 'skill' : reinesStock||kariyaStock||arcueidStock ? 'outside_game' : card.initialZone;

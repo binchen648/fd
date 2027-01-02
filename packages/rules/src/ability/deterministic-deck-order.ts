@@ -32,3 +32,16 @@ export function shuffleOwnedDeckDeterministically(
     state.cards[physicalIndex] = deck[deckIndex]!;
   });
 }
+
+/** Reorder exactly one current owned/controlled deck prefix without changing
+ * other cards, drawing, revealing, or advancing the RNG. The caller supplies
+ * the current proven physical prefix and a permutation of those same ids. */
+export function reorderOwnedDeckPrefix(state:GameState,ownerPlayerId:string,current:readonly string[],ordered:readonly string[]):boolean {
+  if(current.length!==ordered.length||new Set(current).size!==current.length||new Set(ordered).size!==ordered.length||
+    ordered.some(id=>!current.includes(id)))return false;
+  const indexes=state.cards.flatMap((c,i)=>c.ownerPlayerId===ownerPlayerId&&c.controllerPlayerId===ownerPlayerId&&c.zone==='deck'?[i]:[]).slice(0,current.length);
+  if(indexes.length!==current.length||indexes.some((i,j)=>state.cards[i]?.instanceId!==current[j]))return false;
+  const byId=new Map(indexes.map(i=>[state.cards[i]!.instanceId,state.cards[i]!]));
+  indexes.forEach((i,j)=>{state.cards[i]=byId.get(ordered[j]!)!;});
+  return true;
+}

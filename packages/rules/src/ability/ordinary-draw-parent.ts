@@ -2,6 +2,7 @@ import {arcueidDrawParent} from './arcueid-abilities';
 import {JULIUS_AGING} from './julius-aging-contract';
 import {juliusAgingDrawParent} from './julius-aging';
 import {PARVATI_DRAW,validParvatiDrawParent} from './parvati-draw';
+import {SHIKI_DRAW,validShikiDrawParent} from './shiki-nanaya-native';
 import { isCurrentNativeRoundAttemptEvent, isHistoricalNativeRoundAttemptEvent } from './round-attempt-event';
 import {isScheduledBattleEntryDraw,provenScheduledBattleEntryDraw} from './scheduled-battle-entry-draw';
 import {bajiRegularDrawKey,bajiActivationKey,isBajiRegularDrawAbility} from './baji-regular-draw';
@@ -69,6 +70,7 @@ function retiredMelusineDrawSource(s:GameState,owner:string,sourceId:string,befo
 /** Check the actual committed source and its exact authored draw suffix. */
 export function ordinaryDisputeParent(s:GameState,ctx:EffectContext,suffix:RuleNode[],claim:OrdinaryDrawChain,round:number,historical=false,phaseAtUse?:string,historicalSettledIndex?:number):boolean{
  const r=s.abilityRuntime,p=s.players.find(p=>p.id===ctx.controllerId),src=s.cards.find(c=>c.instanceId===ctx.sourceCardId),defs=r?.pack.cards as Record<string,ExecutableCardDefinition>|undefined;
+ if(ctx.abilityId===SHIKI_DRAW)return claim.baseRequested===1&&claim.operation===undefined&&claim.drawingPlayerId===undefined&&claim.parentTransactionId===undefined&&validShikiDrawParent(s,ctx,suffix,round,historical,phaseAtUse);
  if(claim.operation==='arcueid_fantasy_draw')return claim.baseRequested===1&&!suffix.length&&!ctx.event&&!ctx.branchTrace&&!ctx.bindings&&!Object.keys(ctx.variables).length&&!Object.keys(ctx.selections).length&&(historical?phaseAtUse:s.round.activePhase)==='battle'&&arcueidDrawParent(s,ctx.controllerId,ctx.sourceCardId,ctx.abilityId,claim.drawingPlayerId,claim.parentTransactionId,historical?round:undefined);
  if(ctx.abilityId===PARVATI_DRAW)return claim.baseRequested===1&&claim.operation===undefined&&claim.drawingPlayerId===undefined&&claim.parentTransactionId===undefined&&validParvatiDrawParent(s,ctx,suffix,round,historical,phaseAtUse);
   if(ctx.eventSource){
