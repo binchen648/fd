@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "status": "reference-only",
+  "scope": "Original Kadoc Russia event group, independent of U-Olga Alien God dedicated Lostbelt pile. Not in ordinary starting event sets. Actual approved Kadoc grants 4/2/2 to eventOutsideGame. Swapped-in Russia cards use ordinary discard/recycle; replaced ordinary cards enter outside game.",
+  "masterId": "master.kadoc",
+  "sourcePageSha256": "3cdd0ce2f638a51b6a80bbb22ba934ccd4d75ba65389a51f975229040fd03a13",
+  "events": [
+    {
+      "id": "event.russia.frozen_land",
+      "copies": 4,
+      "printedReward": 1,
+      "source": {
+        "htmPath": "chm-extract/俄罗斯异闻带.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/events/russia/frozen_land.png",
+        "imageIndex": 0,
+        "imageSha256": "1d222410fa73fb2fe7055caee2543a1693cbb87f29dbd2e940485caf86bf462f",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "event.russia.survival_of_fittest",
+      "copies": 2,
+      "printedReward": 3,
+      "source": {
+        "htmPath": "chm-extract/俄罗斯异闻带.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/events/russia/survival_of_fittest.png",
+        "imageIndex": 1,
+        "imageSha256": "6363c7e19d6e8352177c347ec575bc442fdf4a0401a2413a6af63f9aa606f3b6",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "event.russia.imperial_edict",
+      "copies": 2,
+      "printedReward": 5,
+      "source": {
+        "htmPath": "chm-extract/俄罗斯异闻带.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/events/russia/imperial_edict.png",
+        "imageIndex": 2,
+        "imageSha256": "b5298137adae8e0053e181dae724db1336c2a758d651e8cf610da2392af24651",
+        "reviewedAgainstImage": true
+      }
+    }
+  ]
+}

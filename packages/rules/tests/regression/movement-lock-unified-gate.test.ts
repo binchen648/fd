@@ -174,8 +174,8 @@ describe('Unified movement-lock gate (Ramesses Temple, Kitsy Land, and co-source
 
     for (const [label, pattern] of [
       ['canMoveEncounteredOpponent', /function canMoveEncounteredOpponent\([\s\S]*?\n\}/],
-      ["case 'exchange_if_higher_current_power'", /case 'exchange_if_higher_current_power':[\s\S]*?if\(plan\.kind!=='exchange'\)return;/],
-      ["case 'move_player'", /case 'move_player':[\s\S]*?reject\('movement_locked'/],
+      ["case 'exchange_if_higher_current_power'", /case 'exchange_if_higher_current_power':(?:(?!\n    case |\n    default:)[\s\S])*?if\(plan\.kind!=='exchange'\) (?:\{)/],
+      ["case 'move_player'", /case 'move_player':(?:(?!\n    case |\n    default:)[\s\S])*?reject\('movement_locked', 'An event or card modifier forbids movement along this edge'\);/],
     ] as const) {
       const block = src.match(pattern)?.[0] ?? '';
       expect(

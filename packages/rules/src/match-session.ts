@@ -1,3 +1,4 @@
+import {kadocRussiaBattleLosses,publicKadocReceipt,KADOC_EXPAND_TARGET,KADOC_QUICK_TARGET} from './ability/kadoc-native';
 import {ARCUEID_DRAWN} from './ability/arcueid-abilities';
 import { initializeRaniSituationPool, offerRaniSituation, resolvedRaniSituation, RANI_SITUATION_TARGET, validRaniSituationDecision, RANI_PREDICTION_TARGET, beginRaniPredictions, settleRaniEliminationBatch, raniSituationPool, raniAstrologySource, RANI_EVENT_TARGET, offerRaniEvent, resolvedRaniEvent, validRaniEventDecision, raniEventOfferMatchesSlot, validRaniHistoryForRestore, validRaniSessionHistory } from './ability/rani-native';
 import {isReinesNamedPhysical} from './ability/reines-abilities';
@@ -42,6 +43,8 @@ import {
 import { settleReturnSilenceAtOwnerSeat } from './ability/interpreter';
 import { committedGoredolfResolve } from './ability/goredolf-round-commitment';
 import { projectOwnerAscensionPreview, type OwnerAscensionPreview } from './ability/master-ascension-unlock-capability';
+import {initializeKadocRussiaPool} from './ability/kadoc-native';
+import {KADOC_OPEN} from './ability/kadoc-contract';
 import { borrowedInTransit, isBorrowedEvent, setBorrowedInTransit, splicePhysicalEventDeck, writePhysicalEventDeck, type PhysicalDeckEvent } from './ability/borrowed-event-identity';
 import { applyShinjiGrailVpGain } from './ability/shinji-grail-core';
 import { publicEventSource } from './projection/public-event-source';
@@ -3837,7 +3840,7 @@ function withReplayPack(state: GameState, pack: ReplayPack | null): GameState {
 }
 
 function isKnownMandatoryOpeningChoice(state:GameState): boolean {
-  const d=state.abilityRuntime?.pendingDecision;return d?.context.event?.type==='game_start' && ['magus-killer.setup','sion.s1.training','goredolf.opening',SHIKI_OPENING].includes(d.context.abilityId);
+  const d=state.abilityRuntime?.pendingDecision;return d?.context.event?.type==='game_start' && ['magus-killer.setup','sion.s1.training','goredolf.opening',SHIKI_OPENING,KADOC_OPEN].includes(d.context.abilityId);
 }
 function pendingMandatoryOpeningChoice(state: GameState) {
   const decision = state.abilityRuntime?.pendingDecision;
@@ -4748,7 +4751,7 @@ export class MatchSession {
     const primaryAliceChoice = command.type === 'choose_target' && owningDecision?.target.id === 'alice_primary_battlefield';
     const privateFieldSelection = command.type === 'choose_target' && (primaryAliceChoice || isPrivateTableFieldChoice(owningDecision)||isDisputePrivateChoice(this.state,owningDecision));
     const privateInteractionMutation = privateFieldSelection || command.type === 'choose_target' &&
-      (openingDeckReplacement !== undefined || [RANI_SITUATION_TARGET,RANI_PREDICTION_TARGET,RANI_EVENT_TARGET].includes(String(owningDecision?.target.id??'')) || owningDecision?.interaction?.visibility === 'owner_only' || owningDecision?.target.id === NITO_RESTORE_TARGET || owningDecision?.target.id === 'sakura-corrosion-inherit' ||
+      (openingDeckReplacement !== undefined || [RANI_SITUATION_TARGET,RANI_PREDICTION_TARGET,RANI_EVENT_TARGET,KADOC_EXPAND_TARGET,KADOC_QUICK_TARGET].includes(String(owningDecision?.target.id??'')) || owningDecision?.interaction?.visibility === 'owner_only' || owningDecision?.target.id === NITO_RESTORE_TARGET || owningDecision?.target.id === 'sakura-corrosion-inherit' ||
        owningDecision?.target.id === 'tohno_exchange' && owningDecision.context.abilityId===TOHNO_COMMUNION ||
        (owningDecision?.target.visibility === 'private_to_controller' &&
          owningDecision.remainingEffects.some(effect => effect.type === 'bind_private_round_player')) ||
@@ -6643,7 +6646,7 @@ export class MatchSession {
       e.type !== 'visual_card_transition_committed' && e.type !== 'master_ascension_used' &&
       e.type !== 'opponent_skill_turned_face_down' && e.type !== 'opponent_category_banned' &&
       e.type !== 'whiteout_event_offered' && e.type !== 'carmilla_torture_combat_blocked' &&
-      !(e.type === 'victory_points_committed' && e.visibility !== undefined && e.visibility !== 'public')).map(projectTohnoPublicEvent);
+      !(e.type === 'victory_points_committed' && e.visibility !== undefined && e.visibility !== 'public')).flatMap(e=>{const safe=publicKadocReceipt(e);return safe?[safe]:[];}).map(projectTohnoPublicEvent);
   }
 
   /** Publish only committed private receipts; never infer from view changes. */
@@ -7519,6 +7522,7 @@ export class MatchSession {
     state.roundVpCredits=[];
     initializeAbilityRuntime(state, pack, { seed: this.seed });
     initializeRaniSituationPool(state);
+    initializeKadocRussiaPool(state);
     armOpeningDeckMembership(state);
     initializeActionTurns(state);
     processAbilityEvent(state, { id: 'match-session-game-start', type: 'game_start' });
@@ -9351,6 +9355,22 @@ export class MatchSession {
           const receipt=automaticResource('battle',{kind:'event',id:source.ruleInstanceId,name:PERMAFROST_EMPIRE.name,
             abilityId:'lostbelt.permafrost.battle-end'},playerId,'vp',vp.before,vp.after);
           if (eventSource && receipt) receipts.push({...receipt,eventSource:{...eventSource,name:PERMAFROST_EMPIRE.name}});
+        }
+      }
+      for(const source of this.state.eventPlacements){
+        if(!source.ruleInstanceId)continue;
+        const rows=kadocRussiaBattleLosses(this.state,source);
+        if(!rows.length)continue;
+        const key='russia.battle-completed:'+source.ruleInstanceId;
+        if(permafrostRuntime.abilityUsage[key]===this.state.round.roundNumber)continue;
+        permafrostRuntime.abilityUsage[key]=this.state.round.roundNumber;
+        for(const row of rows){
+          const p=this.state.players.find(p=>p.id===row.playerId)!;
+          const abilityId=source.eventCardId+'.battle-loss';
+          const vp=commitVictoryPoints(this.state,{playerId:p.id,after:Math.max(0,p.vp-row.amount),semantic:'rule',sourceCardId:source.ruleInstanceId,abilityId,requestedDelta:-row.amount,battlefieldId:source.locationId});
+          const eventSource=publicEventSource(this.state,source);
+          const receipt=automaticResource('battle',{kind:'event',id:source.ruleInstanceId,name:eventSource?.name??source.eventCardId,abilityId},p.id,'vp',vp.before,vp.after);
+          if(eventSource&&receipt)receipts.push({...receipt,eventSource});
         }
       }
       if (receipts.length) this.record('automatic_settlement','battle',{automaticReceipts:receipts});

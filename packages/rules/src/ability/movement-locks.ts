@@ -1,3 +1,4 @@
+import {kadocRussiaExitLocked} from './kadoc-native';
 import contentLibrary from '../../../../data/generated/fd-playtest-v1.content-library.json';
 import {eventAffectsPlayer} from './alien-blank-earth';
 import { neutralEventVortexLocksExit } from './event-movement-effects';
@@ -53,7 +54,7 @@ export function movementLockAt(state: GameState, locationId: string | undefined,
   if (playerId && caenisMovementUnrestricted(state, playerId)) {
     return blocksEntry ? { blocksEntry: true, blocksExit: false } : NO_LOCK;
   }
-  let blocksExit = indiaTownLocked(state,playerId,locationId) || neutralEventVortexLocksExit(state,locationId as LocationId,playerId);
+  let blocksExit = kadocRussiaExitLocked(state,locationId as LocationId,playerId) || indiaTownLocked(state,playerId,locationId) || neutralEventVortexLocksExit(state,locationId as LocationId,playerId);
   for (const lock of movementLocks(state,playerId)) {
     if (lock.locationId !== locationId) continue;
     blocksEntry ||= lock.blocksEntry === true;

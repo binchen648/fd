@@ -188,7 +188,8 @@
     "data/authoring/masters/master.kariya.playtest.json",
     "data/authoring/masters/master.shiki-nanaya.playtest.json",
     "data/authoring/masters/master.arcueid.playtest.json",
-    "data/authoring/masters/master.shiki-tohno.playtest.json"
+    "data/authoring/masters/master.shiki-tohno.playtest.json",
+    "data/authoring/masters/master.kadoc.playtest.json"
   ],
   "authoringMasterSupportFiles": [],
   "eventSetFiles": [
@@ -275,7 +276,10 @@
     "data/packs/fd-playtest-v1/cards/events/alien-god/divine_ocean.json",
     "data/packs/fd-playtest-v1/cards/events/alien-god/permafrost_empire.json",
     "data/packs/fd-playtest-v1/cards/events/alien-god/fairy_round_table.json",
-    "data/packs/fd-playtest-v1/cards/events/alien-god/proper_human_history.json"
+    "data/packs/fd-playtest-v1/cards/events/alien-god/proper_human_history.json",
+    "data/packs/fd-playtest-v1/cards/events/russia/frozen_land.json",
+    "data/packs/fd-playtest-v1/cards/events/russia/imperial_edict.json",
+    "data/packs/fd-playtest-v1/cards/events/russia/survival_of_fittest.json"
   ],
   "authoringMasterRuleFiles": [],
   "authoringEventRuleFiles": [
@@ -335,6 +339,9 @@
     "data/packs/fd-playtest-v1/rules/events/alien-god/divine_ocean.json",
     "data/packs/fd-playtest-v1/rules/events/alien-god/permafrost_empire.json",
     "data/packs/fd-playtest-v1/rules/events/alien-god/fairy_round_table.json",
-    "data/packs/fd-playtest-v1/rules/events/alien-god/proper_human_history.json"
+    "data/packs/fd-playtest-v1/rules/events/alien-god/proper_human_history.json",
+    "data/packs/fd-playtest-v1/rules/events/russia/frozen_land.json",
+    "data/packs/fd-playtest-v1/rules/events/russia/imperial_edict.json",
+    "data/packs/fd-playtest-v1/rules/events/russia/survival_of_fittest.json"
   ]
 }

@@ -1,0 +1,435 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "master_skill_card_archive",
+  "id": "master.kadoc",
+  "name": "卡多克·泽姆露普斯",
+  "class": "Master",
+  "sourcePolicy": {
+    "note": "Original four images verified. Staged native Kadoc candidate: independently validate physical Russia family and expansion before admission."
+  },
+  "cards": [
+    {
+      "id": "master.kadoc.skill.s1",
+      "name": "隐匿者",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.kadoc"
+      },
+      "printedText": "隐匿者-你负责【俄罗斯异闻带】。当你赢得一场战斗时，进行【扩张】。在游戏开始时，【扩张】两次。你不会受到【俄罗斯】事件牌的影响。\n缺乏自信-回合结束时若你位于魔术工房，则失去1点战果。",
+      "cardFace": {
+        "typeLabel": "御主能力",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "kadoc.opening",
+          "kind": "forced_trigger",
+          "printedClause": "隐匿者-你负责【俄罗斯异闻带】。当你赢得一场战斗时，进行【扩张】。在游戏开始时，【扩张】两次。你不会受到【俄罗斯】事件牌的影响。",
+          "activation": {
+            "trigger": "game_start"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "kadoc_native",
+              "operation": "opening"
+            }
+          ],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_game",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "kadoc.victory",
+          "kind": "forced_trigger",
+          "printedClause": "隐匿者-你负责【俄罗斯异闻带】。当你赢得一场战斗时，进行【扩张】。在游戏开始时，【扩张】两次。你不会受到【俄罗斯】事件牌的影响。",
+          "activation": {
+            "trigger": "after_controller_wins_battle"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "kadoc_native",
+              "operation": "victory"
+            }
+          ],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "kadoc.russia-immunity",
+          "kind": "passive",
+          "printedClause": "隐匿者-你负责【俄罗斯异闻带】。当你赢得一场战斗时，进行【扩张】。在游戏开始时，【扩张】两次。你不会受到【俄罗斯】事件牌的影响。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "kadoc_native",
+              "operation": "immunity"
+            }
+          ],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "kadoc.insecurity",
+          "kind": "forced_trigger",
+          "printedClause": "缺乏自信-回合结束时若你位于魔术工房，则失去1点战果。",
+          "activation": {
+            "trigger": "round_end"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "kadoc_native",
+              "operation": "insecurity"
+            }
+          ],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/卡多克·泽姆露普斯.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kadoc/00.png",
+        "imageIndex": 0,
+        "imageSha256": "a8b0b31a6c298783d2d67787fb2018ed7bd5d70352bd349ffee0a90a7cfd5bc7",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.kadoc.skill.s2",
+      "name": "俄罗斯异闻带",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.kadoc"
+      },
+      "printedText": "扩张-抽2张事件牌并展示。你可以将游戏外的【俄罗斯】事件牌替换其中一张，然后将它们洗回事件牌堆。同时满足【扩张】条件的玩家需要同步执行【扩张】。",
+      "cardFace": {
+        "typeLabel": "御主能力",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "kadoc.expansion",
+          "kind": "passive",
+          "printedClause": "扩张-抽2张事件牌并展示。你可以将游戏外的【俄罗斯】事件牌替换其中一张，然后将它们洗回事件牌堆。同时满足【扩张】条件的玩家需要同步执行【扩张】。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "kadoc_native",
+              "operation": "expansion"
+            }
+          ],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/卡多克·泽姆露普斯.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kadoc/01.png",
+        "imageIndex": 1,
+        "imageSha256": "32e24fe6f444630b635b0c966e03249921712ae172d367d283d1e6b48f93adc9",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.kadoc.command-spell",
+      "name": "令咒",
+      "cardType": "command_spell",
+      "printedText": "行动阶段：获得4魔力。\n行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。\n行动阶段：从新都或深山町移动至任意位置，无视交战状态。",
+      "cardFace": {
+        "cost": 0,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "command-spell.gain-mana",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：获得4魔力。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "effects": [
+            {
+              "type": "adjust_mana",
+              "amount": 4
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "command-spell.power-victory",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "creates": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "operation": "add",
+                "aggregate": "total",
+                "scope": {
+                  "subject": "controller"
+                },
+                "amount": 2,
+                "duration": "this_round"
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "record_master_directive",
+              "directive": "command_spell_victory_vp"
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "command-spell.free-move",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：从新都或深山町移动至任意位置，无视交战状态。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "targets": [
+            {
+              "id": "destination",
+              "type": "location",
+              "count": 1,
+              "constraints": [
+                {
+                  "type": "any_enabled_location"
+                },
+                {
+                  "type": "from_location_in",
+                  "locationIds": [
+                    "shinto",
+                    "miyama_town"
+                  ]
+                },
+                {
+                  "type": "ignore_engagement"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_player",
+              "to": "destination"
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "owner": {
+        "type": "master",
+        "id": "master.kadoc"
+      },
+      "source": {
+        "htmPath": "chm-extract/卡多克·泽姆露普斯.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kadoc/02.png",
+        "imageIndex": 2,
+        "imageSha256": "b45b3602634ed45cbe94dcf46997cc6144573d58724e7ff4ff7297787dce51d5",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.kadoc.skill.ascension",
+      "name": "快速扩张",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.kadoc"
+      },
+      "printedText": "（将此牌加入你的技能区）\n被动：你位于【俄罗斯】战场时合计威力+5。\n行动阶段：将一张【俄罗斯】事件牌从游戏外放入你所在的战场（视为一次扩张）。若你无法做到，改为获得5点战果。",
+      "cardFace": {
+        "typeLabel": "魔术",
+        "attributes": [
+          "魔术"
+        ],
+        "cost": 8,
+        "basePower": 5
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "kadoc.quick-power",
+          "kind": "passive",
+          "printedClause": "被动：你位于【俄罗斯】战场时合计威力+5。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "kadoc_native",
+              "operation": "quick_power"
+            }
+          ],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "kadoc.quick-expansion",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：将一张【俄罗斯】事件牌从游戏外放入你所在的战场（视为一次扩张）。若你无法做到，改为获得5点战果。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "kadoc_native",
+              "operation": "quick_expansion"
+            }
+          ],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/卡多克·泽姆露普斯.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kadoc/03.png",
+        "imageIndex": 3,
+        "imageSha256": "09429ce73286e5999a1fbd144121d8b44c5aba635b34d77bc33f892747698030",
+        "reviewedAgainstImage": true
+      },
+      "ascensionSkill": true,
+      "initialPlacement": "outside_game"
+    }
+  ]
+}

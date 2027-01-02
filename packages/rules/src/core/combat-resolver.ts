@@ -1,3 +1,4 @@
+import {kadocQuickPowerSource} from '../ability/kadoc-native';
 import type { BattleVerdict, PublicImpactSource } from '../schema/game';
 import { publicImpact } from '../projection/public-impact';
 import { qualifiesAsBattleAttack } from '../ability/battle-attack-eligibility';
@@ -66,7 +67,7 @@ import { isPresenceConcealmentDeclaration } from '../ability/presence-concealmen
 import { kariyaNemesisPowerSources } from '../ability/kariya-abilities';
 import {tohnoRegretEffective} from '../ability/shiki-tohno-native';
 import {TOHNO_ASCENSION} from '../ability/shiki-tohno-contract';
-import { ryuunosukeBlasphemerBattleEffects, settleRyuunosukeBlasphemerBattle, offerDirectCarmillaBloodbath, settleDeclaredPresenceConcealment, blocksOpponentPowerReduction, withoutInvalidPendingMysticEyes, calculateCardPower, cardManaCost, classifyCardPlay, liveOngoing, subjectPlayerIds, hasActiveRuleModifier, matchingActiveRuleModifiers, processAbilityEvent, isProtectedFromOpponentEffects, protectedFromOngoingSkillUse, okitaWeaknessHandIds, revealOkitaBattleWeakness, discardRevealedOkitaBattleWeakness } from '../ability/interpreter';
+import { ryuunosukeBlasphemerBattleEffects, settleRyuunosukeBlasphemerBattle, offerDirectCarmillaBloodbath, settleDeclaredPresenceConcealment, blocksOpponentPowerReduction, withoutInvalidPendingMysticEyes, calculateCardPower, cardManaCost, classifyCardPlay, cardTextSuppressionSource, liveOngoing, subjectPlayerIds, hasActiveRuleModifier, matchingActiveRuleModifiers, processAbilityEvent, isProtectedFromOpponentEffects, protectedFromOngoingSkillUse, okitaWeaknessHandIds, revealOkitaBattleWeakness, discardRevealedOkitaBattleWeakness } from '../ability/interpreter';
 import { isScoredEventCountVpAbility, isAcceptedRoundActiveAttackPaidCostCombatPowerAbility, isAcceptedStaticCombatRewardDistributionAbility } from '../ability/loader';
 import { roundTotalPowerAdjustment } from '../ability/outer-god-life';
 import { mapCombatModifierRulesByColorToken, mapReplaceableAttribute, sameColorTokenAttribute } from '../ability/color-token';
@@ -810,6 +811,8 @@ function buildParticipantBreakdown(
   if(tigerBonus) resolvedModifiers.push({source:'skill',label:'老虎标记',value:tigerBonus,payload:{kind:'modifier',sourceType:'skill',sourceId:'status.tiger-stamp',targetTag:'total_power'}});
   const powerBeforeTotalModifiers = resolvedModifiers.reduce((total, modifier) => total + modifier.value, participant.totalPower);
   const paidAdditions: BattleModifierBreakdown[]=[];
+  const kadocQuick=kadocQuickPowerSource(state,participant.playerId,battlefieldId);
+  if(kadocQuick&&!cardTextSuppressionSource(state,kadocQuick.instanceId,battlefieldId))paidAdditions.push({source:'skill',label:'快速扩张',value:5,payload:{kind:'modifier',sourceType:'skill',sourceId:kadocQuick.instanceId,targetTag:'total_power'}});
   for(const source of kariyaNemesisPowerSources(state,participant.playerId,battlefieldId)){
     if(isProtectedFromOpponentEffects(state,participant.playerId,source.controllerPlayerId,battlefieldId)||
        blocksOpponentPowerReduction(state,participant.playerId,source.controllerPlayerId,0,-2))continue;

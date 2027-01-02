@@ -1,0 +1,26 @@
+{
+  "id": "event.russia.frozen_land",
+  "name": "冻土",
+  "cardType": "event",
+  "printedReward": 1,
+  "applicableLocations": [
+    "deep_mountain",
+    "new_capital"
+  ],
+  "relatedEventSetIds": [],
+  "printedText": "【俄罗斯】\n部署于此战场的玩家立即失去2点魔力。\n进入此战场的玩家失去2点魔力。",
+  "source": {
+    "htmPath": "chm-extract/俄罗斯异闻带.htm",
+    "imagePath": "apps/client/public/assets/fd/real/chm-used/events/russia/frozen_land.png",
+    "imageIndex": 0,
+    "imageSha256": "1d222410fa73fb2fe7055caee2543a1693cbb87f29dbd2e940485caf86bf462f",
+    "reviewedAgainstImage": true
+  },
+  "capability": {
+    "status": "PARTIAL",
+    "notes": "Exact original physical Russia event. Native staged implementation and review pending."
+  },
+  "traits": [
+    "Russia"
+  ]
+}

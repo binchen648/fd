@@ -1,3 +1,4 @@
+import {kadocImmune} from './kadoc-native';
 import { loseMana, notifyManaAdjusted } from '../core/rule-overrides';
 import { ALIEN_GOD_MASTER, registeredAlienGod } from './olga-olive-branch';
 import { alicePhantom } from './alice-play-and-loss';
@@ -14,7 +15,7 @@ export const PERMAFROST_EMPIRE = {
 } as const;
 
 function affected(state: GameState, player: PlayerState): boolean {
-  return player.status==='active' && !(player.masterCardId===ALIEN_GOD_MASTER && registeredAlienGod(state));
+  return player.status==='active' && !kadocImmune(state,player.id) && !(player.masterCardId===ALIEN_GOD_MASTER && registeredAlienGod(state));
 }
 
 /** No absence is inferred from battle participation; some fields have no resolved battle. */
