@@ -1,3 +1,4 @@
+import {REINES_MASTER,isReinesAbility} from '../ability/reines-contract';
 import {MEAL_MASTER,MEAL_PROCUREMENT,MEAL_MENU,isMealAbility} from '../ability/shirou-meal-contract';
 import {COLD_MASTER,COLD_SOURCE,COLD_REVEAL,COLD_STORE,isColdStorageAbility} from '../ability/shishigou-cold-storage';
 import {ARJUNA,ARJUNA_S1,ARJUNA_S2,ARJUNA_S3,ARJUNA_BLESSED_HERO_ABILITY,ARJUNA_BLESSED_HERO_EFFECT,ARJUNA_BLESSED_HERO_TARGET,ARJUNA_PROPHECY_ABILITY,ARJUNA_PROPHECY_EFFECT,ARJUNA_JUDGMENT_ABILITY,ARJUNA_JUDGMENT_EFFECT} from '../ability/arjuna-abilities';
@@ -168,6 +169,14 @@ export function buildTacticalProfile(character:ExecutableCharacterDefinition,
       }
       if (character.kind==='master') {
         if (id.startsWith('command-spell.')) continue;
+        if(character.id===REINES_MASTER&&isReinesAbility(ability,key)){
+          if(id==='reines.alchemist')mark('provision',id);
+          if(id==='reines.slash')mark('extraAttack',id);
+          if(id==='reines.hand-power'||id==='reines.confession'||id==='reines.boiling-blood')mark('power',id);
+          if(id==='reines.hand-mana')mark('mana',id);
+          if(id==='reines.reverse-step'||id==='reines.hand-step')mark('mobility',id);
+          if(id==='reines.devil-steal')mark('scoring',id);
+        }
         if(character.id===MEAL_MASTER&&(card as ExecutableCardDefinition).ownerId===MEAL_MASTER&&isMealAbility(ability,key)){
           if(id===MEAL_PROCUREMENT){mark('terrain',id);mark('provision',id);}
           if(id===MEAL_MENU){mark('mana',id);mark('power',id);mark('protection',id);}

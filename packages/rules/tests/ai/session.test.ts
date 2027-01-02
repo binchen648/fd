@@ -39,3 +39,44 @@ it('dispatches deterministic decisions through the real seven-seat projection, d
   expect(kinds).toContain('stage_attack_card');
   expect(kinds).toContain('confirm_staged_attack');
 });
+
+it('does not treat three real Irisviel command-seal uses as repeated unchanged state', () => {
+  const seed = 20260904;
+  const humanPlayerIds = ['p1','p2','p3','p4','p5','p6','p7'];
+  // Exact production lineup observed in the failed Reines-admission CI seed, independent of future catalog growth.
+  const session = createMatchSession({ seed, humanPlayerIds, preserveRosterOrder:true,
+    startingMasterIds:['master.shirou-emiya','master.goredolf','master.fiore','master.irisviel','master.sion','master.celenike','master.caules'],
+    startingServantIds:['servant.carmilla','servant.meltryllis','servant.gawain','servant.hijikata','servant.donquixote','servant.passionlip','servant.romulus'] });
+  const policy = new HeuristicPolicy();
+  const balances: number[] = [];
+  for(let step=0;step<54;step++) {
+    expect(session.runUntilHumanInputOrRoundEnd()).toBe('human_input');
+    if(balances.length===3) break;
+    let playerId=session.getClientProjection('p1').priorityPlayerId;
+    let matchView=session.getClientProjection(playerId);
+    if(matchView.view.waitingLabel){
+      const controller=humanPlayerIds.find(id=>{const v=session.getPlayerView(id);return v.pendingDecision||v.responseWindow;});
+      expect(controller).toBeDefined();playerId=controller!;matchView=session.getClientProjection(playerId);
+    }
+    const view=matchView.view,seat=view.players.find(p=>p.id===playerId)!.seat;
+    const decision=policy.decide({view,matchView,seed,seat,playerId,config:{difficulty:'standard'},memory:createAiPublicMemory(matchView)});
+    const sealAction=playerId==='p4'&&session.state.round.activePhase==='advance'
+      ? view.legalActions.find(a=>a.type==='activate_ability'&&a.abilityId==='command-spell.power-victory'):undefined;
+    const command=sealAction??decision.command;
+    const result=command.type==='pass_turn'?session.passPriority(playerId):session.dispatchPlayerAction(playerId,command);
+    expect(result.ok,JSON.stringify({playerId,step,command,rejection:result.rejection})).toBe(true);
+    if(sealAction)balances.push(Number((session.state.players.find(p=>p.id===playerId) as {commandSpells?:number}).commandSpells));
+  }
+  expect(balances).toEqual([2,1,0]);
+  const receipts=session.state.abilityRuntime!.events.filter(e=>e.type==='command_seals_adjusted'&&e.playerId==='p4'&&e.sourceAbilityId==='command-spell.power-victory');
+  expect(receipts.map(e=>[e.before,e.after,e.delta])).toEqual([[3,2,-1],[2,1,-1],[1,0,-1]]);
+  expect(session.getPlayerView('p4').legalActions.some(a=>a.type==='activate_ability'&&a.abilityId==='command-spell.power-victory')).toBe(false);
+});
+
+it('still detects an unchanged human prompt when no command or resource progress occurs', () => {
+  const session=createMatchSession({seed:20260904,humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],preserveRosterOrder:true,
+    startingMasterIds:['master.shirou-emiya','master.goredolf','master.fiore','master.irisviel','master.sion','master.celenike','master.caules'],
+    startingServantIds:['servant.carmilla','servant.meltryllis','servant.gawain','servant.hijikata','servant.donquixote','servant.passionlip','servant.romulus']});
+  for(let n=0;n<3;n++)expect(session.runUntilHumanInputOrRoundEnd()).toBe('human_input');
+  expect(session.runUntilHumanInputOrRoundEnd()).toBe('state_loop');
+});

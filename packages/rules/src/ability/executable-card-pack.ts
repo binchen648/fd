@@ -1,3 +1,4 @@
+import { isReinesAbility, isReinesCandidate, REINES_MASTER } from "./reines-contract";
 import { isMealAbility,isMealCandidate,MEAL_MASTER } from "./shirou-meal-contract";
 import {ARTOIRA_REVISED_SOURCE,isArtoiraRevisedCandidate,isArtoiraRevisedOverviewDefinition,isArtoiraRevisedPassive,MURAMASA_ASCENSION,isMuramasaDefinition} from './artoira-revised-contracts';
 import { JINAKO_CONVERSION_CARD,isJinakoConversionCandidate,isJinakoConversionDefinition,JINAKO_ASCENSION_CARD,isJinakoAscensionCandidate,isJinakoAscensionDefinition } from './jinako-basic-conversion';
@@ -639,6 +640,7 @@ function validateAbilityTargetReferences(card: ExecutableCardDefinition, cards: 
 }
 
 function validateAbilityResolutionDataFlow(card: ExecutableCardDefinition, cards: Record<string, ExecutableCardDefinition>): void {
+  if(card.abilities.some(isReinesCandidate) && (card.ownerId!==REINES_MASTER || !card.abilities.filter(isReinesCandidate).every(a=>isReinesAbility(a,card.id))))throw Error("Invalid exact Reines source contract: "+card.id);
   if(card.abilities.some(isMealCandidate) && (card.ownerId!==MEAL_MASTER || !card.abilities.filter(isMealCandidate).every(a=>isMealAbility(a,card.id))))throw Error("Invalid exact meal source contract: "+card.id);
   if(card.id===MURAMASA_ASCENSION&&(!isMuramasaDefinition(card)||card.ownerId!=='master.artoira'))throw Error('Invalid exact Muramasa ascension definition: '+card.id);
   if((card.id===ARTOIRA_REVISED_SOURCE||card.abilities.some(isArtoiraRevisedCandidate))&&!isArtoiraRevisedOverviewDefinition(card))throw Error('Invalid exact revised Artoira overview: '+card.id);
