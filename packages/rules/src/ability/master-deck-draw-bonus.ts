@@ -28,7 +28,7 @@ export type BonusDrawPlan={entries:{id:string;kind:'base'|'bonus';grantsBonus:bo
 /** Both third-copy arbitration and an exhausted deck with an earned bonus need the authenticated continuation. */
 export function requiresOrdinaryDrawContinuation(plan:BonusDrawPlan|undefined):boolean {return !!(plan?.needsDispute||plan?.needsContinuation);}
 /** Reconstruct outstanding draws from real ordered movement receipts. The in-flight claim stores identity, not counters. */
-export type OrdinaryDrawChain = {chain:string;baseRequested:number;drawingPlayerId?:string;operation?:'hidden_attack_join'|'repeat_matching_basic'|'restricted_pool'|'battle_close_draw';parentTransactionId?:string};
+export type OrdinaryDrawChain = {chain:string;baseRequested:number;drawingPlayerId?:string;operation?:'hidden_attack_join'|'repeat_matching_basic'|'restricted_pool'|'battle_close_draw'|'arcueid_fantasy_draw';parentTransactionId?:string};
 export function readOrdinaryDrawChain(s:GameState,owner:string,source:string,ability:string,round:number,claim:OrdinaryDrawChain){
  const r=s.abilityRuntime;if(!r||!Number.isSafeInteger(claim.baseRequested)||claim.baseRequested<1||!/^ordinary-draw-chain-[1-9][0-9]*$/.test(claim.chain))return;
  const rows=doEventPositionsOfTypesInOrder(r.events,[DRAW_BONUS_FACT,'visual_deck_draw_committed','visual_card_transition_committed']);

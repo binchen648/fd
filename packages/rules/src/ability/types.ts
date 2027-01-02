@@ -300,13 +300,13 @@ export interface PendingOpponentCloseToOne {
 export interface ParticipantDisputeInteractionMetadata {
   kind:'participant_dispute_v1';template:'target';visibility:'owner_only';cancelPolicy:'forbidden';
   sourceCardInstanceId:string;abilityId:string;createdRevision:number;continuationRef:string;
-  controllerId:PlayerId;episodeId:string;cohort:string[];drawChain?: {chain:string;baseRequested:number;drawingPlayerId?:string;operation?:'hidden_attack_join'|'repeat_matching_basic'|'restricted_pool'|'battle_close_draw';parentTransactionId?:string};
+  controllerId:PlayerId;episodeId:string;cohort:string[];drawChain?: {chain:string;baseRequested:number;drawingPlayerId?:string;operation?:'hidden_attack_join'|'repeat_matching_basic'|'restricted_pool'|'battle_close_draw'|'arcueid_fantasy_draw';parentTransactionId?:string};
   constraints:{kind:'target';targetKind:'choice';min:1;max:1;distinct:true};
 }
 export interface AutomaticRecycleKeepInteractionMetadata {
   kind: 'automatic_recycle_keep_v1'; template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
   sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
-  controllerId: PlayerId; counterKey: string; candidateIds: string[]; keepMax: 3; gain: 1; remainingDraws: number; drawChain?: {chain:string;baseRequested:number;drawingPlayerId?:string;operation?:'hidden_attack_join'|'repeat_matching_basic'|'restricted_pool'|'battle_close_draw';parentTransactionId?:string};
+  controllerId: PlayerId; counterKey: string; candidateIds: string[]; keepMax: 3; gain: 1; remainingDraws: number; drawChain?: {chain:string;baseRequested:number;drawingPlayerId?:string;operation?:'hidden_attack_join'|'repeat_matching_basic'|'restricted_pool'|'battle_close_draw'|'arcueid_fantasy_draw';parentTransactionId?:string};
   constraints: { kind: 'target'; targetKind: 'card'; min: 0; max: number; distinct: true };
 }
 export interface CounterSpendChoiceInteractionMetadata {
